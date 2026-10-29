@@ -1,0 +1,264 @@
+BoardPrep
+Software Architecture Document
+Version: 1.0
+Status: Prototype Architecture
+Related Document: docs/prd.md
+1. Architecture Overview
+BoardPrep will use a modular, locally running web application architecture.
+The application will have three main layers:
+1. Presentation layer: pages, dashboards, forms, and reusable UI components.
+2. Domain layer: test evaluation, scoring, OTP demonstration rules, and performance calculations.
+3. Data layer: local sample questions, subjects, tests, demo accounts, and revision content.
+The prototype will not require a remote backend, production database, external AI service, or real OTP delivery.
+2. Technology Stack
+* Next.js
+* React
+* TypeScript
+* Responsive CSS or a consistent styling framework
+* Local JSON or TypeScript seed data
+* Browser-local storage for appropriate non-sensitive demo preferences
+* In-memory state for temporary OTP verification
+* Vitest and suitable component-testing tools
+Use compatible stable package versions and document the required Node.js version.
+3. Application Routes
+Public Routes
+* /login: role selection and email/mobile input.
+* /verify-otp: demo OTP verification.
+Student Routes
+* /student/dashboard
+* /student/pyqs
+* /student/pyqs/[questionId]
+* /student/mock-tests
+* /student/tests/[testId]
+* /student/results/[attemptId]
+* /student/revision-tests
+* /student/revision-sheets
+Teacher Routes
+* /teacher/dashboard
+* /teacher/questions
+* /teacher/questions/new
+* /teacher/questions/[questionId]/edit
+* /teacher/mock-tests
+* /teacher/mock-tests/new
+* /teacher/mock-tests/[testId]/edit
+* /teacher/performance
+Use route conventions supported by the selected Next.js version. Avoid unnecessary routes if a feature can be implemented cleanly within an existing page.
+4. Suggested Project Structure
+boardprep/
+??? AGENTS.md
+??? README.md
+??? package.json
+??? docs/
+?   ??? prd.md
+?   ??? architecture.md
+?   ??? design.md
+?   ??? security.md
+??? public/
+?   ??? assets/
+??? src/
+    ??? app/
+    ?   ??? login/
+    ?   ??? verify-otp/
+    ?   ??? student/
+    ?   ??? teacher/
+    ??? components/
+    ?   ??? ui/
+    ?   ??? layout/
+    ?   ??? auth/
+    ?   ??? questions/
+    ?   ??? tests/
+    ?   ??? dashboard/
+    ??? features/
+    ?   ??? auth/
+    ?   ??? pyqs/
+    ?   ??? tests/
+    ?   ??? results/
+    ?   ??? revision/
+    ?   ??? teacher/
+    ??? lib/
+    ?   ??? evaluation/
+    ?   ??? storage/
+    ?   ??? validation/
+    ??? data/
+    ?   ??? demo-users.ts
+    ?   ??? subjects.ts
+    ?   ??? questions.ts
+    ?   ??? tests.ts
+    ?   ??? revision-content.ts
+    ??? tests/
+        ??? auth/
+        ??? evaluation/
+        ??? test-engine/
+The coding agent may adjust this structure when needed, but it must preserve clear separation between UI, business logic, and data.
+5. Demo OTP Authentication
+Login Flow
+1. The user selects Student or Teacher.
+2. The user enters a fictional demo email address or mobile number.
+3. The application validates the input.
+4. The application creates a temporary demo OTP challenge.
+5. A clear notice explains that no real message will be sent.
+6. The demo OTP is displayed locally for demonstration purposes.
+7. The user enters the OTP.
+8. The verification logic checks the code, expiry, and attempt limit.
+9. A successful verification creates a temporary demo session.
+10. The user is routed to the relevant dashboard.
+OTP Rules
+* Validity period: five minutes.
+* Single-use verification.
+* Verification attempt limit.
+* Resend cooldown and resend limit.
+* Invalid and expired OTP feedback.
+* Logout clears the active demo session.
+The OTP service must be isolated behind an interface so production authentication can replace it later.
+Important: In a browser-only prototype, local OTP verification is not secure authentication. Do not use it to protect real personal information.
+6. Demo Session and Role Handling
+Represent the active demo session using a small typed object containing the demo user's identifier and role.
+Example:
+type DemoRole = "student" | "teacher";
+
+type DemoSession = {
+  userId: string;
+  role: DemoRole;
+  displayName: string;
+};
+The demo session should remain temporary. Use an appropriate in-memory session mechanism or session-scoped storage if persistence across page navigation requires it.
+The role determines the interface shown during the demo. Client-side role checks must not be treated as production security controls.
+7. Data Models
+Use typed models for the principal entities.
+Question
+type QuestionType =
+  | "mcq"
+  | "short-answer"
+  | "long-answer";
+
+type Question = {
+  id: string;
+  classLevel: 10 | 12;
+  subjectId: string;
+  chapterId: string;
+  type: QuestionType;
+  text: string;
+  marks: number;
+  options?: string[];
+  correctOptionIndex?: number;
+  sampleAnswer?: string;
+  explanation?: string;
+  sourceYear?: number;
+  sourceLabel: "verified-pyq" | "sample";
+};
+Test
+type Test = {
+  id: string;
+  title: string;
+  classLevel: 10 | 12;
+  subjectId: string;
+  type: "mock" | "revision";
+  durationMinutes: number;
+  questionIds: string[];
+};
+Test Attempt
+type TestAttempt = {
+  id: string;
+  testId: string;
+  answers: Record<string, string>;
+  score: number;
+  totalMarks: number;
+  submittedAt: string;
+};
+Extend these models when required, but avoid adding fields without a defined use.
+8. Evaluation Engine
+Keep evaluation logic independent of React components.
+Objective Questions
+* Compare the selected answer with the answer key.
+* Award the configured marks for correct answers.
+* Apply the configured incorrect-answer policy.
+* Treat unanswered questions according to the test rules.
+* Calculate the final score and percentage.
+Short-Answer Questions
+* Use a deterministic demonstration evaluator, such as normalised text or keyword matching.
+* Keep evaluation rules explicit and testable.
+* Label results as simulated evaluation.
+* Do not imply that the evaluator understands the meaning or quality of an answer.
+Results
+The evaluation engine should return a typed result containing:
+* Marks earned.
+* Total available marks.
+* Percentage.
+* Correct, incorrect, and unanswered counts.
+* Question-level feedback.
+* Topic-level summaries where data supports them.
+9. Test Engine
+The test engine must handle:
+* Loading a test and its questions.
+* Recording answers.
+* Navigating between questions.
+* Marking questions for review.
+* Displaying unanswered questions.
+* Tracking elapsed or remaining time.
+* Confirming manual submission.
+* Submitting automatically when time expires.
+* Preventing duplicate result creation within the active attempt.
+Keep timer state and scoring logic separate from visual components.
+10. Local Data and Persistence
+Use local sample files as the initial source of truth for subjects, questions, tests, and revision content.
+Use temporary in-memory state for OTP verification. Do not persist OTPs in browser storage.
+Browser-local storage may be used for non-sensitive demo content, such as:
+* Display preferences.
+* Non-sensitive test progress.
+* Locally created demonstration tests.
+All browser storage must be treated as user-editable and untrusted.
+The prototype must not promise cloud synchronisation or central persistence.
+11. Teacher Workflows
+Teacher tools should operate on sample data and clearly labelled local modifications.
+Required workflows:
+* Browse questions.
+* Add and edit demonstration questions.
+* Create mock tests.
+* Select questions and set duration.
+* Preview tests.
+* View fictional student-performance summaries.
+Teacher changes do not need to synchronise between different browsers or computers.
+12. Revision Sheet Generation
+Implement revision-sheet generation using local templates and sample content.
+The generator should support selected classes, subjects, chapters, and formats. It must handle missing content gracefully.
+Do not add an AI API, video generation, or remote generation service to the prototype.
+13. Testing Strategy
+Unit Tests
+* OTP expiry and single-use behaviour.
+* Incorrect OTP attempt limits.
+* Resend cooldown.
+* Objective-question scoring.
+* Percentage calculation.
+* Unanswered-question handling.
+* Short-answer demonstration scoring.
+* Topic-summary calculations.
+Workflow Tests
+* Student demo login.
+* Teacher demo login.
+* Invalid OTP.
+* Logout.
+* Role-specific navigation.
+* Test submission.
+* Automatic submission on timeout.
+* Teacher question creation and test creation.
+* Revision-sheet generation.
+Quality Checks
+* Lint.
+* Type checking.
+* Automated tests.
+* Production build.
+14. Production Migration Seams
+The prototype should make later migration possible without requiring a complete rewrite.
+Prototype componentFuture production replacementLocal demo OTPTrusted authentication provider or server-side OTP serviceTemporary demo sessionSecure server-managed sessionLocal question filesPersistent database and controlled content-management serviceBrowser-local test stateServer-side test-attempt persistenceSimulated answer checkingSecure backend evaluation service, potentially with AIFictional teacher statisticsAuthorised, privacy-protected reportingLocal revision templatesManaged content service or secure generation backendProduction authentication and authorisation must be implemented and reviewed separately before real student data is introduced.
+15. Architecture Completion Criteria
+The architecture is ready for implementation when:
+* Routes and user roles are defined.
+* Data models are typed.
+* OTP demonstration logic is isolated.
+* Evaluation and test logic are independent of the UI.
+* Sample data is separated from application components.
+* Teacher and student workflows are covered.
+* Tests can validate critical rules.
+* Future production replacements are clearly identified.
+* The project remains runnable without external service integrations.
+As a vibecoder in the team the explantion will be simple  for them so it is not messy for them to understand and ai should teache you in between about tool that are used
