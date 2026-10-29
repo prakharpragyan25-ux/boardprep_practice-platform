@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import { Bricolage_Grotesque, Figtree } from "next/font/google";
+import Doodles from "@/components/Doodles";
+import "@/styles/globals.css";
+
+// Placeholder fonts until the Dx Brutalist heading font file is added to public/fonts.
+const heading = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-heading" });
+const body = Figtree({ subsets: ["latin"], variable: "--font-body" });
+
+export const metadata: Metadata = {
+  title: "BoardPrep",
+  description: "Board exam practice for Class 10 and Class 12: previous-year questions, timed mock tests and revision.",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${heading.variable} ${body.variable}`}>
+      <body>
+        <Doodles />
+        <div className="above">{children}</div>
+      </body>
+    </html>
+  );
+}
