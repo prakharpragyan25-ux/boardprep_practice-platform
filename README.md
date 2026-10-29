@@ -1,14 +1,94 @@
 ﻿# BoardPrep
 
-Board exam preparation platform for Class 10 and 12 students and their teachers. Practise PYQs, take timed mock tests, see results by topic, and generate revision sheets. Login is by email OTP.
+A board exam preparation platform for Class 10 and Class 12 students and their teachers.
 
-| Folder | Owner | Purpose |
+Students practise previous-year questions (PYQs), take timed mock and revision tests, see their results by topic, and generate revision sheets. Teachers manage the question bank, build mock tests and see how a class is performing. Login is by email OTP.
+
+> **Status:** planning and setup. The documents and folder structure are in place. The app itself is not built yet.
+
+## Features
+
+**Students**
+- Email OTP login
+- Dashboard with question of the day, recent scores and topics to revise
+- PYQs by class, subject, chapter, year and question type
+- Timed mock tests and revision tests with a question navigator, mark for review and auto-submit
+- Results with marks, percentage, per-question review and topic-wise performance
+- Revision sheets in several formats
+
+**Teachers**
+- Question bank: browse, add and edit questions
+- Build mock tests by choosing questions, marks and duration
+- Class performance by topic
+
+## Tech stack
+
+| Layer | Technology | Why |
 |---|---|---|
-| `frontend/` | Bhargow | Next.js app (UI) |
-| `backend/` | Teammates | Server-side logic: scoring, analytics |
-| `database/` | Teammates | Supabase SQL: migrations, RLS policies, seeds |
-| `docs/` | Everyone | PRD, architecture, design, security, API contract |
+| Frontend framework | Next.js (App Router) with React | Pages, routing and middleware in one framework |
+| Language | TypeScript | Catches mistakes early, clearer data shapes |
+| Styling | CSS variables (design tokens) | One place to change the colours and fonts |
+| Auth | Supabase Auth, email OTP | Secure login without writing our own OTP code |
+| Database | Supabase (PostgreSQL) with Row Level Security | The database itself decides who can see which rows |
+| Backend logic | Server-side functions in `backend/` | Scoring and analytics stay away from the browser |
+| Testing | Vitest and component tests | Scoring and access rules get automatic checks |
+| Version control | Git and GitHub | Branches and pull requests for the team |
 
-Read in this order: `docs/prd.md`, `docs/architecture.md`, `docs/security.md`, `docs/design.md`, `docs/CONTRIBUTING.md`.
+Exact versions, including the Node.js version, will be pinned in `frontend/package.json` when the app is created.
 
-Setup instructions will be added here as each part is built.
+## Project structure
+
+```
+.
+├── frontend/     Next.js app (owner: Bhargow)
+│   ├── public/   static files, fonts, images
+│   └── src/      app, components, features, lib, services, styles
+├── backend/      server-side scoring and analytics (teammates)
+├── database/     migrations, RLS policies, seeds, tests (teammates)
+├── docs/         product, architecture, design and security documents
+├── .env.example  names of the environment variables needed
+└── README.md
+```
+
+## Documentation
+
+Read these in order:
+
+1. [Product requirements](docs/prd.md)
+2. [Architecture](docs/architecture.md)
+3. [Security](docs/security.md)
+4. [Design](docs/design.md)
+5. [Contributing](docs/CONTRIBUTING.md)
+6. [API contract](docs/api.md)
+
+## Design
+
+The colours are `#790D16`, `#E5D3AF`, `#F5EFE1` and `#AEC4D4` ([Color Hunt palette](https://colorhunt.co/palette/790d16e5d3aff5efe1aec4d4)). Headings use the Dx Brutalist font, and doodle illustrations sit in the background.
+
+## Getting started
+
+Setup commands will be added here as each part is built. The steps will be:
+
+1. Clone the repo: `git clone https://github.com/bhargow-x9/school-practice-platform.git`
+2. Copy `.env.example` to the right place and fill in the Supabase values
+3. Install and run the frontend
+4. Apply the database migrations
+
+## Security basics
+
+- The frontend only uses the Supabase `anon` key.
+- The `service_role` key is used only on the server and is never committed.
+- Row Level Security is on for every table.
+- Answer keys are stored where students cannot read them.
+
+Full rules are in [docs/security.md](docs/security.md).
+
+## Team
+
+| Person | Area |
+|---|---|
+| Bhargow | Frontend |
+| Adicodes270 | Backend or database |
+| Vaidikdevsen | Backend or database |
+
+Work on a branch, open a pull request, and never push straight to `main`.
