@@ -1,4 +1,4 @@
-﻿# BoardPrep
+# BoardPrep
 
 A board exam preparation platform for Class 10 and Class 12 students and their teachers.
 
@@ -67,13 +67,22 @@ Dark theme by default. Colours are emerald (#27D68A family) for actions and prog
 
 ## Getting started
 
-Setup commands will be added here as each part is built. The steps will be:
+You need [Node.js](https://nodejs.org) 20 or newer (the LTS version). Nothing else.
 
-1. Clone the repo: `git clone https://github.com/bhargow-x9/school-practice-platform.git`
-2. Copy `.env.example` to the right place and fill in the Supabase values
-3. Install and run the frontend
-4. Apply the database migrations
+```bash
+git clone https://github.com/bhargow-x9/school-practice-platform.git
+cd school-practice-platform
+git checkout frontend/landing-page
+```
 
+Then start the app:
+
+- **Windows:** double-click `start.bat`
+- **Mac or Linux:** run `bash start.sh`
+
+The first run installs the packages (a few minutes), then opens http://localhost:3000. Press Ctrl+C to stop. To do it by hand: `cd frontend`, `npm install`, `npm run dev`.
+
+Login is a demo for now: no email is sent and the code is shown on screen. See [frontend/README.md](frontend/README.md).
 ## Security basics
 
 - The frontend only uses the Supabase `anon` key.
