@@ -1,12 +1,14 @@
 ﻿# Frontend
 
-Owner: Bhargow. User interface of the platform.
+Next.js + React + TypeScript. Owner: Bhargow.
 
-- `public/`: static files served as-is (index.html, images, icons)
-- `src/components`: reusable UI pieces
-- `src/pages`: one file per screen (login, dashboard, practice, results)
-- `src/layouts`: shared page shells
-- `src/services`: API calls to the backend
-- `src/hooks`, `src/context`, `src/utils`, `src/styles`, `src/assets`: helpers, state, styling
-- `tests/`: frontend tests
+- `src/app`: pages and routes
+- `src/components`: reusable UI
+- `src/features`: auth, pyqs, tests, results, revision, teacher
+- `src/lib`: Supabase client and helpers
+- `src/services`: calls to backend and database
+- `src/styles`: design tokens (colours in CSS variables)
+- `public/fonts`, `src/assets`: fonts and doodle SVGs
+
+Only the Supabase anon key is allowed here. See `docs/security.md`.
 

@@ -1,15 +1,11 @@
 ﻿# Backend
 
-API and server logic.
+Server-side logic that must not run in the browser.
 
-- `src/routes`: URL endpoints
-- `src/controllers`: handle requests and responses
-- `src/services`: business logic
-- `src/models`: data models that talk to the database
-- `src/middleware`: auth, validation, error handling
-- `src/config`: env and app configuration
-- `src/utils`: helpers
-- `tests/`: backend tests
+- `src/functions`: scoring and analytics functions
+- `src/services`: shared logic
+- `src/config`: environment and setup
+- `tests/`: tests
 
-Copy `.env.example` to `.env` (never commit `.env`).
+The service_role key lives only here, in environment variables. Never commit it. See `docs/architecture.md` section 6.
 

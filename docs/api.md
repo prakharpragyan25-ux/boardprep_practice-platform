@@ -1,4 +1,4 @@
 ﻿# API contract
 
-List each endpoint here (method, path, request, response) so frontend and backend stay in sync.
+List each backend function and each table the frontend reads or writes: name, inputs, outputs, who may call it. Start with: submit_test, get_result, class_performance.
 
