@@ -63,7 +63,7 @@ Read these in order:
 
 ## Design
 
-The colours are `#790D16`, `#E5D3AF`, `#F5EFE1` and `#AEC4D4` ([Color Hunt palette](https://colorhunt.co/palette/790d16e5d3aff5efe1aec4d4)). Headings use the Dx Brutalist font, and doodle illustrations sit in the background.
+Dark theme by default. Colours are emerald (#27D68A family) for actions and progress, blue for links and the current item, copper for warnings, on a near-black blue page with pearl text. Full tokens are in [frontend/src/styles/tokens.css](frontend/src/styles/tokens.css) and [docs/design.md](docs/design.md). Headings use the Dx Brutalist font, and doodle illustrations sit in the background.
 
 ## Getting started
 
@@ -92,3 +92,5 @@ Full rules are in [docs/security.md](docs/security.md).
 | Vaidikdevsen | Backend or database |
 
 Work on a branch, open a pull request, and never push straight to `main`.
+
+

@@ -1,0 +1,29 @@
+﻿/* BoardPrep design tokens. Dark theme is the default.
+   Use these variables everywhere. Never write raw colour values in components. */
+:root {
+  /* surfaces */
+  --bg: hsl(215 22% 7%);            /* page */
+  --surface: hsl(215 18% 12%);      /* cards, panels */
+  --line: hsl(40 30% 93% / 0.2);    /* borders, dividers */
+
+  /* text */
+  --ink: hsl(40 30% 93%);           /* body text */
+  --ink-soft: hsl(40 14% 74%);      /* supporting text */
+  --ink-muted: hsl(40 14% 68%);     /* captions, hints */
+
+  /* emerald: main actions, progress, answered, correct */
+  --emerald: hsl(156 72% 46%);
+  --emerald-hover: hsl(156 72% 52%);
+  --on-emerald: hsl(215 22% 7%);    /* text on emerald */
+
+  /* blue: links, current item, timer, input focus */
+  --blue: hsl(212 80% 66%);
+  --blue-text: hsl(212 80% 70%);
+
+  /* copper: warnings, low time, wrong answers */
+  --copper: hsl(22 62% 58%);
+  --on-copper: hsl(215 22% 7%);
+
+  /* focus ring */
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--blue);
+}

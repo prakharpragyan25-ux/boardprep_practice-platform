@@ -1,4 +1,4 @@
-# BoardPrep: Design
+﻿# BoardPrep: Design
 
 Version 2.0
 
@@ -6,18 +6,25 @@ Version 2.0
 
 A modern, student-friendly learning product that still feels calm and clear for study. Doodle illustrations sit in the background. Layouts are clean, with strong headings and readable questions.
 
-## 2. Colour palette (confirmed source: Color Hunt)
+## 2. Colour palette (final)
 
-https://colorhunt.co/palette/790d16e5d3aff5efe1aec4d4
+Dark theme. Six colours, all defined as CSS variables in `frontend/src/styles/tokens.css`. Never write raw colour values in components.
 
-| Token | Hex | Use |
+| Token | HSL | Use |
 |---|---|---|
-| `--color-primary` | `#790D16` | headings, primary buttons, key accents |
-| `--color-sand` | `#E5D3AF` | cards, highlights |
-| `--color-cream` | `#F5EFE1` | page background (no pure white) |
-| `--color-sky` | `#AEC4D4` | secondary panels, charts |
+| `--bg` | `hsl(215 22% 7%)` | page background |
+| `--surface` | `hsl(215 18% 12%)` | cards and panels |
+| `--ink` | `hsl(40 30% 93%)` | text |
+| `--emerald` | `hsl(156 72% 46%)` | main buttons, progress, answered questions, correct answers |
+| `--blue` | `hsl(212 80% 66%)` | links, current question, timer, input focus |
+| `--copper` | `hsl(22 62% 58%)` | warnings, low time, wrong answers |
 
-All colours live in CSS variables in `frontend/src/styles/tokens.css`. No raw hex values in components. Do not put white text on `--color-sky` or `--color-sand`; use `--color-primary` or a dark text colour so contrast stays accessible.
+Supporting tones: `--ink-soft`, `--ink-muted`, `--line`, `--emerald-hover`, `--blue-text`.
+
+Rules:
+- Text on emerald and copper uses `--on-emerald` / `--on-copper` (the page colour), never white.
+- Correct and wrong answers always show an icon and a word as well as the colour.
+- A light theme may be added later using the same token names.
 
 ## 3. Typography
 
@@ -60,3 +67,5 @@ Works on phone, tablet and laptop with no sideways scrolling. Semantic HTML, lab
 ## 10. Copy rules
 
 No em dashes. No "It's not X, it's Y" phrasing. Short, plain sentences.
+
+
