@@ -20,7 +20,7 @@ export default function TeacherDashboard() {
         <div className="card">
           <p className="label">Tests</p>
           <h2>{tests.length} tests</h2>
-          <p className="muted">Mock and revision tests available to students.</p>
+          <p className="muted">Mock tests available to students.</p>
         </div>
       </div>
       <p className="notice">Class performance by topic will appear here once students submit tests to the database.</p>

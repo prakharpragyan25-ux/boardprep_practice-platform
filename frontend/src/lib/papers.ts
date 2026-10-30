@@ -1,6 +1,7 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { dirs, titleize } from "./files";
 
 /*
  * Previous-year papers are plain PDF files in frontend/public/papers, laid out as:
@@ -20,19 +21,6 @@ export type Paper = {
 };
 
 const ROOT = path.join(process.cwd(), "public", "papers");
-
-const titleize = (slug: string) => {
-  const spaced = slug.replace(/[-_]+/g, " ").trim();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-};
-
-async function dirs(p: string) {
-  try {
-    return (await fs.readdir(p, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);
-  } catch {
-    return [];
-  }
-}
 
 export async function listPapers(): Promise<Paper[]> {
   const papers: Paper[] = [];

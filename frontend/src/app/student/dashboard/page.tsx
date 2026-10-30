@@ -21,7 +21,7 @@ type Tone = "emerald" | "blue" | "sand" | "copper";
 const offerings: { href: string; label: string; note: string; icon: IconName; tone: Tone; doodle: DoodleName }[] = [
   { href: "/student/pyqs", label: "Previous-year papers", note: "Original CBSE PDFs", icon: "questions", tone: "emerald", doodle: "book" },
   { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", tone: "blue", doodle: "clip" },
-  { href: "/student/revision-tests", label: "Revision tests", note: "One chapter, quick", icon: "revision", tone: "sand", doodle: "bulb" },
+  { href: "/student/revision", label: "Revision", note: "Cheat sheets and short videos", icon: "revision", tone: "sand", doodle: "bulb" },
   { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", tone: "copper", doodle: "chart" },
 ];
 
@@ -143,7 +143,7 @@ export default function StudyPage() {
             <ul>
               {weak.slice(0, 4).map((t) => (
                 <li key={t.chapterId} className="list-row">
-                  <span>{t.name}</span>
+                  <Link href={`/student/revision?chapter=${t.chapterId}`}>{t.name}</Link>
                   <span style={{ color: "var(--copper)" }}>{t.percentage} percent</span>
                 </li>
               ))}

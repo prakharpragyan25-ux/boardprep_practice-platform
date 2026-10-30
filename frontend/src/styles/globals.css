@@ -491,3 +491,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .notice { background: color-mix(in srgb, var(--sand) 9%, var(--bg)); border-color: color-mix(in srgb, var(--sand) 35%, transparent); }
 .banner .doodle { right: 190px; bottom: -22px; }
 .card .doodle { width: 104px; height: 104px; }
+
+/* ---------- revision material ---------- */
+.media { display: block; width: 100%; max-height: 190px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+video.media { object-fit: contain; }

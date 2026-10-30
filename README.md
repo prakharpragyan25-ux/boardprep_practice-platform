@@ -2,7 +2,7 @@
 
 A board exam preparation platform for Class 10 and Class 12 students and their teachers.
 
-Students practise previous-year questions (PYQs), take timed mock and revision tests, see their results by topic, and generate revision sheets. Teachers manage the question bank, build mock tests and see how a class is performing. Login is by email OTP.
+Students practise previous-year questions (PYQs), take timed mock tests, see their results by topic, and revise with cheat sheets and short videos. Teachers manage the question bank, build mock tests and see how a class is performing. Login is by email OTP.
 
 > **Status:** planning and setup. The documents and folder structure are in place. The app itself is not built yet.
 
@@ -12,7 +12,7 @@ Students practise previous-year questions (PYQs), take timed mock and revision t
 - Email OTP login
 - Dashboard with question of the day, recent scores and topics to revise
 - PYQs by class, subject, chapter, year and question type
-- Timed mock tests and revision tests with a question navigator, mark for review and auto-submit
+- Timed mock tests with a question navigator, mark for review and auto-submit
 - Results with marks, percentage, per-question review and topic-wise performance
 - Revision sheets in several formats
 

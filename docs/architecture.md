@@ -42,7 +42,7 @@ Rules: the role lives only in `profiles` (changed by an admin). It is never read
 
 Public: `/login`, `/verify-otp`
 
-Student: `/student/dashboard`, `/student/pyqs`, `/student/pyqs/[questionId]`, `/student/mock-tests`, `/student/tests/[testId]`, `/student/results/[attemptId]`, `/student/revision-tests`, `/student/revision-sheets`
+Student: `/student/dashboard`, `/student/pyqs`, `/student/pyqs/[questionId]`, `/student/mock-tests`, `/student/tests/[testId]`, `/student/results/[attemptId]`, `/student/revision`
 
 Teacher: `/teacher/dashboard`, `/teacher/questions`, `/teacher/questions/new`, `/teacher/questions/[questionId]/edit`, `/teacher/mock-tests`, `/teacher/mock-tests/new`, `/teacher/mock-tests/[testId]/edit`, `/teacher/performance`
 
@@ -54,7 +54,7 @@ Teacher: `/teacher/dashboard`, `/teacher/questions`, `/teacher/questions/new`, `
 | `subjects`, `chapters` | syllabus structure | all signed-in users read; teachers write |
 | `questions` | question text, type, marks, options, source label | students read the safe columns only; teachers read and write |
 | `question_answers` | answer keys and explanations | no student access; used by backend scoring |
-| `tests`, `test_questions` | mock and revision tests | students read published; teachers write |
+| `tests`, `test_questions` | mock tests | students read published; teachers write |
 | `test_attempts`, `attempt_answers` | a student's submitted tests | student reads and inserts own; teachers read via aggregate views |
 | `revision_content` | revision sheet content | signed-in users read |
 
