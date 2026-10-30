@@ -26,7 +26,7 @@ BoardPrep is a board exam preparation platform for Class 10 and Class 12 student
 1. **Login with email OTP**, logout, and role-based redirect to the right dashboard.
 2. **Student dashboard:** welcome, continue learning, quick actions, question of the day, recent scores, topics to revise.
 3. **Subjects and chapters:** by class, with question counts and filters (year, type).
-4. **PYQs:** browse, open a question, see marks, reveal the sample answer, track attempted questions.
+4. **PYQs:** the original CBSE board papers as PDF files, filtered only by year and subject.
 5. **Question of the day.**
 6. **Mock tests and revision tests:** timer, question navigator, mark for review, unanswered indicators, submit with confirmation, auto-submit at zero.
 7. **Scoring:** objective questions scored on the server; short answers use a clearly labelled simple matching method (not AI).

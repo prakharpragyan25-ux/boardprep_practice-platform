@@ -453,3 +453,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* no sidebar: single centred column */
 .app-body { display: block; }
 .main { margin: 0 auto; }
+
+/* ---------- previous-year papers ---------- */
+.filterbar { display: flex; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+.filterbar .field { margin: 0 0 1rem; min-width: 170px; flex: 1 1 170px; max-width: 260px; }
+.funnel { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; margin-bottom: 1rem; color: var(--sand); }

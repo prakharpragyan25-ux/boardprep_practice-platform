@@ -16,7 +16,7 @@ import type { Attempt } from "@/lib/types";
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
 
 const offerings: { href: string; label: string; note: string; icon: IconName }[] = [
-  { href: "/student/pyqs", label: "Questions", note: "Browse by chapter", icon: "questions" },
+  { href: "/student/pyqs", label: "Previous-year papers", note: "Original CBSE PDFs", icon: "questions" },
   { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock" },
   { href: "/student/revision-tests", label: "Revision tests", note: "One chapter, quick", icon: "revision" },
   { href: "/student/results", label: "My results", note: "Every test you took", icon: "results" },

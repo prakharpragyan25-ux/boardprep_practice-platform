@@ -11,6 +11,7 @@ const paths = {
   play: (<path d="M8 6l10 6-10 6z" />),
   close: (<path d="M6 6l12 12M18 6L6 18" />),
   chevron: (<path d="M9 6l6 6-6 6" />),
+  funnel: (<path d="M4 5h16l-6.2 7.4V19l-3.6 1.8v-8.4z" />),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;
