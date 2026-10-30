@@ -61,7 +61,7 @@ export default function LoginPage() {
           &quot;teacher&quot; in it opens the teacher view.
         </p>
         <p className="muted" style={{ marginTop: "0.75rem" }}>
-          <Link href="/">Back to the intro</Link>
+          <Link href="/terms">Terms of Service</Link> and <Link href="/privacy">Privacy Policy</Link>
         </p>
       </form>
     </div>

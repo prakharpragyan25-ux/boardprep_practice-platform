@@ -34,3 +34,8 @@
   --on-sand: hsl(215 22% 7%);
   --sand-doodle: hsl(40 85% 68% / 0.16);
 }
+
+:root {
+  /* dark banner behind the class picker */
+  --banner: hsl(215 25% 10%);
+}

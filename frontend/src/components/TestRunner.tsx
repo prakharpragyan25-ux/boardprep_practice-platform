@@ -6,6 +6,7 @@ import { useSession } from "@/components/session";
 import { questionById, subjectById, testMarks } from "@/data/content";
 import { scoreAttempt } from "@/lib/scoring";
 import { saveAttempt } from "@/lib/store";
+import { clearProgress, loadProgress, saveProgress } from "@/lib/progress";
 import type { Question, Test } from "@/lib/types";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -16,17 +17,33 @@ export default function TestRunner({ test }: { test: Test }) {
   const session = useSession();
   const qs = test.questionIds.map(questionById).filter((q): q is Question => Boolean(q));
 
-  const [phase, setPhase] = useState<"intro" | "running">("intro");
+  const [phase, setPhase] = useState<"loading" | "intro" | "running">("loading");
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [review, setReview] = useState<Set<string>>(new Set());
-  const [secondsLeft, setSecondsLeft] = useState(test.durationMinutes * 60);
+  const [endsAt, setEndsAt] = useState(0);
+  const [now, setNow] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const done = useRef(false);
 
   // Always the latest answers, so the timer can submit without stale data.
   const answersRef = useRef(answers);
   answersRef.current = answers;
+
+  // Pick up a test that was left unfinished.
+  useEffect(() => {
+    const saved = loadProgress(session.userId);
+    if (saved && saved.testId === test.id) {
+      setAnswers(saved.answers);
+      setReview(new Set(saved.review));
+      setIndex(Math.min(saved.index, test.questionIds.length - 1));
+      setEndsAt(saved.endsAt);
+      setNow(Date.now());
+      setPhase("running");
+    } else {
+      setPhase("intro");
+    }
+  }, [session.userId, test.id, test.questionIds.length]);
 
   const submit = useCallback(() => {
     if (done.current) return; // never create two results for one attempt
@@ -40,21 +57,38 @@ export default function TestRunner({ test }: { test: Test }) {
       result,
       submittedAt: new Date().toISOString(),
     });
+    clearProgress(session.userId);
     router.replace(`/student/results/${id}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router, session.userId, test.id]);
 
   useEffect(() => {
     if (phase !== "running") return;
-    const id = setInterval(() => setSecondsLeft((s) => s - 1), 1000);
+    const id = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(id);
   }, [phase]);
 
   useEffect(() => {
-    if (phase === "running" && secondsLeft <= 0) submit();
-  }, [phase, secondsLeft, submit]);
+    if (phase === "running" && endsAt > 0 && now >= endsAt) submit();
+  }, [phase, endsAt, now, submit]);
+
+  // Save after every change so a refresh keeps the test.
+  useEffect(() => {
+    if (phase !== "running" || done.current || endsAt === 0) return;
+    saveProgress(session.userId, { testId: test.id, answers, review: [...review], index, endsAt });
+  }, [phase, answers, review, index, endsAt, session.userId, test.id]);
+
+  function start() {
+    setEndsAt(Date.now() + test.durationMinutes * 60_000);
+    setNow(Date.now());
+    setPhase("running");
+  }
 
   const subject = subjectById(test.subjectId)?.name;
+
+  if (phase === "loading") {
+    return <div className="skeleton" style={{ height: 240 }} aria-busy="true" />;
+  }
 
   if (phase === "intro") {
     return (
@@ -69,17 +103,18 @@ export default function TestRunner({ test }: { test: Test }) {
           <li className="list-row"><span>Time</span><strong>{test.durationMinutes} minutes</strong></li>
         </ul>
         <p>
-          The timer starts when you press Start. You can move between questions and mark any for review. The test
-          submits itself when time runs out. Short answers are checked by a simple keyword match, not real
-          assessment.
+          The timer starts when you press Start. You can move between questions and mark any for review. If you leave,
+          the test stays saved and the clock keeps running. It submits itself when time runs out. Short answers are
+          checked by a simple keyword match, not real assessment.
         </p>
-        <button className="btn btn-primary" onClick={() => setPhase("running")}>
+        <button className="btn btn-primary" onClick={start}>
           Start test
         </button>
       </div>
     );
   }
 
+  const secondsLeft = Math.max(0, Math.ceil((endsAt - now) / 1000));
   const q = qs[index];
   const answeredCount = qs.filter((x) => (answers[x.id] ?? "").trim() !== "").length;
   const isAnswered = (id: string) => (answers[id] ?? "").trim() !== "";
@@ -87,7 +122,8 @@ export default function TestRunner({ test }: { test: Test }) {
   const toggleReview = () =>
     setReview((r) => {
       const next = new Set(r);
-      next.has(q.id) ? next.delete(q.id) : next.add(q.id);
+      if (next.has(q.id)) next.delete(q.id);
+      else next.add(q.id);
       return next;
     });
 
@@ -101,7 +137,7 @@ export default function TestRunner({ test }: { test: Test }) {
           </span>
         </div>
         <div className={`timer ${secondsLeft <= 60 ? "low" : ""}`} role="timer" aria-label="Time left">
-          {clock(Math.max(secondsLeft, 0))}
+          {clock(secondsLeft)}
         </div>
       </div>
 

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { chapterName, questions, subjects } from "@/data/content";
+import { useClassLevel } from "@/lib/useClassLevel";
 import type { Question } from "@/lib/types";
 
 function QuestionCard({ q }: { q: Question }) {
@@ -46,7 +47,7 @@ function QuestionCard({ q }: { q: Question }) {
 }
 
 export default function PyqPage() {
-  const [classLevel, setClassLevel] = useState<10 | 12>(10);
+  const [classLevel, setClassLevel] = useClassLevel();
   const [subjectId, setSubjectId] = useState("");
   const [chapterId, setChapterId] = useState("");
   const [type, setType] = useState("");
