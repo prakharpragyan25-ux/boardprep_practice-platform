@@ -6,6 +6,7 @@ import { useSession } from "@/components/session";
 import QuestionRibbon from "@/components/QuestionRibbon";
 import ClassSwitch from "@/components/ClassSwitch";
 import Icon, { type IconName } from "@/components/Icon";
+import CardDoodle, { type DoodleName } from "@/components/CardDoodle";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
@@ -15,11 +16,13 @@ import type { Attempt } from "@/lib/types";
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
 
-const offerings: { href: string; label: string; note: string; icon: IconName }[] = [
-  { href: "/student/pyqs", label: "Previous-year papers", note: "Original CBSE PDFs", icon: "questions" },
-  { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock" },
-  { href: "/student/revision-tests", label: "Revision tests", note: "One chapter, quick", icon: "revision" },
-  { href: "/student/results", label: "My results", note: "Every test you took", icon: "results" },
+type Tone = "emerald" | "blue" | "sand" | "copper";
+
+const offerings: { href: string; label: string; note: string; icon: IconName; tone: Tone; doodle: DoodleName }[] = [
+  { href: "/student/pyqs", label: "Previous-year papers", note: "Original CBSE PDFs", icon: "questions", tone: "emerald", doodle: "book" },
+  { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", tone: "blue", doodle: "clip" },
+  { href: "/student/revision-tests", label: "Revision tests", note: "One chapter, quick", icon: "revision", tone: "sand", doodle: "bulb" },
+  { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", tone: "copper", doodle: "chart" },
 ];
 
 export default function StudyPage() {
@@ -73,7 +76,8 @@ export default function StudyPage() {
 
       <QuestionRibbon userId={session.userId} classLevel={classLevel} />
 
-      <section className="banner" aria-label="Your class">
+      <section className="banner tinted a-sand has-doodle" aria-label="Your class">
+        <CardDoodle name="pencil" />
         <div>
           <p className="label">Your class</p>
           <h2>Class {classLevel}</h2>
@@ -88,7 +92,8 @@ export default function StudyPage() {
         <h2 id="practice-title">Practice</h2>
         <div className="offer-grid">
           {offerings.map((o) => (
-            <Link key={o.label} href={o.href} className="offer">
+            <Link key={o.label} href={o.href} className={`offer tinted a-${o.tone} has-doodle`}>
+              <CardDoodle name={o.doodle} />
               <span className="offer-ico"><Icon name={o.icon} /></span>
               <span>
                 <strong>{o.label}</strong>
@@ -101,7 +106,8 @@ export default function StudyPage() {
       </section>
 
       <div className="grid2">
-        <div className="card">
+        <div className="card tinted a-blue has-doodle">
+          <CardDoodle name="atom" />
           <p className="label">Topic performance</p>
           {attempts === null ? (
             <div className="skeleton" style={{ height: 90 }} />
@@ -124,7 +130,8 @@ export default function StudyPage() {
           )}
         </div>
 
-        <div className="card">
+        <div className="card tinted a-copper has-doodle">
+          <CardDoodle name="target" />
           <p className="label">Recommended revision</p>
           {attempts === null ? (
             <div className="skeleton" style={{ height: 70 }} />
@@ -145,7 +152,8 @@ export default function StudyPage() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card tinted a-emerald has-doodle">
+        <CardDoodle name="wave" />
         <p className="label">Recent activity</p>
         {attempts === null ? (
           <div className="skeleton" style={{ height: 70 }} />

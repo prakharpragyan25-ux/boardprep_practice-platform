@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
 import ClassSwitch from "@/components/ClassSwitch";
+import CardDoodle from "@/components/CardDoodle";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { subjectById, testMarks, tests } from "@/data/content";
@@ -45,7 +46,8 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
           {list.map((t) => {
             const last = attempts?.find((a) => a.testId === t.id);
             return (
-              <li key={t.id} className="card">
+              <li key={t.id} className={`card tinted has-doodle a-${type === "mock" ? "blue" : "sand"}`}>
+                <CardDoodle name={type === "mock" ? "clip" : "bulb"} />
                 <p className="label">
                   Class {t.classLevel}, {subjectById(t.subjectId)?.name}
                 </p>

@@ -458,3 +458,36 @@ ul { margin: 0; padding: 0; list-style: none; }
 .filterbar { display: flex; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
 .filterbar .field { margin: 0 0 1rem; min-width: 170px; flex: 1 1 170px; max-width: 260px; }
 .funnel { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; margin-bottom: 1rem; color: var(--sand); }
+/* ---------- colour and doodles inside boxes ---------- */
+.tinted {
+  --accent: var(--emerald);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.a-emerald { --accent: var(--emerald); }
+.a-blue { --accent: var(--blue); }
+.a-sand { --accent: var(--sand); }
+.a-copper { --accent: var(--copper); }
+.has-doodle { position: relative; overflow: hidden; }
+.has-doodle > :not(.doodle) { position: relative; z-index: 1; }
+.doodle {
+  position: absolute; z-index: 0; right: -10px; bottom: -14px; width: 92px; height: 92px;
+  color: var(--accent); opacity: 0.2; pointer-events: none;
+}
+.offer.tinted:hover { border-color: var(--accent); }
+.offer.tinted .offer-ico { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--bg)); }
+
+/* text boxes: tinted fill, coloured border, emerald glow when active */
+.input, .select, .textarea {
+  background: color-mix(in srgb, var(--blue) 8%, var(--bg));
+  border: 1.5px solid color-mix(in srgb, var(--blue) 48%, transparent);
+}
+.input:hover, .select:hover, .textarea:hover { border-color: var(--blue); }
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible {
+  border-color: var(--emerald);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--emerald) 28%, transparent);
+}
+.field > span { color: var(--ink); font-weight: 600; }
+.notice { background: color-mix(in srgb, var(--sand) 9%, var(--bg)); border-color: color-mix(in srgb, var(--sand) 35%, transparent); }
+.banner .doodle { right: 190px; bottom: -22px; }
+.card .doodle { width: 104px; height: 104px; }

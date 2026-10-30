@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getChallenge, getSession, requestOtp, verifyOtp } from "@/lib/auth";
+import CardDoodle from "@/components/CardDoodle";
 
 export default function VerifyOtpPage() {
   const router = useRouter();
@@ -62,7 +63,8 @@ export default function VerifyOtpPage() {
 
   return (
     <div className="center-page">
-      <form className="card" style={{ width: "100%", maxWidth: 400 }} onSubmit={submit} noValidate>
+      <form className="card tinted a-emerald has-doodle" style={{ width: "100%", maxWidth: 400 }} onSubmit={submit} noValidate>
+        <CardDoodle name="pencil" />
         <div className="logo" style={{ margin: "0 0 1rem" }}>
           Board<b>Prep</b>
         </div>
