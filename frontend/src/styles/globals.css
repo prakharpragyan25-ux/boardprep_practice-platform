@@ -431,17 +431,16 @@ ul { margin: 0; padding: 0; list-style: none; }
 .ribbon-move {
   position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: 0.9rem;
   white-space: nowrap; padding: 0 1.75rem; font-weight: 700; font-size: 1.05rem;
-  animation: ribbon-glide 15s linear infinite alternate;
+  animation: ribbon-glide 10s linear infinite;
 }
 .ribbon-label {
   font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
   padding: 3px 9px; border-radius: 5px; background: var(--on-sand); color: var(--sand);
 }
 @keyframes ribbon-glide {
-  from { left: 0; transform: translateX(0); }
-  to { left: 100%; transform: translateX(-100%); }
+  from { left: 0; transform: translateX(-100%); }
+  to { left: 100%; transform: translateX(0); }
 }
-.ribbon-wrap:hover .ribbon-move, .ribbon-wrap.open .ribbon-move, .ribbon:focus-visible .ribbon-move { animation-play-state: paused; }
 .ribbon-hint { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--ink-muted); text-align: center; }
 .ribbon-wrap.open .ribbon-hint { visibility: hidden; }
 .ribbon-pop {
