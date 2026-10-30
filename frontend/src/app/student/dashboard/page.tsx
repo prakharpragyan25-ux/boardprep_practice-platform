@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
-import StudyBanner from "@/components/StudyBanner";
+import QuestionRibbon from "@/components/QuestionRibbon";
 import ClassSwitch from "@/components/ClassSwitch";
 import Icon, { type IconName } from "@/components/Icon";
 import { useClassLevel } from "@/lib/useClassLevel";
@@ -71,7 +71,7 @@ export default function StudyPage() {
         </div>
       </div>
 
-      <StudyBanner userId={session.userId} streak={streak} weak={weak} />
+      <QuestionRibbon userId={session.userId} classLevel={classLevel} />
 
       <section className="banner" aria-label="Your class">
         <div>

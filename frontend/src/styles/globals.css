@@ -420,46 +420,34 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .menu a:hover, .menu button:hover { background: var(--bg); text-decoration: none; }
 
-/* ---------- sliding banner ---------- */
-.carousel { position: relative; }
-.slides { display: grid; overflow: hidden; border-radius: 14px; }
-.slide {
-  grid-area: 1 / 1; visibility: hidden; min-width: 0;
-  display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap;
-  padding: 1.5rem 1.75rem; border-radius: 14px;
+/* ---------- question ribbon ---------- */
+.ribbon-wrap { position: relative; }
+.ribbon {
+  position: relative; display: block; width: 100%; height: 58px; padding: 0; border: 0; cursor: pointer;
+  background: var(--sand); color: var(--on-sand); overflow: hidden; font: inherit;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 50%, 100% 100%, 0 100%, 16px 50%);
 }
-.slide.active { visibility: visible; animation: slide-in 0.7s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
-.slide.leaving { visibility: visible; animation: slide-out 0.7s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
-@keyframes slide-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
-@keyframes slide-out { from { transform: translateX(0); } to { transform: translateX(100%); } }
-.slide.plain { background: var(--banner); border: 1px solid var(--line); }
-.slide.plain h2 { font-size: 1.6rem; margin: 0 0 0.3rem; }
-.slide.gold { background: var(--sand); color: var(--on-sand); align-items: stretch; flex-wrap: nowrap; }
-.gold-text { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
-.gold-text h2 { font-size: 1.5rem; margin: 0.35rem 0 0.5rem; }
-.gold-label {
-  align-self: flex-start; margin: 0; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+.ribbon:focus-visible { outline: 3px solid var(--blue); outline-offset: -5px; box-shadow: none; }
+.ribbon-move {
+  position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: 0.9rem;
+  white-space: nowrap; padding: 0 1.75rem; font-weight: 700; font-size: 1.05rem;
+  animation: ribbon-glide 15s linear infinite alternate;
+}
+.ribbon-label {
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
   padding: 3px 9px; border-radius: 5px; background: var(--on-sand); color: var(--sand);
 }
-.gold-options { flex: 1 1 280px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.6rem; align-content: center; }
-.opt {
-  display: flex; gap: 0.5rem; align-items: center; text-align: left; padding: 0.7rem 0.8rem;
-  background: transparent; color: var(--on-sand); border: 1.5px solid var(--on-sand); border-radius: 10px;
-  font: inherit; font-weight: 600; cursor: pointer;
+@keyframes ribbon-glide {
+  from { left: 0; transform: translateX(0); }
+  to { left: 100%; transform: translateX(-100%); }
 }
-.opt:hover:not(:disabled) { background: hsl(215 22% 7% / 0.1); }
-.opt:disabled { cursor: default; }
-.opt.good { background: var(--on-sand); color: var(--sand); }
-.opt.bad { border-style: dashed; }
-.dots { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.7rem; justify-content: center; }
-.dot { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 1px solid var(--ink-muted); background: transparent; cursor: pointer; }
-.dot.on { background: var(--sand); border-color: var(--sand); width: 22px; border-radius: 5px; }
-.dots-pause { margin-left: 0.6rem; background: transparent; color: var(--ink-muted); border: 0; font: inherit; font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
+.ribbon-wrap:hover .ribbon-move, .ribbon-wrap.open .ribbon-move, .ribbon:focus-visible .ribbon-move { animation-play-state: paused; }
+.ribbon-hint { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--ink-muted); text-align: center; }
+.ribbon-wrap.open .ribbon-hint { visibility: hidden; }
+.ribbon-pop {
+  position: absolute; left: 0; top: calc(100% - 1.4rem); z-index: 15; width: min(440px, 100%);
+  background: var(--surface); border: 1px solid var(--sand); border-radius: 12px; padding: 1rem 1.1rem;
+}
 @media (prefers-reduced-motion: reduce) {
-  .slide.active, .slide.leaving { animation: none; }
-  .slide.leaving { visibility: hidden; }
-}
-@media (max-width: 700px) {
-  .slide.gold { flex-wrap: wrap; }
-  .gold-options { grid-template-columns: 1fr; }
+  .ribbon-move { animation: none; left: 50%; transform: translateX(-50%); }
 }
