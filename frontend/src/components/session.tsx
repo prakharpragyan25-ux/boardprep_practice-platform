@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSession, signOut } from "@/lib/auth";
 import type { DemoRole, DemoSession } from "@/lib/types";
-import Icon, { type IconName } from "@/components/Icon";
+import Icon from "@/components/Icon";
 import ResumeBar from "@/components/ResumeBar";
 import AvatarMenu from "@/components/AvatarMenu";
 
@@ -17,19 +17,6 @@ export function useSession(): DemoSession {
   return session;
 }
 
-type Item = { href: string; label: string; icon: IconName; match?: string[] };
-type Section = { title: string; items: Item[] };
-
-const study: Item = { href: "/student/dashboard", label: "Study", icon: "study" };
-
-// Only the home screen lives in the sidebar. Questions, tests and results are
-// reached from the cards on the Study screen, so nothing is listed twice.
-const sections: Record<DemoRole, Section[]> = {
-  student: [{ title: "Home", items: [study] }],
-  teacher: [{ title: "Manage", items: [{ href: "/teacher/dashboard", label: "Dashboard", icon: "study" }] }],
-};
-const isActive = (pathname: string, item: Item) =>
-  (item.match ?? [item.href]).some((p) => pathname === p || pathname.startsWith(p + "/"));
 
 /*
  * Wraps signed-in pages. The redirects here are for a smooth experience only.
@@ -78,19 +65,6 @@ export default function AppShell({ role, children }: { role: DemoRole; children:
         </header>
 
         <div className="app-body">
-          <nav className="side" aria-label="Main">
-            {sections[role].map((section) => (
-              <div key={section.title}>
-                <p className="side-title">{section.title}</p>
-                {section.items.map((item) => (
-                  <Link key={item.href} href={item.href} className="nav-link" aria-current={isActive(pathname, item) ? "page" : undefined}>
-                    <Icon name={item.icon} size={20} />
-                    {item.label}
-                  </Link>
-                ))}
-              </div>
-            ))}
-          </nav>
           <main className="main">
             {pathname !== `/${role}/dashboard` && (
               <Link href={`/${role}/dashboard`} className="back">

@@ -451,3 +451,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 @media (prefers-reduced-motion: reduce) {
   .ribbon-move { animation: none; left: 50%; transform: translateX(-50%); }
 }
+/* no sidebar: single centred column */
+.app-body { display: block; }
+.main { margin: 0 auto; }
