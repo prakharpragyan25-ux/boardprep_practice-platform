@@ -20,24 +20,13 @@ type Item = { href: string; label: string; icon: IconName; match?: string[] };
 type Section = { title: string; items: Item[] };
 
 const study: Item = { href: "/student/dashboard", label: "Study", icon: "study" };
-const questions: Item = { href: "/student/pyqs", label: "Questions", icon: "questions" };
-const mock: Item = { href: "/student/mock-tests", label: "Mock tests", icon: "mock", match: ["/student/mock-tests", "/student/tests"] };
-const revision: Item = { href: "/student/revision-tests", label: "Revision tests", icon: "revision" };
-const results: Item = { href: "/student/results", label: "My results", icon: "results" };
 
+// Only the home screen lives in the sidebar. Questions, tests and results are
+// reached from the cards on the Study screen, so nothing is listed twice.
 const sections: Record<DemoRole, Section[]> = {
-  student: [
-    { title: "Learn", items: [study, questions] },
-    { title: "Tests", items: [mock, revision, results] },
-  ],
+  student: [{ title: "Home", items: [study] }],
   teacher: [{ title: "Manage", items: [{ href: "/teacher/dashboard", label: "Dashboard", icon: "study" }] }],
 };
-
-const tabs: Record<DemoRole, Item[]> = {
-  student: [study, questions, { ...mock, label: "Tests", match: ["/student/mock-tests", "/student/revision-tests", "/student/tests"] }, results],
-  teacher: [{ href: "/teacher/dashboard", label: "Dashboard", icon: "study" }],
-};
-
 const isActive = (pathname: string, item: Item) =>
   (item.match ?? [item.href]).some((p) => pathname === p || pathname.startsWith(p + "/"));
 
@@ -78,9 +67,9 @@ export default function AppShell({ role, children }: { role: DemoRole; children:
     <SessionContext.Provider value={session}>
       <div className="app">
         <header className="topbar">
-          <div className="logo" style={{ margin: 0 }}>
+          <Link href={`/${role}/dashboard`} className="logo" style={{ margin: 0, color: "var(--ink)" }}>
             Board<b>Prep</b>
-          </div>
+          </Link>
           <div className="top-right">
             <span className="hi">Hi, {session.displayName}</span>
             <span className="avatar" aria-hidden="true">
@@ -106,17 +95,19 @@ export default function AppShell({ role, children }: { role: DemoRole; children:
               </div>
             ))}
           </nav>
-          <main className="main">{children}</main>
+          <main className="main">
+            {pathname !== `/${role}/dashboard` && (
+              <Link href={`/${role}/dashboard`} className="back">
+                <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
+                  <Icon name="chevron" size={16} />
+                </span>
+                Back to {role === "student" ? "Study" : "Dashboard"}
+              </Link>
+            )}
+            {children}
+          </main>
         </div>
 
-        <nav className="tabbar" aria-label="Tabs">
-          {tabs[role].map((item) => (
-            <Link key={item.href} href={item.href} className="tab" aria-current={isActive(pathname, item) ? "page" : undefined}>
-              <Icon name={item.icon} size={22} />
-              {item.label}
-            </Link>
-          ))}
-        </nav>
 
         {role === "student" && <ResumeBar userId={session.userId} />}
       </div>

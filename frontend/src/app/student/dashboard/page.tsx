@@ -10,7 +10,7 @@ import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
 import { averageOf, streakOf, xpOf } from "@/lib/stats";
-import { chapterName, subjectById, testById, testMarks, tests } from "@/data/content";
+import { chapterName, testById } from "@/data/content";
 import type { Attempt } from "@/lib/types";
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
@@ -20,8 +20,6 @@ const offerings: { href: string; label: string; note: string; icon: IconName }[]
   { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock" },
   { href: "/student/revision-tests", label: "Revision tests", note: "One chapter, quick", icon: "revision" },
   { href: "/student/results", label: "My results", note: "Every test you took", icon: "results" },
-  { href: "#weak", label: "Weak topics", note: "What to revise", icon: "target" },
-  { href: "#qotd", label: "Question of the day", note: "One a day", icon: "study" },
 ];
 
 export default function StudyPage() {
@@ -53,7 +51,6 @@ export default function StudyPage() {
   }, [attempts]);
 
   const weak = topics.filter((t) => t.percentage < REVISION_THRESHOLD);
-  const forYou = tests.filter((t) => t.classLevel === classLevel).slice(0, 4);
   const average = attempts ? averageOf(attempts) : null;
 
   return (
@@ -100,39 +97,10 @@ export default function StudyPage() {
         </div>
       </section>
 
-      <section aria-labelledby="foryou-title">
-        <h2 id="foryou-title">Tests for you</h2>
-        {forYou.length === 0 ? (
-          <div className="card">
-            <h3>No tests for Class {classLevel} yet</h3>
-            <p className="muted">New tests will show up here once they are added.</p>
-          </div>
-        ) : (
-          <ul className="card">
-            {forYou.map((t) => (
-              <li key={t.id} className="list-row" style={{ alignItems: "center" }}>
-                <span>
-                  <strong style={{ color: "var(--ink)" }}>{t.title}</strong>
-                  <br />
-                  <span className="muted">
-                    {subjectById(t.subjectId)?.name}, {t.questionIds.length} questions, {testMarks(t)} marks, {t.durationMinutes} min
-                  </span>
-                </span>
-                <Link href={`/student/tests/${t.id}`} className="btn btn-primary" style={{ minHeight: 36 }}>
-                  Start
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       <div className="grid2">
-        <div id="qotd">
-          <QuestionOfTheDay />
-        </div>
+        <QuestionOfTheDay />
 
-        <div className="card" id="weak">
+        <div className="card">
           <p className="label">Recommended revision</p>
           {attempts === null ? (
             <div className="skeleton" style={{ height: 70 }} />
