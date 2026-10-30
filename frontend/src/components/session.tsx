@@ -7,6 +7,7 @@ import { getSession, signOut } from "@/lib/auth";
 import type { DemoRole, DemoSession } from "@/lib/types";
 import Icon, { type IconName } from "@/components/Icon";
 import ResumeBar from "@/components/ResumeBar";
+import AvatarMenu from "@/components/AvatarMenu";
 
 const SessionContext = createContext<DemoSession | null>(null);
 
@@ -72,12 +73,7 @@ export default function AppShell({ role, children }: { role: DemoRole; children:
           </Link>
           <div className="top-right">
             <span className="hi">Hi, {session.displayName}</span>
-            <span className="avatar" aria-hidden="true">
-              {session.displayName.charAt(0).toUpperCase()}
-            </span>
-            <button className="btn btn-ghost" style={{ minHeight: 34 }} onClick={logout}>
-              Log out
-            </button>
+            <AvatarMenu name={session.displayName} role={role} onLogout={logout} />
           </div>
         </header>
 

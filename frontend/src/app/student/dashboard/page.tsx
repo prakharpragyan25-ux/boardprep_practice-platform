@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
-import QuestionOfTheDay from "@/components/QuestionOfTheDay";
+import StudyBanner from "@/components/StudyBanner";
 import ClassSwitch from "@/components/ClassSwitch";
 import Icon, { type IconName } from "@/components/Icon";
 import { useClassLevel } from "@/lib/useClassLevel";
@@ -52,6 +52,7 @@ export default function StudyPage() {
 
   const weak = topics.filter((t) => t.percentage < REVISION_THRESHOLD);
   const average = attempts ? averageOf(attempts) : null;
+  const streak = attempts ? streakOf(attempts) : 0;
 
   return (
     <div className="stack" style={{ gap: "1.5rem" }}>
@@ -60,7 +61,7 @@ export default function StudyPage() {
         <div className="stats" aria-label="Your progress">
           <span className="stat" title="Days in a row with a test">
             <span style={{ color: "var(--copper)" }}><Icon name="flame" size={20} /></span>
-            {attempts ? streakOf(attempts) : 0}
+            {streak}
             <span className="sr-only"> day streak</span>
           </span>
           <span className="stat" title="10 points for every mark earned">
@@ -69,6 +70,8 @@ export default function StudyPage() {
           </span>
         </div>
       </div>
+
+      <StudyBanner userId={session.userId} streak={streak} weak={weak} />
 
       <section className="banner" aria-label="Your class">
         <div>
@@ -98,30 +101,6 @@ export default function StudyPage() {
       </section>
 
       <div className="grid2">
-        <QuestionOfTheDay />
-
-        <div className="card">
-          <p className="label">Recommended revision</p>
-          {attempts === null ? (
-            <div className="skeleton" style={{ height: 70 }} />
-          ) : weak.length === 0 ? (
-            <p className="muted">
-              {attempts.length === 0 ? "Take a test and your weak topics will show up here." : "No weak topics right now. Keep practising."}
-            </p>
-          ) : (
-            <ul>
-              {weak.slice(0, 4).map((t) => (
-                <li key={t.chapterId} className="list-row">
-                  <span>{t.name}</span>
-                  <span style={{ color: "var(--copper)" }}>{t.percentage} percent</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-
-      <div className="grid2">
         <div className="card">
           <p className="label">Topic performance</p>
           {attempts === null ? (
@@ -146,24 +125,44 @@ export default function StudyPage() {
         </div>
 
         <div className="card">
-          <p className="label">Recent activity</p>
+          <p className="label">Recommended revision</p>
           {attempts === null ? (
             <div className="skeleton" style={{ height: 70 }} />
-          ) : attempts.length === 0 ? (
-            <p className="muted">Nothing yet. Your test attempts will be listed here.</p>
+          ) : weak.length === 0 ? (
+            <p className="muted">
+              {attempts.length === 0 ? "Take a test and your weak topics will show up here." : "No weak topics right now. Keep practising."}
+            </p>
           ) : (
             <ul>
-              {attempts.slice(0, 5).map((a) => (
-                <li key={a.id} className="list-row">
-                  <Link href={`/student/results/${a.id}`}>{testById(a.testId)?.title ?? a.testId}</Link>
-                  <span className="muted">
-                    {a.result.earned} of {a.result.total}
-                  </span>
+              {weak.slice(0, 4).map((t) => (
+                <li key={t.chapterId} className="list-row">
+                  <span>{t.name}</span>
+                  <span style={{ color: "var(--copper)" }}>{t.percentage} percent</span>
                 </li>
               ))}
             </ul>
           )}
         </div>
+      </div>
+
+      <div className="card">
+        <p className="label">Recent activity</p>
+        {attempts === null ? (
+          <div className="skeleton" style={{ height: 70 }} />
+        ) : attempts.length === 0 ? (
+          <p className="muted">Nothing yet. Your test attempts will be listed here.</p>
+        ) : (
+          <ul>
+            {attempts.slice(0, 5).map((a) => (
+              <li key={a.id} className="list-row">
+                <Link href={`/student/results/${a.id}`}>{testById(a.testId)?.title ?? a.testId}</Link>
+                <span className="muted">
+                  {a.result.earned} of {a.result.total}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );
