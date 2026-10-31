@@ -60,6 +60,7 @@ Read these in order:
 4. [Design](docs/design.md)
 5. [Contributing](docs/CONTRIBUTING.md)
 6. [API contract](docs/api.md)
+7. [Database plan (10 steps)](docs/database-plan.md)
 
 ## Design
 
