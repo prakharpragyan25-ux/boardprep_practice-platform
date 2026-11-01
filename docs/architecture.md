@@ -44,7 +44,7 @@ Public: `/login`, `/verify-otp`
 
 Student: `/student/dashboard`, `/student/pyqs`, `/student/pyqs/[questionId]`, `/student/mock-tests`, `/student/tests/[testId]`, `/student/results/[attemptId]`, `/student/revision`
 
-Teacher: `/teacher/dashboard`, `/teacher/questions`, `/teacher/questions/new`, `/teacher/questions/[questionId]/edit`, `/teacher/mock-tests`, `/teacher/mock-tests/new`, `/teacher/mock-tests/[testId]/edit`, `/teacher/performance`
+Teacher: `/teacher/dashboard`, `/teacher/questions`, `/teacher/questions/new`, `/teacher/questions/[questionId]/edit`, `/teacher/mock-tests`, `/teacher/mock-tests/new`, `/teacher/mock-tests/[testId]/edit`, `/teacher/performance`, `/teacher/tests`
 
 ## 5. Main tables (RLS on all)
 

@@ -9,7 +9,11 @@ const items: Record<DemoRole, { href: string; label: string }[]> = {
     { href: "/student/profile", label: "Profile" },
     { href: "/student/results", label: "My results" },
   ],
-  teacher: [{ href: "/teacher/dashboard", label: "Dashboard" }],
+  teacher: [
+    { href: "/teacher/dashboard", label: "Dashboard" },
+    { href: "/teacher/questions", label: "Question bank" },
+    { href: "/teacher/tests", label: "Tests" },
+  ],
 };
 
 /* Opens on hover, and on click or keyboard for touch screens. Closes on Escape or a click outside. */

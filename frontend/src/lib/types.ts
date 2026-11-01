@@ -24,7 +24,7 @@ export type Question = {
   sampleAnswer?: string;
   explanation?: string;
   sourceYear?: number;
-  sourceLabel: "verified-pyq" | "sample";
+  sourceLabel: "verified-pyq" | "sample" | "teacher";
 };
 
 export type Chapter = { id: string; name: string };
@@ -44,6 +44,8 @@ export type Test = {
   type: "mock" | "revision";
   durationMinutes: number;
   questionIds: string[];
+  /** Marks for this test only, by question id. Falls back to the question's own marks. */
+  marks?: Record<string, number>;
 };
 
 export type QuestionResult = {

@@ -27,7 +27,9 @@ BoardPrep opens like an app, in the style of PW's Study screen.
 - A test left unfinished is saved and offered back in a Resume bar
 - My results list and a full result page with topic scores
 - Sidebar on large screens, bottom tab bar on phones
-- Teacher dashboard (placeholder) and role redirects
+- Teacher side: dashboard with class insight, topic performance, score spread and students who need support (sample class data), question bank with a funnel filter, add, edit and delete questions, a test builder (choose questions, set marks and time, preview, publish), and a Tests page to publish, unpublish and delete
+- Tests a teacher publishes show up for students straight away
+- Role redirects
 
 ## Adding previous-year papers (PDF)
 
@@ -57,9 +59,7 @@ public/revision/videos/<class>/<subject>/<chapter>--<title>.mp4     (optional ti
 - `<chapter>` is the chapter id used in `src/data/content.ts`, for example `quadratic-equations` or `life-processes`. Unknown names still work and are shown in plain words.
 - Weak topics on the Study screen link straight to that chapter's material.
 - Keep videos short and small. Only add material you have the right to use.
-## Demo mode (temporary)
-
-Until Supabase is connected, login is a demo. No email is sent: the code is shown on screen. An email containing "teacher" opens the teacher view. All questions are sample questions, and results are stored in this browser only. This code is in `src/lib/auth.ts`, `src/lib/store.ts` and `src/data/content.ts`, and will be replaced by Supabase and the backend.
+$1Teacher changes (added or edited questions, built tests, publish state) are also kept in this browser only, in `src/lib/catalog.ts`. Until Supabase is connected, login is a demo. No email is sent: the code is shown on screen. An email containing "teacher" opens the teacher view. All questions are sample questions, and results are stored in this browser only. This code is in `src/lib/auth.ts`, `src/lib/store.ts` and `src/data/content.ts`, and will be replaced by Supabase and the backend.
 
 ## Folders
 
