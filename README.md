@@ -73,7 +73,6 @@ You need [Node.js](https://nodejs.org) 20 or newer (the LTS version). Nothing el
 ```bash
 git clone https://github.com/bhargow-x9/school-practice-platform.git
 cd school-practice-platform
-git checkout frontend/landing-page
 ```
 
 Then start the app:
