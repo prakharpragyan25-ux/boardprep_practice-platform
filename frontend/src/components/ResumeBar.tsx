@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Icon from "@/components/Icon";
-import { useCatalog } from "@/lib/useCatalog";
+import { testById } from "@/data/content";
 import { loadProgress, type Progress } from "@/lib/progress";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -12,7 +12,6 @@ const pad = (n: number) => String(n).padStart(2, "0");
 /** Floating bar that offers to continue a test that was left unfinished. */
 export default function ResumeBar({ userId }: { userId: string }) {
   const pathname = usePathname() ?? "";
-  const { testById } = useCatalog();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [now, setNow] = useState(0);
   const [hidden, setHidden] = useState(false);

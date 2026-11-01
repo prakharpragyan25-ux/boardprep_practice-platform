@@ -1,4 +1,4 @@
-export type DemoRole = "student" | "teacher";
+export type DemoRole = "student";
 
 export type DemoSession = {
   userId: string;
@@ -24,7 +24,7 @@ export type Question = {
   sampleAnswer?: string;
   explanation?: string;
   sourceYear?: number;
-  sourceLabel: "verified-pyq" | "sample" | "teacher";
+  sourceLabel: "verified-pyq" | "sample";
 };
 
 export type Chapter = { id: string; name: string };
@@ -44,8 +44,6 @@ export type Test = {
   type: "mock" | "revision";
   durationMinutes: number;
   questionIds: string[];
-  /** Marks for this test only, by question id. Falls back to the question's own marks. */
-  marks?: Record<string, number>;
 };
 
 export type QuestionResult = {

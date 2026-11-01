@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSession } from "@/components/session";
 import { getAttempt } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
-import { useCatalog } from "@/lib/useCatalog";
+import { questionById, testById } from "@/data/content";
 import type { Attempt } from "@/lib/types";
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
@@ -14,7 +14,6 @@ const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? 
 export default function ResultPage() {
   const attemptId = useParams<{ attemptId: string }>()?.attemptId ?? "";
   const session = useSession();
-  const { questionById, testById } = useCatalog();
   const [attempt, setAttempt] = useState<Attempt | null | undefined>(undefined);
 
   useEffect(() => {

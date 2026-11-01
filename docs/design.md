@@ -48,7 +48,6 @@ Always include: skeleton loaders, Terms of Service, Privacy Policy, and a real p
 - **Test screen:** title, instructions, timer, question navigator, answered/unanswered/review indicators, submit with confirmation. No animation during a test.
 - **Results:** score, percentage, counts, question review, topic performance, suggested topics, next actions.
 - **Revision sheets:** pick class, subject, chapter, format; readable output.
-- **Teacher:** overview, question bank, add/edit question, build and preview tests, class performance by topic.
 
 ## 7. Components (build once, reuse)
 

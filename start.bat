@@ -45,7 +45,7 @@ exit /b 1
 
 :portfree
 echo Starting BoardPrep at http://localhost:%PORT% . Press Ctrl+C to stop.
-echo Sign in with any email. Use an email with "teacher" in it for the teacher view.
+echo Sign in with any email. The code is shown on screen.
 if defined BOARDPREP_NO_BROWSER goto run
 rem Open the browser once the server is really answering.
 start "" /min powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 60;$i++){ try { (New-Object Net.Sockets.TcpClient('127.0.0.1',%PORT%)).Close(); Start-Process 'http://localhost:%PORT%'; break } catch { Start-Sleep 1 } }"
