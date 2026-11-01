@@ -3,13 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/session";
-import { subjectById } from "@/data/content";
-import { useCatalog } from "@/lib/useCatalog";
-import { testQuestions, testTotalMarks } from "@/lib/catalog";
+import { questionById, subjectById, testMarks } from "@/data/content";
 import { scoreAttempt } from "@/lib/scoring";
 import { saveAttempt } from "@/lib/store";
 import { clearProgress, loadProgress, saveProgress } from "@/lib/progress";
-import type { Test } from "@/lib/types";
+import type { Question, Test } from "@/lib/types";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const clock = (s: number) => `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
@@ -17,11 +15,7 @@ const clock = (s: number) => `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
 export default function TestRunner({ test }: { test: Test }) {
   const router = useRouter();
   const session = useSession();
-  const { questionById } = useCatalog();
-  const qs = testQuestions(test, questionById);
-  // Always the latest questions, so the timer and submit never score a stale list.
-  const qsRef = useRef(qs);
-  qsRef.current = qs;
+  const qs = test.questionIds.map(questionById).filter((q): q is Question => Boolean(q));
 
   const [phase, setPhase] = useState<"loading" | "intro" | "running">("loading");
   const [index, setIndex] = useState(0);
@@ -54,7 +48,7 @@ export default function TestRunner({ test }: { test: Test }) {
   const submit = useCallback(() => {
     if (done.current) return; // never create two results for one attempt
     done.current = true;
-    const result = scoreAttempt(qsRef.current, answersRef.current);
+    const result = scoreAttempt(qs, answersRef.current);
     const id = `a${Date.now()}`;
     saveAttempt(session.userId, {
       id,
@@ -105,7 +99,7 @@ export default function TestRunner({ test }: { test: Test }) {
         <h1 style={{ fontSize: "1.8rem" }}>{test.title}</h1>
         <ul style={{ margin: "1rem 0" }}>
           <li className="list-row"><span>Questions</span><strong>{qs.length}</strong></li>
-          <li className="list-row"><span>Total marks</span><strong>{testTotalMarks(test, questionById)}</strong></li>
+          <li className="list-row"><span>Total marks</span><strong>{testMarks(test)}</strong></li>
           <li className="list-row"><span>Time</span><strong>{test.durationMinutes} minutes</strong></li>
         </ul>
         <p>
@@ -139,7 +133,7 @@ export default function TestRunner({ test }: { test: Test }) {
         <div>
           <h1 style={{ fontSize: "1.4rem", margin: 0 }}>{test.title}</h1>
           <span className="muted">
-            Class {test.classLevel}, {testTotalMarks(test, questionById)} marks
+            Class {test.classLevel}, {testMarks(test)} marks
           </span>
         </div>
         <div className={`timer ${secondsLeft <= 60 ? "low" : ""}`} role="timer" aria-label="Time left">

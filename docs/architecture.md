@@ -9,7 +9,7 @@ Browser (frontend/, Next.js)
         |
         |  Supabase client (anon key) + calls to backend
         v
-Backend (backend/): server-side logic: scoring, class analytics
+Backend (backend/): server-side logic: scoring
         |
         v
 Database (database/): Supabase Postgres + Auth, with Row Level Security
@@ -18,7 +18,7 @@ Database (database/): Supabase Postgres + Auth, with Row Level Security
 | Folder | Owner | What lives there |
 |---|---|---|
 | `frontend/` | Bhargow | Next.js + React + TypeScript app |
-| `backend/` | Teammates | Server-side logic that must not run in the browser (scoring, answer keys, analytics) |
+| `backend/` | Teammates | Server-side logic that must not run in the browser (scoring, answer keys) |
 | `database/` | Teammates | SQL migrations, RLS policies, seed data for Supabase |
 
 ## 2. Tech stack
@@ -34,7 +34,7 @@ Database (database/): Supabase Postgres + Auth, with Row Level Security
 1. User enters email and requests an OTP. Supabase emails it.
 2. User enters the code. Supabase verifies it and creates a session.
 3. The app reads the user's row in `profiles` to get the role.
-4. Next.js middleware sends `student` to `/student/dashboard` and `teacher` to `/teacher/dashboard`.
+4. Next.js middleware sends signed-in students to `/student/dashboard`.
 
 Rules: the role lives only in `profiles` (changed by an admin). It is never read from user-editable metadata. Frontend role checks are for navigation only; RLS is the real protection.
 
@@ -44,18 +44,16 @@ Public: `/login`, `/verify-otp`
 
 Student: `/student/dashboard`, `/student/pyqs`, `/student/pyqs/[questionId]`, `/student/mock-tests`, `/student/tests/[testId]`, `/student/results/[attemptId]`, `/student/revision`
 
-Teacher: `/teacher/dashboard`, `/teacher/questions`, `/teacher/questions/new`, `/teacher/questions/[questionId]/edit`, `/teacher/mock-tests`, `/teacher/mock-tests/new`, `/teacher/mock-tests/[testId]/edit`, `/teacher/performance`, `/teacher/tests`
-
 ## 5. Main tables (RLS on all)
 
 | Table | Purpose | Who can access |
 |---|---|---|
 | `profiles` | user id, name, role, class | user reads own; admin writes role |
-| `subjects`, `chapters` | syllabus structure | all signed-in users read; teachers write |
-| `questions` | question text, type, marks, options, source label | students read the safe columns only; teachers read and write |
+| `subjects`, `chapters` | syllabus structure | all signed-in users read; admins write |
+| `questions` | question text, type, marks, options, source label | students read the safe columns only; admins read and write |
 | `question_answers` | answer keys and explanations | no student access; used by backend scoring |
-| `tests`, `test_questions` | mock tests | students read published; teachers write |
-| `test_attempts`, `attempt_answers` | a student's submitted tests | student reads and inserts own; teachers read via aggregate views |
+| `tests`, `test_questions` | mock tests | students read published; admins write |
+| `test_attempts`, `attempt_answers` | a student's submitted tests | student reads and inserts own |
 | `revision_content` | revision sheet content | signed-in users read |
 
 Answer keys sit in their own table so a student can never fetch them through the API.
@@ -73,7 +71,7 @@ The `service_role` key exists only on the server, never in `frontend/`.
 
 - `app/`: pages and routes
 - `components/`: reusable UI
-- `features/`: auth, pyqs, tests, results, revision, teacher
+- `features/`: auth, pyqs, tests, results, revision
 - `lib/`: Supabase client, validation, helpers
 - `services/`: calls to backend and database
 - `styles/`: design tokens and global CSS
@@ -84,5 +82,5 @@ Timer and test state stay out of visual components.
 
 - Unit: scoring, percentage, unanswered handling, topic summaries
 - RLS tests: a student cannot read other students' attempts or any answer key; a student cannot write questions
-- Workflow: login, wrong OTP, logout, test submit, auto-submit on timeout, teacher creates question and test
+- Workflow: login, wrong OTP, logout, test submit, auto-submit on timeout
 - Checks before merge: lint, type check, tests, build

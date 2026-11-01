@@ -27,5 +27,5 @@ while (echo > "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; do
 done
 
 echo "Starting BoardPrep at http://localhost:$PORT . Press Ctrl+C to stop."
-echo 'Sign in with any email. Use an email with "teacher" in it for the teacher view.'
+echo "Sign in with any email. The code is shown on screen."
 npm run dev -- -p "$PORT"

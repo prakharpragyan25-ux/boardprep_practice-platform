@@ -1,8 +1,8 @@
 # BoardPrep
 
-A board exam preparation platform for Class 10 and Class 12 students and their teachers.
+A board exam preparation platform for Class 10 and Class 12 students.
 
-Students practise previous-year questions (PYQs), take timed mock tests, see their results by topic, and revise with cheat sheets and short videos. Teachers manage the question bank, build mock tests and see how a class is performing. Login is by email OTP.
+Students practise previous-year questions (PYQs), take timed mock tests, see their results by topic, and revise with cheat sheets and short videos. Login is by email OTP.
 
 > **Status:** planning and setup. The documents and folder structure are in place. The app itself is not built yet.
 
@@ -15,11 +15,6 @@ Students practise previous-year questions (PYQs), take timed mock tests, see the
 - Timed mock tests with a question navigator, mark for review and auto-submit
 - Results with marks, percentage, per-question review and topic-wise performance
 - Revision sheets in several formats
-
-**Teachers**
-- Question bank: browse, add and edit questions
-- Build mock tests by choosing questions, marks and duration
-- Class performance by topic
 
 ## Tech stack
 

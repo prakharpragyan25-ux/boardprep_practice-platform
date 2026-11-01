@@ -59,8 +59,7 @@ export default function LoginPage() {
         </button>
 
         <p className="notice" style={{ marginTop: "1rem" }}>
-          Demo mode: no email is sent yet. The code is shown on the next screen. An address with
-          &quot;teacher&quot; in it opens the teacher view.
+          Demo mode: no email is sent yet. The code is shown on the next screen.
         </p>
         <p className="muted" style={{ marginTop: "0.75rem" }}>
           <Link href="/terms">Terms of Service</Link> and <Link href="/privacy">Privacy Policy</Link>

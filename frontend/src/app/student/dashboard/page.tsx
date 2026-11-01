@@ -11,8 +11,7 @@ import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
 import { averageOf, streakOf, xpOf } from "@/lib/stats";
-import { chapterName } from "@/data/content";
-import { useCatalog } from "@/lib/useCatalog";
+import { chapterName, testById } from "@/data/content";
 import type { Attempt } from "@/lib/types";
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
@@ -28,7 +27,6 @@ const offerings: { href: string; label: string; note: string; icon: IconName; to
 
 export default function StudyPage() {
   const session = useSession();
-  const { testById } = useCatalog();
   const [classLevel, setClassLevel] = useClassLevel();
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
 

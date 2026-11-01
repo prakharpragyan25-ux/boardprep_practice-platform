@@ -10,12 +10,11 @@ Version 2.0. Stack: Next.js + Supabase (Auth and Postgres) + a small backend.
 2. Turn on Row Level Security on **every** table, with explicit policies:
    - Students: read and insert only their own `test_attempts` and `attempt_answers`.
    - Students: no access at all to `question_answers` (answer keys).
-   - Teachers: read and write questions and tests; read class results through aggregate views.
 3. Store the role in `profiles`, changed only by an admin. Never trust role data from user-editable metadata.
 4. Score tests on the server so answer keys never reach the browser.
 5. Keep keys in `.env.local` (frontend) and server environment variables (backend). Commit only `.env.example`.
 6. Use only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in frontend code.
-7. Use Next.js middleware to redirect signed-out users to `/login` and wrong-role users to their own dashboard. This is for a smooth experience, not protection.
+7. Use Next.js middleware to redirect signed-out users to `/login`. This is for a smooth experience, not protection.
 8. Write RLS tests: prove a student cannot read other students' data or any answer key.
 
 ## Do not
@@ -26,7 +25,7 @@ Version 2.0. Stack: Next.js + Supabase (Auth and Postgres) + a small backend.
 4. Never write custom OTP or password logic.
 5. Never disable RLS to make a query work. Fix the policy.
 6. Never store OTPs or passwords in `localStorage` or `sessionStorage`.
-7. Never use `if (role === 'teacher')` in the browser as the only protection.
+7. Never use a role check in the browser as the only protection.
 
 ## Student data
 
@@ -39,7 +38,7 @@ BoardPrep stores emails of students, who may be under 18. Before real students s
 
 - **RLS (Row Level Security):** the database checks who is asking before it returns each row. Even if the frontend asks for everything, the database only returns the rows that belong to that user.
 - **anon key vs service_role key:** the anon key is a guest pass and is safe in the browser because RLS still applies. The service_role key skips RLS, so it must stay on the server.
-- **Why have route guards if RLS is the real security?** Guards give a smooth experience. They redirect a student who types `/teacher/dashboard` instead of showing an error.
+- **Why have route guards if RLS is the real security?** Guards give a smooth experience. They redirect a signed-out person who types a signed-in page address instead of showing an error.
 
 ## Checklist before marking a feature done
 

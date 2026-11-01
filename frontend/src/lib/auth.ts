@@ -86,9 +86,8 @@ export function verifyOtp(code: string): Result {
     const left = MAX_ATTEMPTS - challenge.attempts;
     return { ok: false, error: `That code is not right. ${left} ${left === 1 ? "try" : "tries"} left.` };
   }
-  // Demo shortcut only: an email containing "teacher" opens the teacher view.
   // Real roles come from the `profiles` table, set by an admin.
-  const role: DemoRole = /teacher/i.test(challenge.email) ? "teacher" : "student";
+  const role: DemoRole = "student";
   const session: DemoSession = {
     userId: `demo-${challenge.email}`,
     role,

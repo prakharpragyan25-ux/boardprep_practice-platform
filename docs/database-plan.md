@@ -33,7 +33,7 @@ Done when: a real email arrives with a code, and a wrong or expired code is reje
 
 Write every change as a numbered SQL file in `database/migrations/`. Never edit the dashboard by hand.
 
-- `profiles`: `id` (references `auth.users`), `full_name`, `role` (`student`, `teacher`, `admin`, default `student`), `class_level` (10 or 12), `created_at`.
+- `profiles`: `id` (references `auth.users`), `full_name`, `role` (`student`, `admin`, default `student`), `class_level` (10 or 12), `created_at`.
 - A trigger that creates a `profiles` row when someone signs up.
 - `subjects` and `chapters` (match the ids in `frontend/src/data/content.ts`, for example `quadratic-equations`).
 - Only an admin can change `role`. Never read the role from user-editable metadata.
@@ -65,10 +65,9 @@ Turn on RLS for every table and write the policies in `database/policies/`.
 
 - Students: read published tests and questions (without answers); read and insert only their own attempts, progress and daily answers.
 - Students: no access at all to `question_answers`.
-- Teachers: read and write questions, tests and content. Read class results only through aggregate views.
-- Admins: manage roles and users.
-- Content (papers, revision): all signed-in users can read; teachers and admins can write.
-- Add a helper such as `is_teacher()`. Never disable RLS to make a query work.
+- Admins: read and write questions, tests and content, and manage roles and users.
+- Content (papers, revision): all signed-in users can read; admins can write.
+- Add a helper such as `is_admin()`. Never disable RLS to make a query work.
 
 Done when: every table has RLS on and at least one explicit policy.
 
@@ -80,7 +79,6 @@ Write SQL tests in `database/tests/` (pgTAP, or plain scripts run as different u
 - A student cannot read any answer key.
 - A student cannot create or edit questions or tests.
 - A student cannot change their own role.
-- A teacher cannot see individual students' answers, only class totals.
 
 Run them in the test project on every change. Fix the policy when a test fails.
 
@@ -92,7 +90,6 @@ Use Supabase functions or Edge Functions, written in `backend/src/functions/`.
 
 - `submit_test`: load the answer keys with the service role, score the answers (the rules in `frontend/src/lib/scoring.ts`: marks, percentage, topic totals, keyword match for short answers), save the attempt, and return the result.
 - `check_daily_answer`: the same key-idea check as `frontend/src/lib/qotd.ts`, run on the server.
-- `class_performance`: class results by topic for teachers.
 - Keep the `service_role` key in server environment variables only. Add unit tests for scoring that run without a database.
 
 Done when: the same answers give the same score as the current frontend code.
@@ -100,7 +97,7 @@ Done when: the same answers give the same score as the current frontend code.
 ## Step 9. File storage
 
 - Create three private buckets: `papers`, `cheat-sheets`, `videos`.
-- Policies: signed-in users read, teachers and admins upload. Set size limits (PDFs 20 MB, videos 100 MB).
+- Policies: signed-in users read, admins upload. Set size limits (PDFs 20 MB, videos 100 MB).
 - Move the files from `frontend/public/papers` and `frontend/public/revision` into the buckets, keeping the layout `<class>/<subject>/<file>`.
 - Serve files with short-lived signed URLs.
 - Only upload papers and videos the team has the right to use.
@@ -114,9 +111,7 @@ Bhargow replaces the demo code, one file at a time, keeping the function names s
 | Demo code today | Replaced by |
 |---|---|
 | `lib/auth.ts` | `supabase.auth.signInWithOtp` and `verifyOtp`; role read from `profiles` |
-$1
-| `lib/catalog.ts` (teacher questions, tests, publish state) | `questions`, `question_answers`, `tests`, `test_questions` tables; teacher writes allowed by RLS |
-| `data/cohort.ts` (sample class data) | aggregate views over `test_attempts`, never individual answers |
+| ``lib/store.ts``, ``lib/progress.ts`` | attempts and progress tables |
 | `data/content.ts`, `data/daily.ts` | questions, tests, daily questions |
 | `lib/papers.ts`, `lib/revision.ts` | `papers` and `revision_items` plus storage |
 | scoring in `lib/scoring.ts` | the `submit_test` function |

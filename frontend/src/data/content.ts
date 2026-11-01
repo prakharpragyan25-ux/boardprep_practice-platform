@@ -25,33 +25,6 @@ export const subjects: Subject[] = [
       { id: "light", name: "Light, reflection and refraction" },
     ],
   },
-  {
-    id: "maths-12",
-    classLevel: 12,
-    name: "Maths",
-    chapters: [
-      { id: "relations-functions", name: "Relations and functions" },
-      { id: "matrices", name: "Matrices" },
-    ],
-  },
-  {
-    id: "physics-12",
-    classLevel: 12,
-    name: "Physics",
-    chapters: [
-      { id: "electric-charges-fields", name: "Electric charges and fields" },
-      { id: "current-electricity", name: "Current electricity" },
-    ],
-  },
-  {
-    id: "chemistry-12",
-    classLevel: 12,
-    name: "Chemistry",
-    chapters: [
-      { id: "solutions", name: "Solutions" },
-      { id: "electrochemistry", name: "Electrochemistry" },
-    ],
-  },
 ];
 
 const base = { classLevel: 10 as const, sourceLabel: "sample" as const };

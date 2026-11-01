@@ -4,12 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
 import { loadAttempts } from "@/lib/store";
-import { useCatalog } from "@/lib/useCatalog";
+import { testById } from "@/data/content";
 import type { Attempt } from "@/lib/types";
 
 export default function ResultsListPage() {
   const session = useSession();
-  const { testById } = useCatalog();
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
 
   useEffect(() => {
