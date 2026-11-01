@@ -28,18 +28,49 @@ let challenge: Challenge | null = null;
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const makeCode = () => String(Math.floor(100000 + Math.random() * 900000));
+/*
+ * DEV SHORTCUTS. Active only while running `next dev` (NODE_ENV is "development").
+ * `next build` / `next start` set NODE_ENV to "production", so this whole block
+ * is removed from the shipped bundle. Delete it together with this file when
+ * Supabase Auth replaces the demo login.
+ *  - Typing DEV_SECRET or DEV_OTP in the email box signs in as a demo student at once.
+ *  - The emailed code is always DEV_OTP instead of a random one.
+ */
+const DEV_LOGIN = process.env.NODE_ENV !== "production";
+const DEV_SECRET = "58";
+const DEV_OTP = "001";
+
+const makeCode = () => (DEV_LOGIN ? DEV_OTP : String(Math.floor(100000 + Math.random() * 900000)));
 
 type Result = { ok: true } | { ok: false; error: string };
+type RequestResult = { ok: true; direct?: boolean } | { ok: false; error: string };
 
-export function requestOtp(rawEmail: string): Result {
+function saveSession(session: DemoSession): Result {
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    return { ok: false, error: "Your browser blocked saving the session. Allow site data and retry." };
+  }
+  return { ok: true };
+}
+
+export function requestOtp(rawEmail: string): RequestResult {
+  if (DEV_LOGIN && (rawEmail.trim() === DEV_SECRET || rawEmail.trim() === DEV_OTP)) {
+    const saved = saveSession({
+      userId: "demo-aarav@redschool.com",
+      role: "student",
+      displayName: "Aarav",
+      email: "aarav@redschool.com",
+    });
+    return saved.ok ? { ok: true, direct: true } : saved;
+  }
   const email = rawEmail.trim().toLowerCase();
   if (!emailPattern.test(email)) {
     return { ok: false, error: "Enter a valid email address, like name@school.com." };
   }
   const now = Date.now();
   const sameUser = challenge?.email === email ? challenge : null;
-  if (sameUser) {
+  if (sameUser && !DEV_LOGIN) {
     const wait = Math.ceil((sameUser.sentAt + RESEND_COOLDOWN_MS - now) / 1000);
     if (wait > 0) return { ok: false, error: `Wait ${wait} seconds before asking for a new code.` };
     if (sameUser.sends >= MAX_SENDS) {
@@ -62,7 +93,8 @@ export function getChallenge() {
   return {
     email: challenge.email,
     demoCode: challenge.code,
-    resendInSeconds: Math.max(0, Math.ceil((challenge.sentAt + RESEND_COOLDOWN_MS - Date.now()) / 1000)),
+    codeLength: challenge.code.length,
+    resendInSeconds: DEV_LOGIN ? 0 : Math.max(0, Math.ceil((challenge.sentAt + RESEND_COOLDOWN_MS - Date.now()) / 1000)),
   };
 }
 
@@ -95,12 +127,7 @@ export function verifyOtp(code: string): Result {
     email: challenge.email,
   };
   challenge = null; // single use
-  try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  } catch {
-    return { ok: false, error: "Your browser blocked saving the session. Allow site data and retry." };
-  }
-  return { ok: true };
+  return saveSession(session);
 }
 
 export function getSession(): DemoSession | null {
