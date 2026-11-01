@@ -8,24 +8,22 @@ A modern, student-friendly learning product that still feels calm and clear for 
 
 ## 2. Colour palette (final)
 
-Dark theme. Six colours, all defined as CSS variables in `frontend/src/styles/tokens.css`. Never write raw colour values in components.
+Dark is the primary theme. Base palette: https://colorhunt.co/palette/0107360d1c4222396ffcf1d0, plus yellow and orange accents. All colours live as CSS variables in `frontend/src/styles/tokens.css`. Never write raw colour values in components.
 
-| Token | HSL | Use |
+| Token | Hex | Use |
 |---|---|---|
-| `--bg` | `hsl(215 22% 7%)` | page background |
-| `--surface` | `hsl(215 18% 12%)` | cards and panels |
-| `--ink` | `hsl(40 30% 93%)` | text |
-| `--emerald` | `hsl(156 72% 46%)` | main buttons, progress, answered questions, correct answers |
-| `--blue` | `hsl(212 80% 66%)` | links, current question, timer, input focus |
-| `--copper` | `hsl(22 62% 58%)` | warnings, low time, wrong answers |
-
-Supporting tones: `--ink-soft`, `--ink-muted`, `--line`, `--emerald-hover`, `--blue-text`.
+| `--navy-deep` (`--bg`) | `#010736` | page background |
+| `--navy` (`--surface`) | `#0D1C42` | cards and panels |
+| `--blue` | `#22396F` | fills and tinted boxes |
+| `--cream` (`--ink`) | `#FCF1D0` | text, links, and a soft gradient shade behind the page |
+| `--yellow` | `#FFC83D` | highlights, primary buttons, ribbon, progress, correct answers |
+| `--orange` | `#FF7F32` | weak topics, wrong answers, low time, warnings |
 
 Rules:
-- Text on emerald and copper uses `--on-emerald` / `--on-copper` (the page colour), never white.
-- Correct and wrong answers always show an icon and a word as well as the colour.
+- Text on yellow and orange uses the page colour (`--navy-deep`), never white.
+- Correct and wrong answers always show a word as well as the colour.
+- The background shade is a faint cream linear gradient, fixed behind the page. Keep it subtle.
 - A light theme may be added later using the same token names.
-
 ## 3. Typography
 
 - Headings: Dx Brutalist (Behance free font). **Open item:** the font file and its licence must be added to `frontend/public/fonts/`.

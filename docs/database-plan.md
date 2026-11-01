@@ -114,7 +114,9 @@ Bhargow replaces the demo code, one file at a time, keeping the function names s
 | Demo code today | Replaced by |
 |---|---|
 | `lib/auth.ts` | `supabase.auth.signInWithOtp` and `verifyOtp`; role read from `profiles` |
-| `lib/store.ts`, `lib/progress.ts` | attempts and progress tables |
+$1
+| `lib/catalog.ts` (teacher questions, tests, publish state) | `questions`, `question_answers`, `tests`, `test_questions` tables; teacher writes allowed by RLS |
+| `data/cohort.ts` (sample class data) | aggregate views over `test_attempts`, never individual answers |
 | `data/content.ts`, `data/daily.ts` | questions, tests, daily questions |
 | `lib/papers.ts`, `lib/revision.ts` | `papers` and `revision_items` plus storage |
 | scoring in `lib/scoring.ts` | the `submit_test` function |

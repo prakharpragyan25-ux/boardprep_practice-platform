@@ -80,7 +80,7 @@ Then start the app:
 - **Windows:** double-click `start.bat`
 - **Mac or Linux:** run `bash start.sh`
 
-The first run installs the packages (a few minutes), then opens http://localhost:3000. Press Ctrl+C to stop. To do it by hand: `cd frontend`, `npm install`, `npm run dev`.
+The first run installs the packages (a few minutes), then opens the app in your browser at http://localhost:3000, or the next free port if 3000 is busy. Press Ctrl+C to stop. To do it by hand: `cd frontend`, `npm install`, `npm run dev`.
 
 Login is a demo for now: no email is sent and the code is shown on screen. See [frontend/README.md](frontend/README.md).
 ## Security basics

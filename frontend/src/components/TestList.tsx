@@ -7,19 +7,22 @@ import ClassSwitch from "@/components/ClassSwitch";
 import CardDoodle from "@/components/CardDoodle";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
-import { subjectById, testMarks, tests } from "@/data/content";
+import { subjectById } from "@/data/content";
+import { useCatalog } from "@/lib/useCatalog";
+import { testTotalMarks } from "@/lib/catalog";
 import type { Attempt } from "@/lib/types";
 
 export default function TestList({ type }: { type: "mock" | "revision" }) {
   const session = useSession();
   const [classLevel, setClassLevel] = useClassLevel();
+  const { tests, questionById } = useCatalog();
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
 
   useEffect(() => {
     setAttempts(loadAttempts(session.userId));
   }, [session.userId]);
 
-  const list = tests.filter((t) => t.type === type && t.classLevel === classLevel);
+  const list = tests.filter((t) => t.published && t.type === type && t.classLevel === classLevel);
   const noun = type === "mock" ? "Mock tests" : "Revision tests";
 
   return (
@@ -53,7 +56,7 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
                 </p>
                 <h3>{t.title}</h3>
                 <p className="muted">
-                  {t.questionIds.length} questions, {testMarks(t)} marks, {t.durationMinutes} minutes
+                  {t.questionIds.length} questions, {testTotalMarks(t, questionById)} marks, {t.durationMinutes} minutes
                 </p>
                 {last && (
                   <p className="muted">

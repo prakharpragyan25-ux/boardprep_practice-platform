@@ -1,41 +1,43 @@
-/* BoardPrep design tokens. Dark theme is the default.
-   Use these variables everywhere. Never write raw colour values in components. */
+/* BoardPrep design tokens. Dark is the primary theme.
+   Base palette: https://colorhunt.co/palette/0107360d1c4222396ffcf1d0
+   Accents: yellow and orange. Use these variables everywhere. Never write raw colour values in components. */
 :root {
+  /* palette */
+  --navy-deep: #010736;   /* page */
+  --navy: #0d1c42;        /* cards and panels */
+  --blue: #22396f;        /* fills and tinted boxes */
+  --cream: #fcf1d0;       /* text and the background shade */
+  --yellow: #ffc83d;      /* highlights, primary buttons, progress, correct */
+  --orange: #ff7f32;      /* weak topics, wrong answers, warnings */
+
   /* surfaces */
-  --bg: hsl(215 22% 7%);            /* page */
-  --surface: hsl(215 18% 12%);      /* cards, panels */
-  --line: hsl(40 30% 93% / 0.2);    /* borders, dividers */
+  --bg: var(--navy-deep);
+  --surface: var(--navy);
+  --banner: color-mix(in srgb, var(--navy) 55%, var(--navy-deep));
+  --line: color-mix(in srgb, var(--cream) 22%, transparent);
 
   /* text */
-  --ink: hsl(40 30% 93%);           /* body text */
-  --ink-soft: hsl(40 14% 74%);      /* supporting text */
-  --ink-muted: hsl(40 14% 68%);     /* captions, hints */
+  --ink: var(--cream);
+  --ink-soft: color-mix(in srgb, var(--cream) 82%, transparent);
+  --ink-muted: color-mix(in srgb, var(--cream) 66%, transparent);
 
-  /* emerald: main actions, progress, answered, correct */
-  --emerald: hsl(156 72% 46%);
-  --emerald-hover: hsl(156 72% 52%);
-  --on-emerald: hsl(215 22% 7%);    /* text on emerald */
+  /* main actions, progress, selected, correct */
+  --emerald: var(--yellow);
+  --emerald-hover: color-mix(in srgb, var(--yellow) 88%, var(--orange));
+  --on-emerald: var(--navy-deep);
 
-  /* blue: links, current item, timer, input focus */
-  --blue: hsl(212 80% 66%);
-  --blue-text: hsl(212 80% 70%);
+  /* links stay cream and underlined */
+  --blue-text: var(--cream);
 
-  /* copper: warnings, low time, wrong answers */
-  --copper: hsl(22 62% 58%);
-  --on-copper: hsl(215 22% 7%);
+  /* warnings, weak topics, wrong */
+  --copper: var(--orange);
+  --on-copper: var(--navy-deep);
+
+  /* highlights, tags, ribbon, avatar */
+  --sand: var(--yellow);
+  --on-sand: var(--navy-deep);
+  --sand-doodle: color-mix(in srgb, var(--yellow) 16%, transparent);
 
   /* focus ring */
-  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--blue);
-}
-
-:root {
-  /* sand: small highlights, tags, underline, teacher button */
-  --sand: hsl(40 85% 68%);
-  --on-sand: hsl(215 22% 7%);
-  --sand-doodle: hsl(40 85% 68% / 0.16);
-}
-
-:root {
-  /* dark banner behind the class picker */
-  --banner: hsl(215 25% 10%);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--cream);
 }
