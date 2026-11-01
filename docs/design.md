@@ -8,22 +8,27 @@ A modern, student-friendly learning product that still feels calm and clear for 
 
 ## 2. Colour palette (final)
 
-Dark is the primary theme. Base palette: https://colorhunt.co/palette/0107360d1c4222396ffcf1d0, plus yellow and orange accents. All colours live as CSS variables in `frontend/src/styles/tokens.css`. Never write raw colour values in components.
+Dark is the primary theme. Palette from the Dribbble shot "AI Agent Mobile App UI Animation for Automation Platform" (vino_costa for Roobinium, https://dribbble.com/shots/27502216): black, deep reds, a glowing orange, a sand tone and a muted grey. All colours live as CSS variables in `frontend/src/styles/tokens.css`. Never write raw colour values in components. The token names from the first (navy and yellow) palette are kept, so only the values changed.
 
 | Token | Hex | Use |
 |---|---|---|
-| `--navy-deep` (`--bg`) | `#010736` | page background |
-| `--navy` (`--surface`) | `#0D1C42` | cards and panels |
-| `--blue` | `#22396F` | fills and tinted boxes |
-| `--cream` (`--ink`) | `#FCF1D0` | text, links, and a soft gradient shade behind the page |
-| `--yellow` | `#FFC83D` | highlights, primary buttons, ribbon, progress, correct answers |
-| `--orange` | `#FF7F32` | weak topics, wrong answers, low time, warnings |
+| `--navy-deep` (`--bg`) | `#000000` | page background, text on orange |
+| `--navy` (`--surface`) | `#140605` | cards and panels, warm near-black |
+| `--blue` | `#640300` | fills and tinted boxes, deep red |
+| `--cream` (`--ink`) | `#F6E7D6` | text and links (a lightened sand) |
+| `--sand-tone` | `#E9BC8D` | secondary text, soft highlights |
+| `--ember` | `#990B00` | deep red glow |
+| `--yellow` | `#EA5A15` | hero orange: primary buttons, ribbon, progress, correct answers |
+| `--orange` | `#E83A2A` | weak topics, wrong answers, low time, warnings (lightened from `#CC2600` for text contrast) |
+| `--smoke` | `#65605D` | muted grey |
+
+Glass: panels are translucent warm near-black with a blur, a faint orange wash in the top corner, an orange-tinted border and a light inner top edge. A black page with orange glows sits behind the study-desk photo.
 
 Rules:
-- Text on yellow and orange uses the page colour (`--navy-deep`), never white.
+- Text on orange uses the page colour (`--navy-deep`), never white.
 - Correct and wrong answers always show a word as well as the colour.
-- The background shade is a faint cream linear gradient, fixed behind the page. Keep it subtle.
-- A light theme may be added later using the same token names.
+- A light theme uses the same token names (`--paper` colours).
+
 ## 3. Typography
 
 - Headings: Dx Brutalist (Behance free font). **Open item:** the font file and its licence must be added to `frontend/public/fonts/`.

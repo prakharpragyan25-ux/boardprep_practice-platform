@@ -8,6 +8,8 @@ import type { DemoRole, DemoSession } from "@/lib/types";
 import Icon from "@/components/Icon";
 import ResumeBar from "@/components/ResumeBar";
 import AvatarMenu from "@/components/AvatarMenu";
+import ThemeToggle from "@/components/ThemeToggle";
+import LatticeLoader from "@/components/reactbits/LatticeLoader/LatticeLoader";
 
 const SessionContext = createContext<DemoSession | null>(null);
 
@@ -41,7 +43,7 @@ export default function AppShell({ role, children }: { role: DemoRole; children:
   if (!session) {
     return (
       <div className="center-page" aria-busy="true">
-        <div className="skeleton" style={{ width: 280, height: 120 }} />
+        <LatticeLoader label="Loading" pattern="spiral" color="var(--yellow)" />
       </div>
     );
   }
@@ -60,6 +62,7 @@ export default function AppShell({ role, children }: { role: DemoRole; children:
           </Link>
           <div className="top-right">
             <span className="hi">Hi, {session.displayName}</span>
+            <ThemeToggle />
             <AvatarMenu name={session.displayName} role={role} onLogout={logout} />
           </div>
         </header>

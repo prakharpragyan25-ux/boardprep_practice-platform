@@ -1,0 +1,28 @@
+import "@/styles/login.css";
+
+export default function AuthShell({
+  title,
+  onSubmit,
+  children,
+}: {
+  title: string;
+  onSubmit: (e: React.FormEvent) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="center-page auth-page">
+      <form className="auth-card" onSubmit={onSubmit} noValidate>
+        <div className="auth-head">
+          <span className="auth-shape one" aria-hidden="true" />
+          <span className="auth-shape two" aria-hidden="true" />
+          <span className="auth-shape three" aria-hidden="true" />
+          <p className="auth-brand">
+            Board<b>Prep</b>
+          </p>
+          <h1 className="auth-title">{title}</h1>
+        </div>
+        <div className="auth-body">{children}</div>
+      </form>
+    </div>
+  );
+}

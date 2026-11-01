@@ -3,12 +3,36 @@
 import { useEffect, useRef, useState } from "react";
 import { chapterName, subjectById } from "@/data/content";
 import { checkAnswer, dayNumber, todaysQuestion } from "@/lib/qotd";
+import StarBorder from "@/components/reactbits/StarBorder/StarBorder";
 
 type Saved = { answer: string; ok: boolean };
 
+/* The title is real text, so every letter (including the Q) is always correct and readable. */
+function Title() {
+  let n = 0;
+  return (
+    <span className="ribbon-title" aria-hidden="true">
+      {"Question of the day".split(" ").map((word, w) => (
+        <span className="ribbon-word" key={w}>
+          {word.split("").map((ch, k) => (
+            <span
+              key={k}
+              className={`ribbon-letter${w === 0 && k === 0 ? " big" : ""}`}
+              style={{ "--i": n++ } as React.CSSProperties}
+            >
+              {ch}
+            </span>
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /*
- * One golden ribbon that glides left to right and back again, forever.
- * It names only the subject and chapter. Hover or tap it to open a small box with the
+ * One ribbon with an animated doodle title on the left and the subject and chapter gliding
+ * across the track beside it, forever. The ribbon is a full rounded band, so nothing is cut
+ * off at the screen edge. Hover or tap it to open a small box with the
  * question, a text box for the answer, and a simulated check.
  */
 export default function QuestionRibbon({ userId, classLevel }: { userId: string; classLevel: 10 | 12 }) {
@@ -41,7 +65,7 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
 
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
       if (!wrap.current?.contains(e.target as Node)) {
         setOpen(false);
         setPinned(false);
@@ -53,10 +77,10 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
         setPinned(false);
       }
     };
-    document.addEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
@@ -67,8 +91,9 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
     return (
       <div className="ribbon-wrap">
         <div className="ribbon" role="note">
-          <span className="ribbon-move">
-            <span className="ribbon-label">Question of the day</span>
+          <img className="ribbon-mascot bulb" src="/qotd-bulb.webp" width={155} height={200} alt="" />
+          <span className="ribbon-main">
+            <Title />
             <span>Class {classLevel} questions are coming soon</span>
           </span>
         </div>
@@ -115,7 +140,7 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
         setOpen(true);
       }}
       onMouseLeave={() => {
-        if (!pinned) closeTimer.current = setTimeout(() => setOpen(false), 250);
+        if (!pinned) closeTimer.current = setTimeout(() => setOpen(false), 120);
       }}
     >
       <button
@@ -129,27 +154,58 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
           setPinned(true);
         }}
       >
-        <span className="ribbon-move">
-          <span className="ribbon-label">Question of the day</span>
-          <span>{subject}</span>
-          <span aria-hidden="true">|</span>
-          <span>{chapter}</span>
+        <img className="ribbon-mascot bulb" src="/qotd-bulb.webp" width={155} height={200} alt="" />
+        <span className="ribbon-main">
+          <span className="ribbon-top">
+            <span className="ribbon-badge">
+              <i aria-hidden="true" />
+              {saved ? "Done today" : "Today"}
+            </span>
+            <Title />
+          </span>
+          <span className="ribbon-track">
+            <span className="ribbon-move">
+              <span>{subject}</span>
+              <span className="ribbon-gem" aria-hidden="true" />
+              <span className="ribbon-chapter">{chapter}</span>
+            </span>
+          </span>
         </span>
+        <img className="ribbon-mascot pencil" src="/qotd-pencil.webp" width={67} height={200} alt="" />
+        <img className="ribbon-mascot ball" src="/qotd-ball.webp" width={122} height={172} alt="" />
+        <StarBorder as="span" className="ribbon-cta" aria-hidden="true" color="var(--cream)" trailColor="var(--yellow)" duration={4} thickness={2} radius={999} backgroundColor="var(--yellow)" textColor="var(--navy-deep)">
+          {saved ? "See answer" : "Answer"}
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 8h10M9 4l4 4-4 4" />
+          </svg>
+        </StarBorder>
       </button>
       <p className="ribbon-hint">Hover or tap the ribbon to answer today&apos;s question.</p>
 
       {open && (
-        <div id="qotd-box" className="ribbon-pop" role="dialog" aria-label="Question of the day" onFocus={() => setPinned(true)}>
-          <p className="gold-label" style={{ display: "inline-block", background: "var(--sand)", color: "var(--on-sand)" }}>
-            {subject}, {chapter}
+        <div
+          id="qotd-box"
+          className="ribbon-pop"
+          role="dialog"
+          aria-label="Question of the day"
+          onFocus={() => setPinned(true)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPinned(false);
+          }}
+        >
+          <img className="pop-mascot" src="/qotd-ball.webp" width={122} height={172} alt="" />
+          <p className="pop-chip">
+            {subject}
+            <span aria-hidden="true"> / </span>
+            {chapter}
           </p>
-          <p style={{ color: "var(--ink)", fontSize: "1.05rem", margin: "0.7rem 0" }}>{q.text}</p>
+          <p className="pop-q">{q.text}</p>
 
           <form onSubmit={submit} noValidate>
-            <label className="field" style={{ marginBottom: "0.6rem" }}>
+            <label className="field" style={{ marginBottom: "0.7rem" }}>
               <span className="sr-only">Your answer</span>
               <textarea
-                className="textarea"
+                className="textarea pop-input"
                 placeholder="Write your answer here"
                 value={answer}
                 readOnly={saved !== null}
@@ -161,46 +217,32 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
               />
             </label>
             {error && (
-              <p className="error" role="alert" style={{ margin: "0 0 0.5rem" }}>
+              <p className="error" role="alert" style={{ margin: "0 0 0.6rem" }}>
                 {error}
               </p>
             )}
 
             {saved === null ? (
-              <button className="btn btn-primary" type="submit">
+              <button className="pop-btn" type="submit">
                 Check answer
               </button>
             ) : (
-              <div role="status">
-                <p style={{ margin: "0 0 0.4rem" }}>
-                  <strong style={{ color: saved.ok ? "var(--emerald)" : "var(--copper)" }}>
-                    {saved.ok ? "Good answer. You covered the key ideas." : "Not there yet. Compare with the sample answer."}
-                  </strong>
+              <div role="status" className={`pop-result ${saved.ok ? "good" : "try"}`}>
+                <p className="pop-verdict">
+                  {saved.ok ? "Good answer. You covered the key ideas." : "Not there yet. Compare with the sample answer."}
                 </p>
-                <p style={{ margin: "0 0 0.5rem" }}>
-                  <strong style={{ color: "var(--ink)" }}>Sample answer:</strong> {q.sampleAnswer}
+                <p style={{ margin: "0 0 0.7rem" }}>
+                  <strong>Sample answer:</strong> {q.sampleAnswer}
                 </p>
-                <button className="btn btn-ghost" type="button" onClick={retry} style={{ minHeight: 36 }}>
+                <button className="pop-btn ghost" type="button" onClick={retry}>
                   Try again
                 </button>
               </div>
             )}
           </form>
 
-          <p className="muted" style={{ margin: "0.7rem 0 0" }}>
-            Simulated check. It looks for key ideas and is not real assessment.
-          </p>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            style={{ minHeight: 34, marginTop: "0.6rem" }}
-            onClick={() => {
-              setOpen(false);
-              setPinned(false);
-            }}
-          >
-            Close
-          </button>
+          <p className="pop-note">Simulated check. It looks for key ideas and is not real assessment.</p>
+          <p className="pop-touch">Tap outside this box to close it.</p>
         </div>
       )}
     </div>

@@ -1,0 +1,23 @@
+/* Gallery for the ReactBits components. Dev preview only, not linked from the app. */
+.rb { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+.rb h1 { margin: 0 0 0.3rem; font-size: clamp(1.6rem, 5vw, 2.2rem); }
+.rb-intro { margin: 0 0 1.5rem; color: var(--ink-soft); }
+.rb-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+@media (min-width: 700px) { .rb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .rb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.rb-card { display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; }
+.rb-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.rb-num { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; color: var(--yellow); }
+.rb-title { margin: 0; font-size: 1.05rem; }
+.rb-note { margin: 0; font-size: 0.82rem; color: var(--ink-muted); }
+.rb-stage {
+  min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; padding: 1rem; text-align: center;
+  border-radius: 16px; background: color-mix(in srgb, var(--navy-deep) 55%, transparent); border: 1px dashed color-mix(in srgb, var(--cream) 22%, transparent);
+  overflow: hidden;
+}
+.rb-replay { min-height: 32px; padding: 0 0.7rem; font-size: 0.78rem; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
+.rb-replay:hover { background: color-mix(in srgb, var(--yellow) 22%, transparent); }
+.rb-big { font-size: 2rem; font-weight: 800; line-height: 1.1; margin: 0; }
+.rb-mini { padding: 0.5rem 0.9rem; border-radius: 12px; background: color-mix(in srgb, var(--cream) 12%, transparent); border: 1px solid color-mix(in srgb, var(--cream) 24%, transparent); }
+.rb-row { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; align-items: center; }
+.rb-pad { width: 100%; min-height: 110px; display: flex; align-items: center; justify-content: center; }
