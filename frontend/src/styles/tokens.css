@@ -1,4 +1,4 @@
-﻿/* BoardPrep design tokens. Dark theme is the default.
+/* BoardPrep design tokens. Dark theme is the default.
    Use these variables everywhere. Never write raw colour values in components. */
 :root {
   /* surfaces */
@@ -26,4 +26,16 @@
 
   /* focus ring */
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--blue);
+}
+
+:root {
+  /* sand: small highlights, tags, underline, teacher button */
+  --sand: hsl(40 85% 68%);
+  --on-sand: hsl(215 22% 7%);
+  --sand-doodle: hsl(40 85% 68% / 0.16);
+}
+
+:root {
+  /* dark banner behind the class picker */
+  --banner: hsl(215 25% 10%);
 }

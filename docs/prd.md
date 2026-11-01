@@ -4,7 +4,7 @@ Version 2.0. Replaces the local-only prototype PRD.
 
 ## 1. What it is
 
-BoardPrep is a board exam preparation platform for Class 10 and Class 12 students. Students practise previous-year questions (PYQs), take timed mock and revision tests, see results by topic, and generate revision sheets. Teachers manage the question bank and mock tests and see class performance.
+BoardPrep is a board exam preparation platform for Class 10 and Class 12 students. Students practise previous-year questions (PYQs), take timed mock tests, see results by topic, and revise with cheat sheets and short videos. Teachers manage the question bank and mock tests and see class performance.
 
 ## 2. Users
 
@@ -26,12 +26,12 @@ BoardPrep is a board exam preparation platform for Class 10 and Class 12 student
 1. **Login with email OTP**, logout, and role-based redirect to the right dashboard.
 2. **Student dashboard:** welcome, continue learning, quick actions, question of the day, recent scores, topics to revise.
 3. **Subjects and chapters:** by class, with question counts and filters (year, type).
-4. **PYQs:** browse, open a question, see marks, reveal the sample answer, track attempted questions.
+4. **PYQs:** the original CBSE board papers as PDF files, filtered only by year and subject.
 5. **Question of the day.**
-6. **Mock tests and revision tests:** timer, question navigator, mark for review, unanswered indicators, submit with confirmation, auto-submit at zero.
+6. **Mock tests:** timer, question navigator, mark for review, unanswered indicators, submit with confirmation, auto-submit at zero.
 7. **Scoring:** objective questions scored on the server; short answers use a clearly labelled simple matching method (not AI).
 8. **Results:** marks, percentage, correct/incorrect/unanswered, per-question review, topic performance, suggested topics.
-9. **Revision sheets:** from stored templates and content, with a clear message when content is missing.
+9. **Revision:** cheat sheets and short videos, filtered by subject and chapter. Not tests.
 10. **Teacher dashboard:** question bank, add and edit questions, build mock tests (pick questions, marks, duration), preview, class performance by topic.
 
 ## 5. Out of scope for now

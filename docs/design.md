@@ -1,4 +1,4 @@
-﻿# BoardPrep: Design
+# BoardPrep: Design
 
 Version 2.0
 
@@ -45,7 +45,7 @@ Always include: skeleton loaders, Terms of Service, Privacy Policy, and a real p
 ## 6. Screens
 
 - **Login and OTP:** BoardPrep branding, email field, request code, code entry, resend countdown, clear errors, back button.
-- **Student dashboard:** welcome, continue learning, quick actions (PYQs, mock tests, revision tests, revision sheets), question of the day, performance overview, recommended revision, recent activity.
+- **Student dashboard:** welcome, continue learning, quick actions (previous-year papers, mock tests, revision, results), question of the day, performance overview, recommended revision, recent activity.
 - **PYQs:** class, subject, chapter, year and type filters; question list; marks and source label; reveal answer.
 - **Test screen:** title, instructions, timer, question navigator, answered/unanswered/review indicators, submit with confirmation. No animation during a test.
 - **Results:** score, percentage, counts, question review, topic performance, suggested topics, next actions.
