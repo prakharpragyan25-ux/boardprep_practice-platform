@@ -1,4 +1,5 @@
 import type { DemoRole, DemoSession } from "./types";
+import { supabase } from './supabase';
 
 /*
  * TEMPORARY demo auth. It exists only so the app runs before Supabase is connected.
@@ -71,38 +72,33 @@ function nameFromEmail(email: string) {
   return local ? local.charAt(0).toUpperCase() + local.slice(1) : "Student";
 }
 
-export function verifyOtp(code: string): Result {
-  if (!challenge) return { ok: false, error: "Start again and request a new code." };
-  if (Date.now() > challenge.expiresAt) {
-    challenge = null;
-    return { ok: false, error: "That code expired. Request a new one." };
-  }
-  if (challenge.attempts >= MAX_ATTEMPTS) {
-    challenge = null;
-    return { ok: false, error: "Too many wrong tries. Request a new code." };
-  }
-  if (code.trim() !== challenge.code) {
-    challenge.attempts += 1;
-    const left = MAX_ATTEMPTS - challenge.attempts;
-    return { ok: false, error: `That code is not right. ${left} ${left === 1 ? "try" : "tries"} left.` };
-  }
-  // Demo shortcut only: an email containing "teacher" opens the teacher view.
-  // Real roles come from the `profiles` table, set by an admin.
-  const role: DemoRole = /teacher/i.test(challenge.email) ? "teacher" : "student";
-  const session: DemoSession = {
-    userId: `demo-${challenge.email}`,
-    role,
-    displayName: nameFromEmail(challenge.email),
-    email: challenge.email,
-  };
-  challenge = null; // single use
-  try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  } catch {
-    return { ok: false, error: "Your browser blocked saving the session. Allow site data and retry." };
-  }
-  return { ok: true };
+export async function sendOtp(email: string) {
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: true }
+  });
+  if (error) throw error;
+  return { success: true };
 }
+
+export async function verifyOtp(email: string, token: string) {
+  const { data, error } = await supabase.auth.verifyOtp({
+    email,
+    token,
+    type: 'email'
+  });
+  if (error) throw error;
+  
+  // Fetch student profile
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', data.user!.id)
+    .single();
+
+  return { session: data.session, profile };
+}
+
 
 export function getSession(): DemoSession | null {
   try {
@@ -113,11 +109,6 @@ export function getSession(): DemoSession | null {
   }
 }
 
-export function signOut() {
-  challenge = null;
-  try {
-    sessionStorage.removeItem(SESSION_KEY);
-  } catch {
-    /* nothing to clear */
-  }
+export async function signOut() {
+  await supabase.auth.signOut();
 }
