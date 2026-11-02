@@ -585,9 +585,9 @@ body::before { /* one fixed layer, so scrolling does not repaint the glow */
 /* light theme fixes for places that used the cream colour directly */
 :root[data-theme="light"] body::before {
   background:
-    radial-gradient(70% 50% at 100% 0%, color-mix(in srgb, var(--yellow) 16%, transparent), transparent 65%),
-    radial-gradient(65% 55% at 0% 100%, color-mix(in srgb, var(--sage) 30%, transparent), transparent 65%),
-    linear-gradient(160deg, var(--paper) 0%, var(--paper-deep) 55%, var(--latte) 100%);
+    radial-gradient(70% 50% at 100% 0%, color-mix(in srgb, var(--yellow) 8%, transparent), transparent 65%),
+    radial-gradient(65% 55% at 0% 100%, color-mix(in srgb, var(--sage) 20%, transparent), transparent 65%),
+    linear-gradient(160deg, color-mix(in srgb, var(--paper) 70%, var(--paper-deep)) 0%, var(--paper-deep) 55%, var(--latte) 100%);
 }
 :root[data-theme="light"] .card { background: color-mix(in srgb, var(--glass) 72%, transparent); }
 :root[data-theme="light"] .tinted {
@@ -708,16 +708,30 @@ body::before { /* one fixed layer, so scrolling does not repaint the glow */
     color-mix(in srgb, var(--glass) 78%, transparent);
 }
 :root[data-theme="light"] .a-blue { --tint: var(--sage); --tint-amount: 26%; }
-:root[data-theme="light"] .a-sand { --tint: var(--latte); --tint-amount: 60%; }
-:root[data-theme="light"] .a-emerald { --tint: var(--yellow); --tint-amount: 14%; }
-:root[data-theme="light"] .a-copper { --tint: var(--sand-tone); --tint-amount: 30%; --accent: var(--coffee); }
-:root[data-theme="light"] .topbar { background: color-mix(in srgb, var(--paper) 62%, transparent); }
+:root[data-theme="light"] .a-sand { --tint: var(--sand-tone); --tint-amount: 60%; }
+:root[data-theme="light"] .a-emerald { --tint: var(--caramel); --tint-amount: 14%; }
+:root[data-theme="light"] .a-copper { --tint: var(--caramel); --tint-amount: 30%; --accent: var(--coffee); }
+:root[data-theme="light"] .topbar { background: color-mix(in srgb, var(--paper) 80%, transparent); }
 :root[data-theme="light"] .ribbon {
+  --cream: var(--coffee);   /* everything on the ribbon that used cream text now uses coffee, on a light ribbon */
   background:
-    radial-gradient(70% 150% at 100% 50%, color-mix(in srgb, var(--yellow) 34%, transparent), transparent 62%),
-    linear-gradient(100deg, var(--coffee) 0%, color-mix(in srgb, var(--coffee) 70%, var(--caramel)) 60%, color-mix(in srgb, var(--coffee) 45%, var(--caramel)) 100%);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--yellow) 45%, transparent), 0 14px 30px color-mix(in srgb, var(--coffee) 24%, transparent);
+    radial-gradient(70% 150% at 100% 50%, color-mix(in srgb, var(--yellow) 16%, transparent), transparent 62%),
+    linear-gradient(100deg, color-mix(in srgb, var(--sand-tone) 62%, var(--paper)) 0%, color-mix(in srgb, var(--sand-tone) 44%, var(--paper)) 60%, color-mix(in srgb, var(--caramel) 30%, var(--paper)) 100%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--coffee) 14%, transparent), 0 10px 22px -12px color-mix(in srgb, var(--coffee) 30%, transparent);
 }
+/* text that sits on the clay button colour or the red is light, not dark (dark clay would fail contrast) */
+:root[data-theme="light"] .ribbon-cta,
+:root[data-theme="light"] .pop-btn,
+:root[data-theme="light"] .auth-btn,
+:root[data-theme="light"] .bubble.me,
+:root[data-theme="light"] .fs-toast,
+:root[data-theme="light"] .qbtn.answered,
+:root[data-theme="light"] .qbtn.review.answered,
+:root[data-theme="light"] .timer.low,
+:root[data-theme="light"] .sd-flag,
+:root[data-theme="light"] .auth-head,
+:root[data-theme="light"] .auth-head .auth-brand,
+:root[data-theme="light"] .auth-title { color: var(--on-accent); }
 :root[data-theme="light"] .ribbon-hint { color: var(--ink-muted); }
 :root[data-theme="light"] .a-sand { --accent: var(--coffee); }
 :root[data-theme="light"] .a-blue { --accent: var(--coffee); }
@@ -732,11 +746,9 @@ body::before { /* one fixed layer, so scrolling does not repaint the glow */
 }
 :root[data-theme="light"] .card,
 :root[data-theme="light"] .tinted {
-  background:
-    linear-gradient(145deg, color-mix(in srgb, var(--accent, var(--yellow)) 12%, transparent), transparent 60%),
-    linear-gradient(155deg, color-mix(in srgb, var(--coffee) 10%, var(--latte)), color-mix(in srgb, var(--coffee) 20%, var(--latte)));
-  border-color: color-mix(in srgb, var(--coffee) 22%, transparent);
-  box-shadow: 0 12px 24px -16px color-mix(in srgb, var(--coffee) 55%, transparent), inset 0 1px 0 color-mix(in srgb, var(--paper) 55%, transparent);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tint, var(--sand-tone)) 38%, var(--paper)), color-mix(in srgb, var(--tint, var(--sand-tone)) 18%, var(--paper)));
+  border-color: color-mix(in srgb, var(--tint, var(--sand-tone)) 55%, var(--coffee) 12%);
+  box-shadow: 0 8px 18px -14px color-mix(in srgb, var(--coffee) 40%, transparent), inset 0 1px 0 color-mix(in srgb, var(--paper) 60%, transparent);
 }
 
 /* ---------- life inside the boxes ---------- */
@@ -782,10 +794,10 @@ body::after {
     conic-gradient(from 184deg at 84% -8%,
       transparent 0deg,
       color-mix(in srgb, var(--caramel) 10%, transparent) 5deg,
-      color-mix(in srgb, var(--yellow) 18%, transparent) 15deg,
-      color-mix(in srgb, var(--caramel) 12%, transparent) 25deg,
+      color-mix(in srgb, var(--yellow) 9%, transparent) 15deg,
+      color-mix(in srgb, var(--caramel) 8%, transparent) 25deg,
       transparent 32deg),
-    radial-gradient(45% 30% at 84% 0%, color-mix(in srgb, var(--yellow) 16%, transparent), transparent 75%);
+    radial-gradient(45% 30% at 84% 0%, color-mix(in srgb, var(--yellow) 8%, transparent), transparent 75%);
 }
 .ribbon-cta-btn { position: relative; z-index: 1; flex: none; padding: 0; border: 0; border-radius: 999px; background: none; font: inherit; cursor: pointer; }
 .ribbon-cta-btn:focus-visible { outline: 3px solid var(--cream); outline-offset: 4px; }

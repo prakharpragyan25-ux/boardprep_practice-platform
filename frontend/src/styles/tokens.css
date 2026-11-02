@@ -58,20 +58,34 @@
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--cream);
 }
 
-/* Light theme. Dark stays the default. Set by the toggle in the top bar. */
+/* Light theme, "Oat and Clay": calm and low-glare for long study sessions. Dark stays the default.
+   Set by the toggle in the top bar. No pure white anywhere. Text is 10 to 11:1 on the page, the clay button text is 5:1. */
 :root[data-theme="light"] {
   color-scheme: light;
+  --paper: #f4efe6;           /* cards and fields: soft oat, not white */
+  --paper-deep: #ece6da;      /* page */
+  --latte: #e2dacb;
+  --caramel: #c98e63;
+  --coffee: #3a3029;          /* text: softened coffee */
+  --coffee-deep: #2b211b;
+  --sage: #7f9c86;
+  --sand-tone: #d9b993;
+  --yellow: #ac4f26;          /* muted clay: the main button and progress */
+  --on-accent: #faf5ec;       /* text on clay and on the red */
+  --on-emerald: var(--on-accent);
+  --on-sand: var(--on-accent);
+  --on-copper: var(--on-accent);
   --bg: var(--paper-deep);
   --surface: var(--paper);
   --banner: color-mix(in srgb, var(--latte) 60%, var(--paper));
-  --line: color-mix(in srgb, var(--coffee) 18%, transparent);
+  --line: color-mix(in srgb, var(--coffee) 14%, transparent);
   --ink: var(--coffee);
   --ink-soft: color-mix(in srgb, var(--coffee) 92%, transparent);
   --ink-muted: color-mix(in srgb, var(--coffee) 84%, transparent);
   --blue-text: var(--coffee);
   --blue: color-mix(in srgb, var(--caramel) 45%, var(--latte));
   --navy-deep: var(--coffee-deep);
-  --orange: #c2301f;
+  --orange: #b4402e;
   --glass: var(--paper);
   --veil: var(--paper-deep);
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--coffee);
