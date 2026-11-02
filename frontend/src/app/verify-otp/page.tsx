@@ -77,7 +77,7 @@ export default function VerifyOtpPage() {
 
       {info.demoCode ? (
         <p className="auth-note" style={{ marginTop: 0, marginBottom: "1rem" }}>
-          Demo mode: no email was sent. Your code is <strong style={{ letterSpacing: "0.1em" }}>{info.demoCode}</strong>.
+          Demo mode: no email was sent{info.fallback ? " because the BoardPrep database is not set up yet" : ""}. Your code is <strong style={{ letterSpacing: "0.1em" }}>{info.demoCode}</strong>.
         </p>
       ) : (
         <p className="auth-note" style={{ marginTop: 0, marginBottom: "1rem" }}>

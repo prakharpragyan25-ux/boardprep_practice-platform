@@ -76,10 +76,11 @@ echo.
 echo  BoardPrep is starting at http://localhost:%PORT%   (press Ctrl+C to stop)
 if exist ".env.local" (
   echo  Mode: connected to Supabase. Sign in with your school email and school number.
+  echo  If the database is not set up yet, the code is shown on screen instead of emailed.
 ) else (
   echo  Mode: demo. Sign in with any email and school number; the code is shown on screen.
-  echo  Tip: type 001 in the email or school number box to open the admin account.
 )
+echo  Tip: type 001 in the email or school number box to open the admin account.
 echo.
 
 rem ---- 6. Open the browser once the server is really answering
