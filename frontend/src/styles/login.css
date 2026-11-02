@@ -28,12 +28,11 @@
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
 }
 .auth-shape { position: absolute; border-radius: 50%; }
-.auth-shape.one { width: 150px; height: 150px; left: -60px; bottom: -10px; background: var(--yellow); }
-.auth-shape.two { width: 130px; height: 130px; right: -50px; bottom: -45px; background: var(--blue); }
-.auth-shape.three { width: 60px; height: 60px; right: 52px; top: 22px; background: color-mix(in srgb, var(--cream) 55%, var(--orange)); }
+.auth-shape.one { width: 150px; height: 150px; left: -60px; bottom: -10px; background: var(--sand-tone); }
+.auth-shape.two { width: 130px; height: 130px; right: -50px; bottom: -45px; background: var(--sage); }
+.auth-shape.three { width: 60px; height: 60px; right: 52px; top: 22px; background: color-mix(in srgb, var(--cream) 60%, var(--yellow)); }
 .auth-head .auth-brand {
   color: var(--navy-deep); position: relative; z-index: 1; font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em; margin: 0 0 0.6rem; }
-.auth-head .auth-brand b { color: var(--navy-deep); font-weight: 800; }
 .auth-title { position: relative; z-index: 1; margin: 0; font-size: 2rem; line-height: 1.1; color: var(--navy-deep); }
 .auth-body {
   position: relative;
@@ -101,7 +100,7 @@
   -webkit-backdrop-filter: blur(22px) saturate(1.2);
   backdrop-filter: blur(22px) saturate(1.2);
 }
-.auth-head { background: color-mix(in srgb, var(--orange) 78%, transparent); }
+.auth-head { background: color-mix(in srgb, var(--yellow) 82%, transparent); }
 .auth-body { background: transparent; }
 .auth-body p, .auth-body a, .auth-body .field > span, .auth-link { color: var(--cream); }
 .auth-body .input {

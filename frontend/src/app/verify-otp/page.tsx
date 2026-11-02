@@ -12,6 +12,7 @@ export default function VerifyOtpPage() {
   const [ready, setReady] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const current = getChallenge();
@@ -30,9 +31,12 @@ export default function VerifyOtpPage() {
     return () => clearInterval(id);
   }, [ready]);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const result = verifyOtp(code);
+    if (busy) return;
+    setBusy(true);
+    const result = await verifyOtp(code);
+    setBusy(false);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -41,9 +45,11 @@ export default function VerifyOtpPage() {
     router.replace(`/${session?.role ?? "student"}/dashboard`);
   }
 
-  function resend() {
-    if (!info) return;
-    const result = requestOtp(info.email);
+  async function resend() {
+    if (!info || busy) return;
+    setBusy(true);
+    const result = await requestOtp(info.email, info.regNo);
+    setBusy(false);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -69,9 +75,15 @@ export default function VerifyOtpPage() {
         We sent a {len}-digit code to <strong>{info.email}</strong>. It works for 5 minutes.
       </p>
 
-      <p className="auth-note" style={{ marginTop: 0, marginBottom: "1rem" }}>
-        Demo mode: no email was sent. Your code is <strong style={{ letterSpacing: "0.1em" }}>{info.demoCode}</strong>.
-      </p>
+      {info.demoCode ? (
+        <p className="auth-note" style={{ marginTop: 0, marginBottom: "1rem" }}>
+          Demo mode: no email was sent. Your code is <strong style={{ letterSpacing: "0.1em" }}>{info.demoCode}</strong>.
+        </p>
+      ) : (
+        <p className="auth-note" style={{ marginTop: 0, marginBottom: "1rem" }}>
+          Check your inbox, and your spam folder if it is not there.
+        </p>
+      )}
 
       <label className="field">
         <span className="sr-only">{len}-digit code</span>
@@ -97,13 +109,13 @@ export default function VerifyOtpPage() {
         )}
       </label>
 
-      <button className="auth-btn" type="submit" disabled={code.length !== len}>
-        Verify and continue
+      <button className="auth-btn" type="submit" disabled={code.length !== len || busy}>
+        {busy ? "Checking" : "Verify and continue"}
       </button>
 
       <div className="auth-row">
         <Link href="/login">Use a different email</Link>
-        <button type="button" className="auth-link" onClick={resend} disabled={info.resendInSeconds > 0}>
+        <button type="button" className="auth-link" onClick={resend} disabled={info.resendInSeconds > 0 || busy}>
           {info.resendInSeconds > 0 ? `Resend in ${info.resendInSeconds}s` : "Resend code"}
         </button>
       </div>

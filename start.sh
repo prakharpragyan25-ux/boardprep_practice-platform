@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Starts BoardPrep on Mac or Linux. Run: bash start.sh
-set -e
-cd "$(dirname "$0")/frontend"
+# ./start.sh       builds the real site once, then runs it (fast).
+# ./start.sh dev   runs the development version, which reloads on every save but is slower.
+cd "$(dirname "$0")/frontend" || exit 1
 
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js is not installed. Install the LTS version from https://nodejs.org and run this again."
@@ -16,6 +16,17 @@ if [ ! -d node_modules ]; then
   npm install
 fi
 
+# Local copies keep the admin shortcut (001 in the email or school number box).
+export NEXT_PUBLIC_DEV_LOGIN=1
+
+if [ "$1" != "dev" ]; then
+  echo "Building the site. This takes about a minute."
+  if ! npm run build; then
+    echo "The build failed. Read the message above, or run: ./start.sh dev"
+    exit 1
+  fi
+fi
+
 # Use port 3000, or the next free port up to 3010.
 PORT=3000
 while (echo > "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; do
@@ -27,5 +38,9 @@ while (echo > "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; do
 done
 
 echo "Starting BoardPrep at http://localhost:$PORT . Press Ctrl+C to stop."
-echo "Sign in with any email. The code is shown on screen."
-npm run dev -- -p "$PORT"
+echo "Sign in with any email and school number. The code is shown on screen."
+if [ "$1" = "dev" ]; then
+  npm run dev -- -p "$PORT"
+else
+  npm run start -- -p "$PORT"
+fi

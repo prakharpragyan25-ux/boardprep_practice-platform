@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import ClassSwitch from "@/components/ClassSwitch";
 import CardDoodle from "@/components/CardDoodle";
+import ClassNote from "@/components/ClassNote";
 import Icon from "@/components/Icon";
 import { useClassLevel } from "@/lib/useClassLevel";
 import type { RevisionItem } from "@/lib/revision";
@@ -21,7 +21,7 @@ export default function RevisionBrowser({
   initialChapter: string;
   initialTab: "sheets" | "videos";
 }) {
-  const [classLevel, setClassLevel] = useClassLevel();
+  const [classLevel] = useClassLevel();
   const [tab, setTab] = useState<"sheets" | "videos">(initialTab);
   const [subject, setSubject] = useState("");
   const [chapter, setChapter] = useState(initialChapter);
@@ -41,15 +41,8 @@ export default function RevisionBrowser({
         <div>
           <h1 style={{ fontSize: "1.8rem" }}>Revision</h1>
           <p style={{ margin: 0 }}>Cheat sheets and short videos for a quick revision before the paper.</p>
+          <ClassNote classLevel={classLevel} />
         </div>
-        <ClassSwitch
-          value={classLevel}
-          onChange={(c) => {
-            setClassLevel(c);
-            setSubject("");
-            setChapter("");
-          }}
-        />
       </div>
 
       <div className="seg" role="group" aria-label="Type" style={{ alignSelf: "flex-start" }}>

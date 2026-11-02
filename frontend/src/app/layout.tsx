@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import Script from "next/script";
+import OfflineGate from "@/components/OfflineGate";
+import RegisterSW from "@/components/RegisterSW";
 import "@/styles/globals.css";
 
 // Placeholder fonts until the Dx Brutalist heading font file is added to public/fonts.
@@ -20,6 +22,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {"try{if(localStorage.getItem('boardprep.theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}"}
         </Script>
         <div className="above">{children}</div>
+        <OfflineGate />
+        <RegisterSW />
       </body>
     </html>
   );

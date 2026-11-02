@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import Logo from "@/components/Logo";
 
 /* Full-screen splash. After a moment it opens the app, or the sign-in screen if nobody is signed in. */
 export default function Splash() {
@@ -18,9 +19,7 @@ export default function Splash() {
 
   return (
     <main className="splash" aria-label="BoardPrep is loading">
-      <div className="splash-logo">
-        Board<b>Prep</b>
-      </div>
+      <Logo size="splash" />
       <p className="splash-tag">
         Practise the <span className="underline-sand">board paper</span> before the board paper.
       </p>

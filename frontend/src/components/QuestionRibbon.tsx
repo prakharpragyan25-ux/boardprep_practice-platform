@@ -30,26 +30,23 @@ function Title() {
 }
 
 /*
- * One ribbon with an animated doodle title on the left and the subject and chapter gliding
- * across the track beside it, forever. The ribbon is a full rounded band, so nothing is cut
- * off at the screen edge. Hover or tap it to open a small box with the
- * question, a text box for the answer, and a simulated check.
+ * One ribbon with an animated title on the left and the class, subject and chapter as small chips
+ * that rise in one by one, with a slow shine and a turning gem. The ribbon is a full rounded band, so nothing is cut
+ * off at the screen edge. The Answer button opens a small box with the question, a text box for
+ * the answer, and a simulated check. Nothing opens on hover, so it works the same on a phone.
  */
 export default function QuestionRibbon({ userId, classLevel }: { userId: string; classLevel: 10 | 12 }) {
   const q = todaysQuestion(classLevel);
   const [open, setOpen] = useState(false);
-  const [pinned, setPinned] = useState(false);
   const [answer, setAnswer] = useState("");
   const [saved, setSaved] = useState<Saved | null>(null);
   const [error, setError] = useState("");
   const wrap = useRef<HTMLDivElement>(null);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const storeKey = q ? `boardprep.qotd.${userId}.${dayNumber()}.${q.id}` : "";
 
   useEffect(() => {
     setOpen(false);
-    setPinned(false);
     setError("");
     if (!storeKey) return;
     try {
@@ -66,16 +63,10 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) {
-        setOpen(false);
-        setPinned(false);
-      }
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        setPinned(false);
-      }
+      if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
@@ -85,13 +76,11 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
     };
   }, [open]);
 
-  useEffect(() => () => clearTimeout(closeTimer.current), []);
-
   if (!q) {
     return (
       <div className="ribbon-wrap">
         <div className="ribbon" role="note">
-          <img className="ribbon-mascot bulb" src="/qotd-bulb.webp" width={155} height={200} alt="" />
+          <img className="ribbon-mascot bulb" src="/mascot-idea.webp" width={263} height={520} alt="" />
           <span className="ribbon-main">
             <Title />
             <span>Class {classLevel} questions are coming soon</span>
@@ -132,29 +121,9 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
   }
 
   return (
-    <div
-      ref={wrap}
-      className={`ribbon-wrap ${open ? "open" : ""}`}
-      onMouseEnter={() => {
-        clearTimeout(closeTimer.current);
-        setOpen(true);
-      }}
-      onMouseLeave={() => {
-        if (!pinned) closeTimer.current = setTimeout(() => setOpen(false), 120);
-      }}
-    >
-      <button
-        type="button"
-        className="ribbon"
-        aria-expanded={open}
-        aria-controls="qotd-box"
-        aria-label={`Question of the day, ${subject}, ${chapter}. Open to answer.`}
-        onClick={() => {
-          setOpen(true);
-          setPinned(true);
-        }}
-      >
-        <img className="ribbon-mascot bulb" src="/qotd-bulb.webp" width={155} height={200} alt="" />
+    <div ref={wrap} className={`ribbon-wrap ${open ? "open" : ""}`}>
+      <div className="ribbon" role="group" aria-label={`Question of the day, ${subject}, ${chapter}`}>
+        <img className="ribbon-mascot bulb" src="/mascot-idea.webp" width={263} height={520} alt="" />
         <span className="ribbon-main">
           <span className="ribbon-top">
             <span className="ribbon-badge">
@@ -163,37 +132,34 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
             </span>
             <Title />
           </span>
-          <span className="ribbon-track">
-            <span className="ribbon-move">
-              <span>{subject}</span>
-              <span className="ribbon-gem" aria-hidden="true" />
-              <span className="ribbon-chapter">{chapter}</span>
-            </span>
+          <span className="ribbon-meta">
+            <span className="meta-chip">Class {classLevel}</span>
+            <span className="meta-chip subject">{subject}</span>
+            <span className="ribbon-gem" aria-hidden="true" />
+            <span className="meta-chip chapter">{chapter}</span>
           </span>
         </span>
-        <img className="ribbon-mascot pencil" src="/qotd-pencil.webp" width={67} height={200} alt="" />
-        <img className="ribbon-mascot ball" src="/qotd-ball.webp" width={122} height={172} alt="" />
-        <StarBorder as="span" className="ribbon-cta" aria-hidden="true" color="var(--cream)" trailColor="var(--yellow)" duration={4} thickness={2} radius={999} backgroundColor="var(--yellow)" textColor="var(--navy-deep)">
-          {saved ? "See answer" : "Answer"}
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 8h10M9 4l4 4-4 4" />
-          </svg>
-        </StarBorder>
-      </button>
-      <p className="ribbon-hint">Hover or tap the ribbon to answer today&apos;s question.</p>
+        <button
+          type="button"
+          className="ribbon-cta-btn"
+          aria-expanded={open}
+          aria-controls="qotd-box"
+          aria-label={saved ? "See your answer to today's question" : "Answer today's question"}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <StarBorder as="span" className="ribbon-cta" aria-hidden="true" color="var(--cream)" trailColor="var(--yellow)" duration={4} thickness={2} radius={999} backgroundColor="var(--yellow)" textColor="var(--navy-deep)">
+            {saved ? "See answer" : "Answer"}
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 8h10M9 4l4 4-4 4" />
+            </svg>
+          </StarBorder>
+        </button>
+      </div>
+      <p className="ribbon-hint">Tap Answer to open today&apos;s question.</p>
 
       {open && (
-        <div
-          id="qotd-box"
-          className="ribbon-pop"
-          role="dialog"
-          aria-label="Question of the day"
-          onFocus={() => setPinned(true)}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPinned(false);
-          }}
-        >
-          <img className="pop-mascot" src="/qotd-ball.webp" width={122} height={172} alt="" />
+        <div id="qotd-box" className="ribbon-pop" role="dialog" aria-label="Question of the day">
+          <img className="pop-mascot" src="/mascot-idea-head.webp" width={263} height={244} alt="" />
           <p className="pop-chip">
             {subject}
             <span aria-hidden="true"> / </span>
@@ -242,7 +208,7 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
           </form>
 
           <p className="pop-note">Simulated check. It looks for key ideas and is not real assessment.</p>
-          <p className="pop-touch">Tap outside this box to close it.</p>
+          <p className="pop-touch">Tap outside this box, or press Escape, to close it.</p>
         </div>
       )}
     </div>

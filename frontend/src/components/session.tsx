@@ -3,12 +3,13 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { getSession, signOut } from "@/lib/auth";
+import { refreshSession, signOut } from "@/lib/auth";
 import type { DemoRole, DemoSession } from "@/lib/types";
 import Icon from "@/components/Icon";
 import ResumeBar from "@/components/ResumeBar";
 import AvatarMenu from "@/components/AvatarMenu";
 import ThemeToggle from "@/components/ThemeToggle";
+import Logo from "@/components/Logo";
 import LatticeLoader from "@/components/reactbits/LatticeLoader/LatticeLoader";
 
 const SessionContext = createContext<DemoSession | null>(null);
@@ -30,14 +31,22 @@ export default function AppShell({ role, children }: { role: DemoRole; children:
   const [session, setSession] = useState<DemoSession | null>(null);
 
   useEffect(() => {
-    const current = getSession();
-    if (!current) {
-      router.replace("/login");
-    } else if (current.role !== role) {
-      router.replace(`/${current.role}/dashboard`);
-    } else {
-      setSession(current);
-    }
+    let cancelled = false;
+    (async () => {
+      // With Supabase connected this checks the login is still valid; in demo mode it just reads the saved session.
+      const current = await refreshSession();
+      if (cancelled) return;
+      if (!current) {
+        router.replace("/login");
+      } else if (current.role !== role) {
+        router.replace(`/${current.role}/dashboard`);
+      } else {
+        setSession(current);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [role, router]);
 
   if (!session) {
@@ -57,13 +66,13 @@ export default function AppShell({ role, children }: { role: DemoRole; children:
     <SessionContext.Provider value={session}>
       <div className="app">
         <header className="topbar">
-          <Link href={`/${role}/dashboard`} className="logo" style={{ margin: 0, color: "var(--ink)" }}>
-            Board<b>Prep</b>
+          <Link href={`/${role}/dashboard`} className="logo-link" aria-label="BoardPrep, back to Study">
+            <Logo />
           </Link>
           <div className="top-right">
             <span className="hi">Hi, {session.displayName}</span>
             <ThemeToggle />
-            <AvatarMenu name={session.displayName} role={role} onLogout={logout} />
+            <AvatarMenu name={session.displayName} role={role} admin={session.admin} onLogout={logout} />
           </div>
         </header>
 

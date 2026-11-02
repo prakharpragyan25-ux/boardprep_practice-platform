@@ -26,6 +26,8 @@ Done when: all three people can open the dashboard, and `.env.local` works on Bh
 - Connect a free SMTP sender (Resend or Brevo). Supabase's built-in email allows only a few messages an hour and will break a demo.
 - Turn off password sign-up. Edit the email template so it reads clearly ("Your BoardPrep code").
 - Turn on Supabase's built-in rate limits for sending and verifying codes.
+- **School registration number:** the sign-in form asks for it next to the email. Before a code is sent, a database function (`can_sign_in(email, reg_no)`) checks that the pair is on the school's list (the `school_students` table in step 3). If not, show the same message either way, so nobody can probe which emails exist.
+- **Remove the local admin shortcut:** the `001` code in `frontend/src/lib/auth.ts` (`ADMIN_CODE`) and the `NEXT_PUBLIC_DEV_LOGIN` flag in the launchers must be deleted. The admin is a real account whose `profiles.role` is set to `admin` by the project owner.
 
 Done when: a real email arrives with a code, and a wrong or expired code is rejected.
 
@@ -33,7 +35,9 @@ Done when: a real email arrives with a code, and a wrong or expired code is reje
 
 Write every change as a numbered SQL file in `database/migrations/`. Never edit the dashboard by hand.
 
-- `profiles`: `id` (references `auth.users`), `full_name`, `role` (`student`, `admin`, default `student`), `class_level` (10 or 12), `created_at`.
+- `schools`: `id`, `name`.
+- `school_students`: `school_id`, `reg_no`, `email`, `class_level`. The list of students the school allows to sign in. The admin imports it from the school's own sheet.
+- `profiles`: `id` (references `auth.users`), `full_name`, `role` (`student`, `admin`, default `student`), `school_id`, `reg_no`, `class_level` (10 or 12; the student changes it only in Profile), `created_at`.
 - A trigger that creates a `profiles` row when someone signs up.
 - `subjects` and `chapters` (match the ids in `frontend/src/data/content.ts`, for example `quadratic-equations`).
 - Only an admin can change `role`. Never read the role from user-editable metadata.
@@ -58,6 +62,16 @@ Done when: the sample data in `content.ts` and `daily.ts` can be loaded with a s
 - A view or function for streak and XP, so the numbers match the app (XP is 10 points per mark earned).
 
 Done when: every field the app saves today has a column.
+
+## Step 5b. Doubts, AI tutor and digital books
+
+The Study screen has three newer tools that run on browser storage today (see `lib/doubts.ts`, `lib/tutor.ts`, `lib/books.ts`). Keep the function names when moving them.
+
+- **doubts** table: `id`, `student_id`, `class_level`, `subject_id`, `text` (max 600), `status` (`open`, `answered`), `answer`, `answered_by`, `created_at`. Row Level Security: a student reads and deletes only their own rows; teachers read the rows for their class.
+- **tutor_messages** table (optional, for history): `id`, `student_id`, `role` (`student`, `tutor`), `text`, `created_at`. Same rule: students read only their own.
+- **AI tutor:** call the model from a server route only. The API key must never be in the frontend (see `docs/security.md`). Add a per-student rate limit, log the questions asked, and check answers against the syllabus before students rely on them. Until then the demo tutor only quotes the explanation of a matching sample question and says when it has nothing.
+- **books:** keep PDFs in file storage (Step 9) with a `books` table: `id`, `class_level`, `subject_id`, `title`, `file_path`. Only add books the school may share.
+- **Students may be under 18:** doubts and chat text are personal data. Cover them in the Privacy Policy before real students sign in.
 
 ## Step 6. Row Level Security on every table
 
@@ -115,6 +129,10 @@ Bhargow replaces the demo code, one file at a time, keeping the function names s
 | `data/content.ts`, `data/daily.ts` | questions, tests, daily questions |
 | `lib/papers.ts`, `lib/revision.ts` | `papers` and `revision_items` plus storage |
 | scoring in `lib/scoring.ts` | the `submit_test` function |
+| `lib/useClassLevel.ts` | `profiles.class_level` |
+| `lib/doubts.ts` | the `doubts` table (step 5b) |
+| `lib/tutor.ts` | a server route that calls the AI model (step 5b) |
+| `lib/books.ts` | the `books` table plus file storage |
 
 Then:
 

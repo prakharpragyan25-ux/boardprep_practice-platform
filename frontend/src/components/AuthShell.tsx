@@ -1,4 +1,5 @@
 import "@/styles/login.css";
+import Logo from "@/components/Logo";
 
 export default function AuthShell({
   title,
@@ -17,7 +18,7 @@ export default function AuthShell({
           <span className="auth-shape two" aria-hidden="true" />
           <span className="auth-shape three" aria-hidden="true" />
           <p className="auth-brand">
-            Board<b>Prep</b>
+            <Logo onColor />
           </p>
           <h1 className="auth-title">{title}</h1>
         </div>

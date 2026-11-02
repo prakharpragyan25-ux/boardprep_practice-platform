@@ -9,6 +9,8 @@ import Icon, { type IconName } from "@/components/Icon";
 import StatOrb from "@/components/StatOrb";
 import SplitText from "@/components/reactbits/SplitText/SplitText";
 import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
+import AnimatedContent from "@/components/reactbits/AnimatedContent/AnimatedContent";
+import TextType from "@/components/reactbits/TextType/TextType";
 import { useDashboardIntro } from "@/components/useDashboardIntro";
 import CardDoodle, { type DoodleName } from "@/components/CardDoodle";
 import { useClassLevel } from "@/lib/useClassLevel";
@@ -28,6 +30,33 @@ const offerings: { href: string; label: string; note: string; icon: IconName; to
   { href: "/student/revision", label: "Revision", note: "Cheat sheets and short videos", icon: "revision", tone: "sand", doodle: "bulb" },
   { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", tone: "copper", doodle: "chart" },
 ];
+
+const learn: typeof offerings = [
+  { href: "/student/doubts", label: "Doubts", note: "Write what you could not understand", icon: "doubt", tone: "sand", doodle: "pencil" },
+  { href: "/student/ai-chat", label: "Ask AI", note: "Questions from your syllabus", icon: "ai", tone: "emerald", doodle: "atom" },
+  { href: "/student/books", label: "Digital books", note: "Read your books on screen", icon: "book", tone: "blue", doodle: "book" },
+];
+
+/* One row of linked boxes. Each box is a ReactBits Glare Hover card. */
+function OfferGrid({ items, three }: { items: typeof offerings; three?: boolean }) {
+  return (
+    <div className={`sd-offers${three ? " three" : ""}`}>
+      {items.map((o) => (
+        <GlareHover key={o.label} className="rb-box" width="100%" height="100%" background="transparent" borderColor="transparent" borderRadius="12px" glareColor="#f6e7d6" glareOpacity={0.22}>
+          <Link href={o.href} className={`offer tinted a-${o.tone} has-doodle`} style={{ width: "100%", height: "100%" }}>
+            <CardDoodle name={o.doodle} />
+            <span className="offer-ico"><Icon name={o.icon} /></span>
+            <span>
+              <strong>{o.label}</strong>
+              <small>{o.note}</small>
+            </span>
+            <span className="chev"><Icon name="chevron" size={18} /></span>
+          </Link>
+        </GlareHover>
+      ))}
+    </div>
+  );
+}
 
 export default function StudyPage() {
   const session = useSession();
@@ -68,7 +97,7 @@ export default function StudyPage() {
       <header className="sd-head">
         <div>
           <SplitText text="Study" tag="h1" className="sd-title" splitType="chars" effect="rise" trigger="load" />
-          <p className="muted sd-sub">Pick a practice area, or try today&apos;s question on the ribbon.</p>
+          <TextType as="p" className="muted sd-sub" text="Pick a practice area, or try today's question on the ribbon." typingSpeed={22} initialDelay={500} showCursor={false} loop={false} />
         </div>
         <div className="stats" aria-label="Your progress" aria-busy={loading}>
           {loading ? (
@@ -93,108 +122,105 @@ export default function StudyPage() {
 
       <section aria-labelledby="practice-title">
         <h2 id="practice-title">Practice</h2>
-        <div className="sd-offers">
-          {offerings.map((o) => (
-            <GlareHover key={o.label} width="100%" height="100%" background="transparent" borderColor="transparent" borderRadius="12px" glareColor="#f6e7d6" glareOpacity={0.22}>
-              <Link href={o.href} className={`offer tinted a-${o.tone} has-doodle`} style={{ width: "100%", height: "100%" }}>
-                <CardDoodle name={o.doodle} />
-                <span className="offer-ico"><Icon name={o.icon} /></span>
-                <span>
-                  <strong>{o.label}</strong>
-                  <small>{o.note}</small>
-                </span>
-                <span className="chev"><Icon name="chevron" size={18} /></span>
-              </Link>
-            </GlareHover>
-          ))}
-        </div>
+        <OfferGrid items={offerings} />
+      </section>
+
+      <section aria-labelledby="learn-title">
+        <h2 id="learn-title">Learn and ask</h2>
+        <OfferGrid items={learn} three />
       </section>
 
       <div className="grid2 sd-grid">
-        <section className="card tinted a-blue has-doodle" aria-labelledby="sd-topics">
-          <CardDoodle name="atom" />
-          <div className="sd-card-head">
-            <p className="label" id="sd-topics">Topic performance</p>
-          </div>
-          {loading ? (
-            <div className="skeleton sd-skel-block" aria-busy="true" aria-label="Loading topic scores" />
-          ) : topics.length === 0 ? (
-            <div className="sd-empty">
-              <p className="muted">No results yet. Your topic scores appear after your first test.</p>
-              <Link href="/student/mock-tests" className="btn btn-ghost">Take a mock test</Link>
+        <AnimatedContent className="rb-scroll" distance={48} duration={0.8} ease="power3.out" threshold={0.12}>
+          <section className="card tinted a-blue has-doodle" aria-labelledby="sd-topics">
+            <CardDoodle name="atom" />
+            <div className="sd-card-head">
+              <p className="label" id="sd-topics">Topic performance</p>
             </div>
-          ) : (
-            <>
-              <ul className="sd-topics">
-                {topics.map((t) => (
+            {loading ? (
+              <div className="skeleton sd-skel-block" aria-busy="true" aria-label="Loading topic scores" />
+            ) : topics.length === 0 ? (
+              <div className="sd-empty">
+                <p className="muted">No results yet. Your topic scores appear after your first test.</p>
+                <Link href="/student/mock-tests" className="btn btn-ghost">Take a mock test</Link>
+              </div>
+            ) : (
+              <>
+                <ul className="sd-topics">
+                  {topics.map((t) => (
+                    <li key={t.chapterId}>
+                      <div className="sd-topic-head">
+                        <span className="sd-topic-name">
+                          {t.name}
+                          {t.percentage < REVISION_THRESHOLD && <span className="sd-flag">Needs revision</span>}
+                        </span>
+                        <strong className="sd-topic-val">{t.percentage}%</strong>
+                      </div>
+                      <div className={`bar ${barClass(t.percentage)}`} role="img" aria-label={`${t.name}: ${t.percentage} percent`}>
+                        <div style={{ width: `${t.percentage}%` }} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <p className="muted sd-note">Orange bars are under {REVISION_THRESHOLD} percent.</p>
+              </>
+            )}
+          </section>
+        </AnimatedContent>
+
+        <AnimatedContent className="rb-scroll" distance={48} duration={0.8} ease="power3.out" threshold={0.12}>
+          <section className="card tinted a-copper has-doodle" aria-labelledby="sd-revise">
+            <CardDoodle name="target" />
+            <div className="sd-card-head">
+              <p className="label" id="sd-revise">Recommended revision</p>
+            </div>
+            {loading ? (
+              <div className="skeleton sd-skel-block" style={{ height: 70 }} aria-busy="true" aria-label="Loading revision picks" />
+            ) : weak.length === 0 ? (
+              <p className="muted" style={{ margin: 0 }}>
+                {attempts.length === 0 ? "Take a test and your weak topics will show up here." : "No weak topics right now. Keep practising."}
+              </p>
+            ) : (
+              <ul className="sd-list">
+                {weak.slice(0, 4).map((t) => (
                   <li key={t.chapterId}>
-                    <div className="sd-topic-head">
-                      <span className="sd-topic-name">
-                        {t.name}
-                        {t.percentage < REVISION_THRESHOLD && <span className="sd-flag">Needs revision</span>}
-                      </span>
-                      <strong className="sd-topic-val">{t.percentage}%</strong>
-                    </div>
-                    <div className={`bar ${barClass(t.percentage)}`} role="img" aria-label={`${t.name}: ${t.percentage} percent`}>
-                      <div style={{ width: `${t.percentage}%` }} />
-                    </div>
+                    <Link href={`/student/revision?chapter=${t.chapterId}`}>{t.name}</Link>
+                    <span className="sd-score" style={{ color: "var(--copper)" }}>{t.percentage}%</span>
                   </li>
                 ))}
               </ul>
-              <p className="muted sd-note">Orange bars are under {REVISION_THRESHOLD} percent.</p>
-            </>
-          )}
-        </section>
+            )}
+          </section>
+        </AnimatedContent>
+      </div>
 
-        <section className="card tinted a-copper has-doodle" aria-labelledby="sd-revise">
-          <CardDoodle name="target" />
+      <AnimatedContent className="rb-scroll" distance={48} duration={0.8} ease="power3.out" threshold={0.12}>
+          <section className="card tinted a-emerald has-doodle" aria-labelledby="sd-recent">
+          <CardDoodle name="wave" />
           <div className="sd-card-head">
-            <p className="label" id="sd-revise">Recommended revision</p>
+            <p className="label" id="sd-recent">Recent activity</p>
           </div>
           {loading ? (
-            <div className="skeleton sd-skel-block" style={{ height: 70 }} aria-busy="true" aria-label="Loading revision picks" />
-          ) : weak.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>
-              {attempts.length === 0 ? "Take a test and your weak topics will show up here." : "No weak topics right now. Keep practising."}
-            </p>
+            <div className="skeleton sd-skel-block" style={{ height: 70 }} aria-busy="true" aria-label="Loading recent activity" />
+          ) : attempts.length === 0 ? (
+            <div className="sd-empty">
+              <p className="muted">Nothing yet. Your test attempts will be listed here.</p>
+              <Link href="/student/mock-tests" className="btn btn-ghost">Browse mock tests</Link>
+            </div>
           ) : (
             <ul className="sd-list">
-              {weak.slice(0, 4).map((t) => (
-                <li key={t.chapterId}>
-                  <Link href={`/student/revision?chapter=${t.chapterId}`}>{t.name}</Link>
-                  <span className="sd-score" style={{ color: "var(--copper)" }}>{t.percentage}%</span>
+              {attempts.slice(0, 5).map((a) => (
+                <li key={a.id}>
+                  <Link href={`/student/results/${a.id}`}>{testById(a.testId)?.title ?? a.testId}</Link>
+                  <span className="sd-score">
+                    {a.result.earned} of {a.result.total}
+                  </span>
                 </li>
               ))}
             </ul>
           )}
         </section>
-      </div>
-
-      <section className="card tinted a-emerald has-doodle" aria-labelledby="sd-recent">
-        <CardDoodle name="wave" />
-        <div className="sd-card-head">
-          <p className="label" id="sd-recent">Recent activity</p>
-        </div>
-        {loading ? (
-          <div className="skeleton sd-skel-block" style={{ height: 70 }} aria-busy="true" aria-label="Loading recent activity" />
-        ) : attempts.length === 0 ? (
-          <div className="sd-empty">
-            <p className="muted">Nothing yet. Your test attempts will be listed here.</p>
-            <Link href="/student/mock-tests" className="btn btn-ghost">Browse mock tests</Link>
-          </div>
-        ) : (
-          <ul className="sd-list">
-            {attempts.slice(0, 5).map((a) => (
-              <li key={a.id}>
-                <Link href={`/student/results/${a.id}`}>{testById(a.testId)?.title ?? a.testId}</Link>
-                <span className="sd-score">
-                  {a.result.earned} of {a.result.total}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        </AnimatedContent>
     </div>
   );
 }

@@ -9,13 +9,18 @@ import AuthShell from "@/components/AuthShell";
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
+  const [regNo, setRegNo] = useState("");
+  const [error, setError] = useState<{ field?: "email" | "regNo"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const result = requestOtp(email);
+    if (busy) return;
+    setBusy(true);
+    const result = await requestOtp(email, regNo);
+    setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError({ field: result.field, text: result.error });
       return;
     }
     if (result.direct) {
@@ -24,6 +29,9 @@ export default function LoginPage() {
     }
     router.push("/verify-otp");
   }
+
+  const emailError = error && error.field !== "regNo" ? error.text : "";
+  const regNoError = error?.field === "regNo" ? error.text : "";
 
   return (
     <AuthShell title="Sign in" onSubmit={submit}>
@@ -36,25 +44,46 @@ export default function LoginPage() {
           type="text"
           inputMode="email"
           autoComplete="email"
-          placeholder="Email, like name@redschool.com"
+          placeholder="Email, like name@school.com"
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
-            setError("");
+            setError(null);
           }}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "email-error" : undefined}
-          required
+          aria-invalid={emailError ? true : undefined}
+          aria-describedby={emailError ? "email-error" : undefined}
         />
-        {error && (
+        {emailError && (
           <p id="email-error" className="error" role="alert">
-            {error}
+            {emailError}
           </p>
         )}
       </label>
 
-      <button className="auth-btn" type="submit">
-        Send code
+      <label className="field">
+        <span className="sr-only">School registration number</span>
+        <input
+          className="input"
+          type="text"
+          autoComplete="off"
+          placeholder="School registration number"
+          value={regNo}
+          onChange={(e) => {
+            setRegNo(e.target.value);
+            setError(null);
+          }}
+          aria-invalid={regNoError ? true : undefined}
+          aria-describedby={regNoError ? "regno-error" : undefined}
+        />
+        {regNoError && (
+          <p id="regno-error" className="error" role="alert">
+            {regNoError}
+          </p>
+        )}
+      </label>
+
+      <button className="auth-btn" type="submit" disabled={busy}>
+        {busy ? "Checking" : "Send code"}
       </button>
 
       <div className="auth-foot">

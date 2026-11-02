@@ -13,8 +13,8 @@ export default function ClassSwitch({ value, onChange }: { value: 10 | 12; onCha
       value={String(value)}
       onChange={(v) => onChange(v === "12" ? 12 : 10)}
       thumbColor="var(--yellow)"
-      trackColor="color-mix(in srgb, var(--cream) 12%, transparent)"
-      textColor="var(--cream)"
+      trackColor="color-mix(in srgb, var(--ink) 12%, transparent)"
+      textColor="var(--ink)"
       activeTextColor="var(--navy-deep)"
       aria-label="Class"
     />

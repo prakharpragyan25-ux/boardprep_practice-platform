@@ -12,6 +12,9 @@ const paths = {
   close: (<path d="M6 6l12 12M18 6L6 18" />),
   chevron: (<path d="M9 6l6 6-6 6" />),
   funnel: (<path d="M4 5h16l-6.2 7.4V19l-3.6 1.8v-8.4z" />),
+  doubt: (<><path d="M5 5h14v10h-8l-4 4v-4H5z" /><path d="M10.2 8.6a1.9 1.9 0 1 1 2.6 1.7c-.5.3-.8.6-.8 1.2" /><path d="M12 13.2v.1" /></>),
+  ai: (<><path d="M11 4l1.8 4.6L17.500 10l-4.700 1.400L11 16l-1.800-4.600L4.500 10l4.700-1.400z" /><path d="M18 15l.8 1.900 1.900.8-1.900.8L18 20.400l-.8-1.900-1.900-.8 1.900-.8z" /></>),
+  book: (<><path d="M5 5.500C7.500 4.500 10 4.800 12 6.500c2-1.700 4.500-2 7-1v13c-2.500-1-5-.700-7 1-2-1.700-4.500-2-7-1z" /><path d="M12 6.500v13" /></>),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;

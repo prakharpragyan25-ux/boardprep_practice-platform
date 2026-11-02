@@ -12,7 +12,7 @@ const items: Record<DemoRole, { href: string; label: string }[]> = {
 };
 
 /* Opens on hover, and on click or keyboard for touch screens. Closes on Escape or a click outside. */
-export default function AvatarMenu({ name, role, onLogout }: { name: string; role: DemoRole; onLogout: () => void }) {
+export default function AvatarMenu({ name, role, admin, onLogout }: { name: string; role: DemoRole; admin?: boolean; onLogout: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -48,7 +48,7 @@ export default function AvatarMenu({ name, role, onLogout }: { name: string; rol
         <div className="menu" role="menu">
           <div className="menu-head">
             <strong style={{ color: "var(--ink)" }}>{name}</strong>
-            <span className="muted" style={{ textTransform: "capitalize" }}>{role}</span>
+            <span className="muted" style={{ textTransform: "capitalize" }}>{admin ? "admin" : role}</span>
           </div>
           {items[role].map((i) => (
             <Link key={i.href} href={i.href} role="menuitem" onClick={() => setOpen(false)}>

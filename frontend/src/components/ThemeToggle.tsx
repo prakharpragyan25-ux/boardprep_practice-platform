@@ -29,7 +29,7 @@ export default function ThemeToggle() {
         checked={light}
         onChange={change}
         ariaLabel="Light theme"
-        trackColor="color-mix(in srgb, var(--cream) 22%, transparent)"
+        trackColor="color-mix(in srgb, var(--ink) 24%, transparent)"
         trackOnColor="var(--yellow)"
         thumbColor="var(--cream)"
         thumbOnColor="var(--navy-deep)"

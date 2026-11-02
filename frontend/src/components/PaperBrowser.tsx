@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import ClassSwitch from "@/components/ClassSwitch";
+import ClassNote from "@/components/ClassNote";
 import Icon from "@/components/Icon";
 import { useClassLevel } from "@/lib/useClassLevel";
 import type { Paper } from "@/lib/papers";
@@ -9,7 +9,7 @@ import type { Paper } from "@/lib/papers";
 const size = (kb: number) => (kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`);
 
 export default function PaperBrowser({ papers }: { papers: Paper[] }) {
-  const [classLevel, setClassLevel] = useClassLevel();
+  const [classLevel] = useClassLevel();
   const [year, setYear] = useState("");
   const [subject, setSubject] = useState("");
 
@@ -25,15 +25,8 @@ export default function PaperBrowser({ papers }: { papers: Paper[] }) {
         <div>
           <h1 style={{ fontSize: "1.8rem" }}>Previous-year papers</h1>
           <p style={{ margin: 0 }}>Original CBSE board papers as PDF. Filter by year and subject.</p>
+          <ClassNote classLevel={classLevel} />
         </div>
-        <ClassSwitch
-          value={classLevel}
-          onChange={(c) => {
-            setClassLevel(c);
-            setYear("");
-            setSubject("");
-          }}
-        />
       </div>
 
       <div className="card filterbar" role="group" aria-label="Filter papers">

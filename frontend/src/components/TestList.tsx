@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
-import ClassSwitch from "@/components/ClassSwitch";
 import CardDoodle from "@/components/CardDoodle";
+import ClassNote from "@/components/ClassNote";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { subjectById, testMarks, tests } from "@/data/content";
@@ -12,7 +12,7 @@ import type { Attempt } from "@/lib/types";
 
 export default function TestList({ type }: { type: "mock" | "revision" }) {
   const session = useSession();
-  const [classLevel, setClassLevel] = useClassLevel();
+  const [classLevel] = useClassLevel();
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
 
   useEffect(() => {
@@ -32,8 +32,8 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
               ? "Full timed papers. Take one in one sitting, like the real exam."
               : "Short tests on a single chapter. Good for a quick check."}
           </p>
+          <ClassNote classLevel={classLevel} />
         </div>
-        <ClassSwitch value={classLevel} onChange={setClassLevel} />
       </div>
 
       {list.length === 0 ? (

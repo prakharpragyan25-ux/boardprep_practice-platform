@@ -8,21 +8,23 @@ A modern, student-friendly learning product that still feels calm and clear for 
 
 ## 2. Colour palette (final)
 
-Dark is the primary theme. Palette from the Dribbble shot "AI Agent Mobile App UI Animation for Automation Platform" (vino_costa for Roobinium, https://dribbble.com/shots/27502216): black, deep reds, a glowing orange, a sand tone and a muted grey. All colours live as CSS variables in `frontend/src/styles/tokens.css`. Never write raw colour values in components. The token names from the first (navy and yellow) palette are kept, so only the values changed.
+Dark is the primary theme. The base palette comes from the Dribbble shot "AI Agent Mobile App UI Animation for Automation Platform" (vino_costa for Roobinium, https://dribbble.com/shots/27502216): black, a glowing orange and a sand tone. We softened it with a third colour, sage, and replaced the deep reds with coffee brown, because the red and black together looked harsh. All colours live as CSS variables in `frontend/src/styles/tokens.css`. Never write raw colour values in components. The token names from the first (navy and yellow) palette are kept, so only the values changed.
 
 | Token | Hex | Use |
 |---|---|---|
 | `--navy-deep` (`--bg`) | `#000000` | page background, text on orange |
-| `--navy` (`--surface`) | `#140605` | cards and panels, warm near-black |
-| `--blue` | `#640300` | fills and tinted boxes, deep red |
+| `--navy` (`--surface`) | `#15110D` | cards and panels, coffee near-black |
+| `--blue` | `#2E3A2B` | fills and tinted boxes, deep sage |
+| `--sage` | `#9DB38D` | third colour: soft sage for chips, badges, chat replies, glows |
 | `--cream` (`--ink`) | `#F6E7D6` | text and links (a lightened sand) |
 | `--sand-tone` | `#E9BC8D` | secondary text, soft highlights |
-| `--ember` | `#990B00` | deep red glow |
 | `--yellow` | `#EA5A15` | hero orange: primary buttons, ribbon, progress, correct answers |
-| `--orange` | `#E83A2A` | weak topics, wrong answers, low time, warnings (lightened from `#CC2600` for text contrast) |
+| `--orange` | `#E83A2A` | weak topics, wrong answers, low time, warnings only |
 | `--smoke` | `#65605D` | muted grey |
 
-Glass: panels are translucent warm near-black with a blur, a faint orange wash in the top corner, an orange-tinted border and a light inner top edge. A black page with orange glows sits behind the study-desk photo.
+Light theme: white boxes on a warm page, coffee text (`--coffee`), a latte tint for panels, caramel and sage as the soft third colours. Dark is the default and the choice is remembered in the browser.
+
+Glass: panels are translucent with a thin tinted edge and a light inner top edge. Red is kept for wrong answers and warnings only, never for decoration.
 
 Rules:
 - Text on orange uses the page colour (`--navy-deep`), never white.

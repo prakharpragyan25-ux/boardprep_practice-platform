@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { saveClassLevel } from "./profile";
 
 const KEY = "boardprep.class";
 
@@ -23,6 +24,7 @@ export function useClassLevel(): [10 | 12, (value: 10 | 12) => void] {
     } catch {
       /* not remembered */
     }
+    void saveClassLevel(value); // also saved to the profile when Supabase is connected
   }, []);
 
   return [classLevel, update];

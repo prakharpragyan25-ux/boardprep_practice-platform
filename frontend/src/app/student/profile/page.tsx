@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
 import ClassSwitch from "@/components/ClassSwitch";
+import CountUp from "@/components/reactbits/CountUp/CountUp";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { averageOf, streakOf, xpOf } from "@/lib/stats";
@@ -19,19 +20,24 @@ export default function ProfilePage() {
   }, [session.userId]);
 
   const average = attempts ? averageOf(attempts) : null;
-  const rows: [string, string][] = [
+  const rows: [string, React.ReactNode][] = [
     ["Name", session.displayName],
     ["Email", session.email],
-    ["Tests taken", attempts ? String(attempts.length) : "..."],
-    ["Average score", average === null ? "No tests yet" : `${average} percent`],
-    ["Streak", attempts ? `${streakOf(attempts)} days` : "..."],
-    ["XP", attempts ? String(xpOf(attempts)) : "..."],
+    ...(session.regNo ? [["School reg no.", session.regNo] as [string, React.ReactNode]] : []),
+    ...(session.admin ? [["Account", "Admin"] as [string, React.ReactNode]] : []),
+    ["Tests taken", attempts ? <CountUp key="t" to={attempts.length} duration={1} trigger="load" /> : "..."],
+    ["Average score", average === null ? "No tests yet" : <><CountUp key="a" to={average} duration={1} trigger="load" /> percent</>],
+    ["Streak", attempts ? <><CountUp key="s" to={streakOf(attempts)} duration={1} trigger="load" /> days</> : "..."],
+    ["XP", attempts ? <CountUp key="x" to={xpOf(attempts)} duration={1} trigger="load" /> : "..."],
   ];
 
   return (
     <div className="stack" style={{ maxWidth: 560 }}>
-      <h1 style={{ fontSize: "1.8rem" }}>Profile</h1>
-      <section className="card tinted a-sand" aria-label="Your class">
+      <div className="profile-head">
+        <img className="profile-avatar" src="/avatar-default.webp" width={200} height={200} alt="" />
+        <h1 style={{ fontSize: "1.8rem", margin: 0 }}>Profile</h1>
+      </div>
+      <section className="card tinted a-sand rb-hl" aria-label="Your class">
         <p className="label">Your class</p>
         <div className="row-between" style={{ marginTop: "0.4rem" }}>
           <h2 style={{ margin: 0 }}>Class {classLevel}</h2>

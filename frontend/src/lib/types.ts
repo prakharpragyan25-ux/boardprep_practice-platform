@@ -5,6 +5,10 @@ export type DemoSession = {
   role: DemoRole;
   displayName: string;
   email: string;
+  /** School registration number typed at sign-in (demo only). */
+  regNo?: string;
+  /** The admin profile opened by the local shortcut. */
+  admin?: boolean;
 };
 
 export type QuestionType = "mcq" | "short-answer";
