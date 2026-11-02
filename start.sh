@@ -3,6 +3,12 @@
 set -e
 cd "$(dirname "$0")/frontend"
 
+echo "[1/2] Running database migrations..."
+node database/migrate.mjs
+
+echo "[2/2] Starting application..."
+cd frontend && npm run dev
+
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js is not installed. Install the LTS version from https://nodejs.org and run this again."
   exit 1

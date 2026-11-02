@@ -3,6 +3,17 @@ setlocal
 title BoardPrep
 cd /d "%~dp0frontend"
 
+echo [1/2] Running database migrations...
+node database/migrate.mjs
+if %ERRORLEVEL% NEQ 0 (
+    echo Migration failed! Stopping startup.
+    pause
+    exit /b %ERRORLEVEL%
+)
+
+echo [2/2] Starting frontend and backend...
+cd frontend && npm run dev
+
 where node >nul 2>nul
 if errorlevel 1 (
   echo Node.js is not installed.
