@@ -1,0 +1,152 @@
+CREATE OR REPLACE FUNCTION public.submit_test(
+    p_test_id UUID,
+    p_answers JSONB -- Expected format: { "question_uuid_1": "student_answer", ... }
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_student_id UUID;
+    v_q RECORD;
+    v_ans RECORD;
+    v_student_ans TEXT;
+    v_is_correct BOOLEAN;
+    v_earned_marks NUMERIC(4, 2);
+    
+    v_total_earned NUMERIC(5, 2) := 0;
+    v_total_possible NUMERIC(5, 2) := 0;
+    v_correct_count INTEGER := 0;
+    v_incorrect_count INTEGER := 0;
+    v_unanswered_count INTEGER := 0;
+    
+    v_attempt_id UUID;
+    v_topic_results JSONB := '[]'::jsonb;
+    v_items_results JSONB := '[]'::jsonb;
+    v_question_result JSONB;
+BEGIN
+    -- 1. Identify the authenticated student
+    v_student_id := auth.uid();
+    IF v_student_id IS NULL THEN
+        RAISE EXCEPTION 'Unauthorized: You must be logged in to submit a test.';
+    END IF;
+
+    -- 2. Verify test exists
+    IF NOT EXISTS (SELECT 1 FROM public.tests WHERE id = p_test_id) THEN
+        RAISE EXCEPTION 'Test not found.';
+    END IF;
+
+    -- 3. Loop through every question assigned to this test
+    FOR v_q IN (
+        SELECT q.id, q.type, q.marks, q.chapter_id, q.options, tq.question_order
+        FROM public.test_questions tq
+        JOIN public.questions q ON q.id = tq.question_id
+        WHERE tq.test_id = p_test_id
+        ORDER BY tq.question_order ASC
+    ) LOOP
+        v_total_possible := v_total_possible + v_q.marks;
+        v_student_ans := TRIM(p_answers->>v_q.id::text);
+        
+        -- Fetch confidential answer key
+        SELECT * INTO v_ans FROM public.question_answers WHERE question_id = v_q.id;
+        
+        v_is_correct := false;
+        v_earned_marks := 0;
+
+        IF v_student_ans IS NULL OR v_student_ans = '' THEN
+            v_unanswered_count := v_unanswered_count + 1;
+        ELSE
+            IF v_q.type = 'mcq' THEN
+                -- Check if student's selected option index matches the answer key
+                IF v_ans.correct_option_index IS NOT NULL 
+                   AND v_student_ans = (v_q.options->>v_ans.correct_option_index) THEN
+                    v_is_correct := true;
+                    v_earned_marks := v_q.marks;
+                    v_correct_count := v_correct_count + 1;
+                ELSE
+                    v_incorrect_count := v_incorrect_count + 1;
+                END IF;
+            ELSIF v_q.type = 'short-answer' THEN
+                -- Keyword matching logic: checks if student answer includes required keywords
+                DECLARE
+                    v_kw TEXT;
+                    v_all_matched BOOLEAN := true;
+                BEGIN
+                    IF jsonb_array_length(COALESCE(v_ans.keywords, '[]'::jsonb)) > 0 THEN
+                        FOR v_kw IN SELECT jsonb_array_elements_text(v_ans.keywords) LOOP
+                            IF POSITION(LOWER(TRIM(v_kw)) IN LOWER(v_student_ans)) = 0 THEN
+                                v_all_matched := false;
+                                EXIT;
+                            END IF;
+                        END LOOP;
+                    ELSE
+                        v_all_matched := false;
+                    END IF;
+
+                    IF v_all_matched THEN
+                        v_is_correct := true;
+                        v_earned_marks := v_q.marks;
+                        v_correct_count := v_correct_count + 1;
+                    ELSE
+                        v_incorrect_count := v_incorrect_count + 1;
+                    END IF;
+                END;
+            END IF;
+        END IF;
+
+        v_total_earned := v_total_earned + v_earned_marks;
+
+        -- Record per-question item feedback
+        v_question_result := jsonb_build_object(
+            'question_id', v_q.id,
+            'answered', (v_student_ans IS NOT NULL AND v_student_ans <> ''),
+            'is_correct', v_is_correct,
+            'earned_marks', v_earned_marks,
+            'total_marks', v_q.marks,
+            'given_answer', COALESCE(v_student_ans, ''),
+            'explanation', COALESCE(v_ans.explanation, '')
+        );
+        v_items_results := v_items_results || v_question_result;
+    END LOOP;
+
+    -- 4. Insert final attempt into test_attempts
+    INSERT INTO public.test_attempts (
+        student_id,
+        test_id,
+        earned_marks,
+        total_marks,
+        percentage,
+        correct_count,
+        incorrect_count,
+        unanswered_count,
+        topic_breakdown
+    ) VALUES (
+        v_student_id,
+        p_test_id,
+        v_total_earned,
+        v_total_possible,
+        CASE WHEN v_total_possible > 0 THEN ROUND((v_total_earned / v_total_possible) * 100, 2) ELSE 0 END,
+        v_correct_count,
+        v_incorrect_count,
+        v_unanswered_count,
+        v_topic_results
+    ) RETURNING id INTO v_attempt_id;
+
+    -- 5. Clear in-progress state now that test is submitted
+    DELETE FROM public.test_progress 
+    WHERE student_id = v_student_id AND test_id = p_test_id;
+
+    -- 6. Return response payload to student
+    RETURN jsonb_build_object(
+        'attempt_id', v_attempt_id,
+        'earned_marks', v_total_earned,
+        'total_marks', v_total_possible,
+        'percentage', CASE WHEN v_total_possible > 0 THEN ROUND((v_total_earned / v_total_possible) * 100, 2) ELSE 0 END,
+        'correct_count', v_correct_count,
+        'incorrect_count', v_incorrect_count,
+        'unanswered_count', v_unanswered_count,
+        'items', v_items_results
+    );
+END;
+$$;

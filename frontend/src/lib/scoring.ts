@@ -1,5 +1,6 @@
 import type { Question, QuestionResult, ScoreResult, TopicResult } from "./types";
 import { chapterName } from "@/data/content";
+import { supabase } from './supabase';
 
 /*
  * Pure scoring functions with no React and no browser APIs.
@@ -90,3 +91,18 @@ export function scoreAttempt(
 
 /** Topics below this percentage are suggested for revision. */
 export const REVISION_THRESHOLD = 60;
+
+export async function submitTestAttempt(testId: string, answers: Record<string, string>) {
+  const { data, error } = await supabase.rpc('submit_test', {
+    p_test_id: testId,
+    p_answers: answers
+  });
+
+  if (error) {
+    console.error('Submission failed:', error.message);
+    throw error;
+  }
+
+  // Returns: { attempt_id, earned_marks, total_marks, percentage, items }
+  return data;
+}
