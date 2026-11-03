@@ -149,7 +149,7 @@ async function requestLive(email: string, regNo: string): Promise<SignInResult> 
   if (!listed.data) {
     return { ok: false, field: "regNo", error: "We could not match that email and registration number. Check both, or ask your school." };
   }
-  const sent = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, data: { reg_no: regNo } } });
+  const sent = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, data: { reg_no: regNo } } });
   if (sent.error) {
     return { ok: false, error: sent.error.status === 429 ? "Too many codes requested. Wait a few minutes and try again." : "We could not send the code. Try again in a moment." };
   }
