@@ -1,0 +1,13 @@
+/* BoardPrep logo: the Q spark mark on its own. */
+.logo-lockup {
+  --lm-ring: var(--yellow);
+  --lm-spark: var(--yellow);
+  display: inline-flex; align-items: center; line-height: 1; color: var(--ink);
+}
+.logo-mark { width: 2.9rem; height: 2.9rem; flex: none; filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--yellow) 35%, transparent)); }
+
+.logo-lockup.size-splash .logo-mark { width: clamp(5.5rem, 24vw, 8.5rem); height: clamp(5.5rem, 24vw, 8.5rem); }
+
+/* on the orange sign-in header the mark turns dark so it stays visible */
+.logo-lockup.on-color { --lm-ring: var(--navy-deep); --lm-spark: var(--navy-deep); }
+.logo-lockup.on-color .logo-mark { width: 3.2rem; height: 3.2rem; filter: none; }

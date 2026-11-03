@@ -3,67 +3,94 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { requestOtp } from "@/lib/auth";
+import { getSession, requestOtp } from "@/lib/auth";
+import AuthShell from "@/components/AuthShell";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
+  const [regNo, setRegNo] = useState("");
+  const [error, setError] = useState<{ field?: "email" | "regNo"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const result = requestOtp(email);
+    if (busy) return;
+    setBusy(true);
+    const result = await requestOtp(email, regNo);
+    setBusy(false);
     if (!result.ok) {
-      setError(result.error);
+      setError({ field: result.field, text: result.error });
+      return;
+    }
+    if (result.direct) {
+      router.replace(`/${getSession()?.role ?? "student"}/dashboard`);
       return;
     }
     router.push("/verify-otp");
   }
 
+  const emailError = error && error.field !== "regNo" ? error.text : "";
+  const regNoError = error?.field === "regNo" ? error.text : "";
+
   return (
-    <div className="center-page">
-      <form className="card" style={{ width: "100%", maxWidth: 400 }} onSubmit={submit} noValidate>
-        <div className="logo" style={{ margin: "0 0 1rem" }}>
-          Board<b>Prep</b>
-        </div>
-        <h2>Sign in</h2>
-        <p>We email you a 6-digit code. No password to remember.</p>
+    <AuthShell title="Sign in" onSubmit={submit}>
+      <p>We email you a 6-digit code. No password to remember.</p>
 
-        <label className="field">
-          <span>Email address</span>
-          <input
-            className="input"
-            type="email"
-            autoComplete="email"
-            placeholder="name@school.com"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setError("");
-            }}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "email-error" : undefined}
-            required
-          />
-          {error && (
-            <p id="email-error" className="error" role="alert">
-              {error}
-            </p>
-          )}
-        </label>
+      <label className="field">
+        <span className="sr-only">Email address</span>
+        <input
+          className="input"
+          type="text"
+          inputMode="email"
+          autoComplete="email"
+          placeholder="Email, like name@school.com"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setError(null);
+          }}
+          aria-invalid={emailError ? true : undefined}
+          aria-describedby={emailError ? "email-error" : undefined}
+        />
+        {emailError && (
+          <p id="email-error" className="error" role="alert">
+            {emailError}
+          </p>
+        )}
+      </label>
 
-        <button className="btn btn-primary" style={{ width: "100%" }} type="submit">
-          Send code
-        </button>
+      <label className="field">
+        <span className="sr-only">School registration number</span>
+        <input
+          className="input"
+          type="text"
+          autoComplete="off"
+          placeholder="School registration number"
+          value={regNo}
+          onChange={(e) => {
+            setRegNo(e.target.value);
+            setError(null);
+          }}
+          aria-invalid={regNoError ? true : undefined}
+          aria-describedby={regNoError ? "regno-error" : undefined}
+        />
+        {regNoError && (
+          <p id="regno-error" className="error" role="alert">
+            {regNoError}
+          </p>
+        )}
+      </label>
 
-        <p className="notice" style={{ marginTop: "1rem" }}>
-          Demo mode: no email is sent yet. The code is shown on the next screen. An address with
-          &quot;teacher&quot; in it opens the teacher view.
+      <button className="auth-btn" type="submit" disabled={busy}>
+        {busy ? "Checking" : "Send code"}
+      </button>
+
+      <div className="auth-foot">
+        <p>
+          <Link href="/terms">Terms of Service</Link> and <Link href="/privacy">Privacy Policy</Link>
         </p>
-        <p className="muted" style={{ marginTop: "0.75rem" }}>
-          <Link href="/">Back to the intro</Link>
-        </p>
-      </form>
-    </div>
+      </div>
+    </AuthShell>
   );
 }

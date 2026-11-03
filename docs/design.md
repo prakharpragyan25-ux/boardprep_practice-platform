@@ -1,4 +1,4 @@
-﻿# BoardPrep: Design
+# BoardPrep: Design
 
 Version 2.0
 
@@ -8,23 +8,28 @@ A modern, student-friendly learning product that still feels calm and clear for 
 
 ## 2. Colour palette (final)
 
-Dark theme. Six colours, all defined as CSS variables in `frontend/src/styles/tokens.css`. Never write raw colour values in components.
+Dark is the primary theme. The base palette comes from the Dribbble shot "AI Agent Mobile App UI Animation for Automation Platform" (vino_costa for Roobinium, https://dribbble.com/shots/27502216): black, a glowing orange and a sand tone. We softened it with a third colour, sage, and replaced the deep reds with coffee brown, because the red and black together looked harsh. All colours live as CSS variables in `frontend/src/styles/tokens.css`. Never write raw colour values in components. The token names from the first (navy and yellow) palette are kept, so only the values changed.
 
-| Token | HSL | Use |
+| Token | Hex | Use |
 |---|---|---|
-| `--bg` | `hsl(215 22% 7%)` | page background |
-| `--surface` | `hsl(215 18% 12%)` | cards and panels |
-| `--ink` | `hsl(40 30% 93%)` | text |
-| `--emerald` | `hsl(156 72% 46%)` | main buttons, progress, answered questions, correct answers |
-| `--blue` | `hsl(212 80% 66%)` | links, current question, timer, input focus |
-| `--copper` | `hsl(22 62% 58%)` | warnings, low time, wrong answers |
+| `--navy-deep` (`--bg`) | `#000000` | page background, text on orange |
+| `--navy` (`--surface`) | `#15110D` | cards and panels, coffee near-black |
+| `--blue` | `#2E3A2B` | fills and tinted boxes, deep sage |
+| `--sage` | `#9DB38D` | third colour: soft sage for chips, badges, chat replies, glows |
+| `--cream` (`--ink`) | `#F6E7D6` | text and links (a lightened sand) |
+| `--sand-tone` | `#E9BC8D` | secondary text, soft highlights |
+| `--yellow` | `#EA5A15` | hero orange: primary buttons, ribbon, progress, correct answers |
+| `--orange` | `#E83A2A` | weak topics, wrong answers, low time, warnings only |
+| `--smoke` | `#65605D` | muted grey |
 
-Supporting tones: `--ink-soft`, `--ink-muted`, `--line`, `--emerald-hover`, `--blue-text`.
+Light theme: white boxes on a warm page, coffee text (`--coffee`), a latte tint for panels, caramel and sage as the soft third colours. Dark is the default and the choice is remembered in the browser.
+
+Glass: panels are translucent with a thin tinted edge and a light inner top edge. Red is kept for wrong answers and warnings only, never for decoration.
 
 Rules:
-- Text on emerald and copper uses `--on-emerald` / `--on-copper` (the page colour), never white.
-- Correct and wrong answers always show an icon and a word as well as the colour.
-- A light theme may be added later using the same token names.
+- Text on orange uses the page colour (`--navy-deep`), never white.
+- Correct and wrong answers always show a word as well as the colour.
+- A light theme uses the same token names (`--paper` colours).
 
 ## 3. Typography
 
@@ -45,12 +50,11 @@ Always include: skeleton loaders, Terms of Service, Privacy Policy, and a real p
 ## 6. Screens
 
 - **Login and OTP:** BoardPrep branding, email field, request code, code entry, resend countdown, clear errors, back button.
-- **Student dashboard:** welcome, continue learning, quick actions (PYQs, mock tests, revision tests, revision sheets), question of the day, performance overview, recommended revision, recent activity.
+- **Student dashboard:** welcome, continue learning, quick actions (previous-year papers, mock tests, revision, results), question of the day, performance overview, recommended revision, recent activity.
 - **PYQs:** class, subject, chapter, year and type filters; question list; marks and source label; reveal answer.
 - **Test screen:** title, instructions, timer, question navigator, answered/unanswered/review indicators, submit with confirmation. No animation during a test.
 - **Results:** score, percentage, counts, question review, topic performance, suggested topics, next actions.
 - **Revision sheets:** pick class, subject, chapter, format; readable output.
-- **Teacher:** overview, question bank, add/edit question, build and preview tests, class performance by topic.
 
 ## 7. Components (build once, reuse)
 

@@ -195,24 +195,6 @@ export const tests: Test[] = [
     durationMinutes: 15,
     questionIds: ["s1", "s2", "s3", "s4", "s5", "s6"],
   },
-  {
-    id: "revision-quadratics",
-    title: "Quadratic equations revision",
-    classLevel: 10,
-    subjectId: "maths-10",
-    type: "revision",
-    durationMinutes: 5,
-    questionIds: ["m5", "m6"],
-  },
-  {
-    id: "revision-light",
-    title: "Light revision",
-    classLevel: 10,
-    subjectId: "science-10",
-    type: "revision",
-    durationMinutes: 5,
-    questionIds: ["s4", "s5", "s6"],
-  },
 ];
 
 export const questionById = (id: string) => questions.find((q) => q.id === id);

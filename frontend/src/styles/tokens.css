@@ -1,36 +1,92 @@
-/* BoardPrep design tokens. Dark theme is the default.
+/* BoardPrep design tokens. Dark is the primary theme.
+   Palette from the Dribbble shot "AI Agent Mobile App UI Animation" (vino_costa for Roobinium):
+   https://dribbble.com/shots/27502216 : #000000 #640300 #990B00 #CC2600 #EA5A15 #E9BC8D #65605D
+   Token NAMES are kept from the first palette so components did not change: --navy is now near-black,
+   --blue is now deep sage, --yellow is now the hero orange, --orange is now warning red.
    Use these variables everywhere. Never write raw colour values in components. */
 :root {
+  /* palette */
+  --navy-deep: #000000;   /* page, text on orange */
+  --navy: #15110d;        /* cards and panels, coffee near-black */
+  --blue: #2e3a2b;        /* fills and tinted boxes, deep sage */
+  --sage: #9db38d;        /* third colour: soft sage, softens the orange */
+  --cream: #f6e7d6;       /* text, a lightened sand */
+  --sand-tone: #e9bc8d;   /* secondary text and soft highlights */
+  --smoke: #65605d;       /* muted grey */
+  --yellow: #ea5a15;      /* hero orange: primary buttons, ribbon, progress, correct */
+  --orange: #e83a2a;      /* red: weak topics, wrong answers, warnings (lightened #CC2600 for text contrast) */
+
   /* surfaces */
-  --bg: hsl(215 22% 7%);            /* page */
-  --surface: hsl(215 18% 12%);      /* cards, panels */
-  --line: hsl(40 30% 93% / 0.2);    /* borders, dividers */
+  --bg: var(--navy-deep);
+  --surface: var(--navy);
+  --banner: color-mix(in srgb, var(--navy) 55%, var(--navy-deep));
+  --line: color-mix(in srgb, var(--cream) 22%, transparent);
 
   /* text */
-  --ink: hsl(40 30% 93%);           /* body text */
-  --ink-soft: hsl(40 14% 74%);      /* supporting text */
-  --ink-muted: hsl(40 14% 68%);     /* captions, hints */
+  --ink: var(--cream);
+  --ink-soft: color-mix(in srgb, var(--cream) 82%, transparent);
+  --ink-muted: color-mix(in srgb, var(--cream) 66%, transparent);
 
-  /* emerald: main actions, progress, answered, correct */
-  --emerald: hsl(156 72% 46%);
-  --emerald-hover: hsl(156 72% 52%);
-  --on-emerald: hsl(215 22% 7%);    /* text on emerald */
+  /* main actions, progress, selected, correct */
+  --emerald: var(--yellow);
+  --emerald-hover: color-mix(in srgb, var(--yellow) 88%, var(--orange));
+  --on-emerald: var(--navy-deep);
 
-  /* blue: links, current item, timer, input focus */
-  --blue: hsl(212 80% 66%);
-  --blue-text: hsl(212 80% 70%);
+  /* links stay cream and underlined */
+  --blue-text: var(--cream);
 
-  /* copper: warnings, low time, wrong answers */
-  --copper: hsl(22 62% 58%);
-  --on-copper: hsl(215 22% 7%);
+  /* warnings, weak topics, wrong */
+  --copper: var(--orange);
+  --on-copper: var(--navy-deep);
+
+  /* highlights, tags, ribbon, avatar */
+  --sand: var(--yellow);
+  --on-sand: var(--navy-deep);
+  --sand-doodle: color-mix(in srgb, var(--yellow) 16%, transparent);
+
+  /* light theme colours and the glass base. Panels and the page veil switch with the theme. */
+  --paper: #ffffff;           /* light theme: white */
+  --paper-deep: #fbf3ea;      /* light theme: warm page */
+  --latte: #efe1d3;           /* light theme: lighter coffee tint */
+  --caramel: #d9935a;         /* light theme: third colour, blends orange and coffee */
+  --coffee: #4a2e1f;          /* light theme: text and strong lines */
+  --coffee-deep: #2b170d;     /* light theme: text on orange */
+  --glass: var(--navy);
+  --veil: var(--navy-deep);
 
   /* focus ring */
-  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--blue);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--cream);
 }
 
-:root {
-  /* sand: small highlights, tags, underline, teacher button */
-  --sand: hsl(40 85% 68%);
-  --on-sand: hsl(215 22% 7%);
-  --sand-doodle: hsl(40 85% 68% / 0.16);
+/* Light theme, "Oat and Clay": calm and low-glare for long study sessions. Dark stays the default.
+   Set by the toggle in the top bar. No pure white anywhere. Text is 10 to 11:1 on the page, the clay button text is 5:1. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --paper: #f4efe6;           /* cards and fields: soft oat, not white */
+  --paper-deep: #ece6da;      /* page */
+  --latte: #e2dacb;
+  --caramel: #c98e63;
+  --coffee: #3a3029;          /* text: softened coffee */
+  --coffee-deep: #2b211b;
+  --sage: #7f9c86;
+  --sand-tone: #d9b993;
+  --yellow: #ac4f26;          /* muted clay: the main button and progress */
+  --on-accent: #faf5ec;       /* text on clay and on the red */
+  --on-emerald: var(--on-accent);
+  --on-sand: var(--on-accent);
+  --on-copper: var(--on-accent);
+  --bg: var(--paper-deep);
+  --surface: var(--paper);
+  --banner: color-mix(in srgb, var(--latte) 60%, var(--paper));
+  --line: color-mix(in srgb, var(--coffee) 14%, transparent);
+  --ink: var(--coffee);
+  --ink-soft: color-mix(in srgb, var(--coffee) 92%, transparent);
+  --ink-muted: color-mix(in srgb, var(--coffee) 84%, transparent);
+  --blue-text: var(--coffee);
+  --blue: color-mix(in srgb, var(--caramel) 45%, var(--latte));
+  --navy-deep: var(--coffee-deep);
+  --orange: #b4402e;
+  --glass: var(--paper);
+  --veil: var(--paper-deep);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--coffee);
 }

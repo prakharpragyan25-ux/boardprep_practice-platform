@@ -1,0 +1,41 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import SquishSwitch from "@/components/reactbits/SquishSwitch/SquishSwitch";
+
+const KEY = "boardprep.theme";
+
+/* Dark is the default. The choice is remembered in this browser. ReactBits Squish Switch. */
+export default function ThemeToggle() {
+  const [light, setLight] = useState(false);
+
+  useEffect(() => {
+    setLight(document.documentElement.dataset.theme === "light");
+  }, []);
+
+  function change(next: boolean) {
+    setLight(next);
+    document.documentElement.dataset.theme = next ? "light" : "dark";
+    try {
+      localStorage.setItem(KEY, next ? "light" : "dark");
+    } catch {
+      /* the choice just is not remembered */
+    }
+  }
+
+  return (
+    <span className="theme-switch" title={light ? "Light theme" : "Dark theme"}>
+      <SquishSwitch
+        checked={light}
+        onChange={change}
+        ariaLabel="Light theme"
+        trackColor="color-mix(in srgb, var(--ink) 24%, transparent)"
+        trackOnColor="var(--yellow)"
+        thumbColor="var(--cream)"
+        thumbOnColor="var(--navy-deep)"
+        width={52}
+        height={30}
+      />
+    </span>
+  );
+}

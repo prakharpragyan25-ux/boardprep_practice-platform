@@ -3,35 +3,42 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
+import CardDoodle from "@/components/CardDoodle";
+import ClassNote from "@/components/ClassNote";
+import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { subjectById, testMarks, tests } from "@/data/content";
 import type { Attempt } from "@/lib/types";
 
 export default function TestList({ type }: { type: "mock" | "revision" }) {
   const session = useSession();
+  const [classLevel] = useClassLevel();
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
 
   useEffect(() => {
     setAttempts(loadAttempts(session.userId));
   }, [session.userId]);
 
-  const list = tests.filter((t) => t.type === type);
+  const list = tests.filter((t) => t.type === type && t.classLevel === classLevel);
   const noun = type === "mock" ? "Mock tests" : "Revision tests";
 
   return (
     <div className="stack">
-      <div>
-        <h1 style={{ fontSize: "1.8rem" }}>{noun}</h1>
-        <p>
-          {type === "mock"
-            ? "Full timed papers. Take one in one sitting, like the real exam."
-            : "Short tests on a single chapter. Good for a quick check."}
-        </p>
+      <div className="row-between">
+        <div>
+          <h1 style={{ fontSize: "1.8rem" }}>{noun}</h1>
+          <p style={{ margin: 0 }}>
+            {type === "mock"
+              ? "Full timed papers. Take one in one sitting, like the real exam."
+              : "Short tests on a single chapter. Good for a quick check."}
+          </p>
+          <ClassNote classLevel={classLevel} />
+        </div>
       </div>
 
       {list.length === 0 ? (
         <div className="card">
-          <h3>No tests yet</h3>
+          <h3>No {noun.toLowerCase()} for Class {classLevel} yet</h3>
           <p className="muted">New tests will appear here once they are added.</p>
         </div>
       ) : (
@@ -39,7 +46,8 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
           {list.map((t) => {
             const last = attempts?.find((a) => a.testId === t.id);
             return (
-              <li key={t.id} className="card">
+              <li key={t.id} className={`card tinted has-doodle a-${type === "mock" ? "blue" : "sand"}`}>
+                <CardDoodle name={type === "mock" ? "clip" : "bulb"} />
                 <p className="label">
                   Class {t.classLevel}, {subjectById(t.subjectId)?.name}
                 </p>
