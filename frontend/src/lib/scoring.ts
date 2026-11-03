@@ -93,7 +93,7 @@ export function scoreAttempt(
 export const REVISION_THRESHOLD = 60;
 
 export async function submitTestAttempt(testId: string, answers: Record<string, string>) {
-  const { data, error } = await supabase.rpc('submit_test', {
+  const { data, error } = await supabase().rpc('submit_test', {
     p_test_id: testId,
     p_answers: answers
   });
