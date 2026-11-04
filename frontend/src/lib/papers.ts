@@ -1,49 +1,49 @@
 import "server-only";
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { dirs, titleize } from "./files";
+import { createClient } from "@supabase/supabase-js";
 
-/*
- * Previous-year papers are plain PDF files in frontend/public/papers, laid out as:
- *   public/papers/<class>/<subject>/<year>.pdf            e.g. 10/maths/2024.pdf
- *   public/papers/<class>/<subject>/<year>-<label>.pdf    e.g. 10/maths/2024-set-1.pdf
- * Drop a file in and it appears on the page. Later this moves to database storage.
- */
 export type Paper = {
   id: string;
+  title: string;
   classLevel: 10 | 12;
   subject: string;
   subjectSlug: string;
   year: number;
-  label: string;
-  url: string;
-  sizeKb: number;
+  storagePath: string;
 };
 
-const ROOT = path.join(process.cwd(), "public", "papers");
+const SUBJECT_LABELS: Record<string, string> = {
+  maths: "Mathematics",
+  science: "Science",
+  "social-science": "Social Science",
+  hindi: "Hindi",
+  ai: "Artificial Intelligence",
+};
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const supabaseKey =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "");
+
+const supabaseServer = createClient(supabaseUrl, supabaseKey);
 
 export async function listPapers(): Promise<Paper[]> {
-  const papers: Paper[] = [];
-  for (const cls of await dirs(ROOT)) {
-    if (cls !== "10" && cls !== "12") continue;
-    for (const subjectSlug of await dirs(path.join(ROOT, cls))) {
-      const folder = path.join(ROOT, cls, subjectSlug);
-      for (const file of await fs.readdir(folder)) {
-        const match = /^(\d{4})(?:[-_ ](.+))?\.pdf$/i.exec(file);
-        if (!match) continue;
-        const stat = await fs.stat(path.join(folder, file));
-        papers.push({
-          id: `${cls}/${subjectSlug}/${file}`,
-          classLevel: Number(cls) as 10 | 12,
-          subject: titleize(subjectSlug),
-          subjectSlug,
-          year: Number(match[1]),
-          label: match[2] ? titleize(match[2]) : "",
-          url: `/papers/${cls}/${encodeURIComponent(subjectSlug)}/${encodeURIComponent(file)}`,
-          sizeKb: Math.max(1, Math.round(stat.size / 1024)),
-        });
-      }
-    }
+  const { data, error } = await supabaseServer
+    .from("papers")
+    .select("id, title, class_level, subject_id, year, storage_path")
+    .order("title", { ascending: true });
+
+  if (error || !data) {
+    console.error("Failed to load papers:", error);
+    return [];
   }
-  return papers.sort((a, b) => b.year - a.year || a.subject.localeCompare(b.subject) || a.label.localeCompare(b.label));
+
+  return data.map((row) => ({
+    id: row.id,
+    title: row.title,
+    classLevel: row.class_level as 10 | 12,
+    subject: SUBJECT_LABELS[row.subject_id] || row.subject_id,
+    subjectSlug: row.subject_id.toLowerCase(),
+    year: row.year,
+    storagePath: row.storage_path,
+  }));
 }
