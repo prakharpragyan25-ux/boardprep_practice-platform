@@ -1,57 +1,101 @@
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import ClassNote from "@/components/ClassNote";
 import PaperFolders from "@/components/PaperFolders";
 import { useClassLevel } from "@/lib/useClassLevel";
 import type { Paper } from "@/lib/papers";
 
-const size = (kb: number) => (kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`);
-
 export default function PaperBrowser({ papers }: { papers: Paper[] }) {
+  const router = useRouter();
   const [classLevel] = useClassLevel();
-  const list = papers.filter((p) => p.classLevel === classLevel);
+  const [filterYear, setFilterYear] = useState<number | null>(null);
+  const [filterSubject, setFilterSubject] = useState<string | null>(null);
+
+  // Filter papers based on class level and active folder selection
+  const visiblePapers = papers.filter((p) => {
+    if (p.classLevel !== classLevel) return false;
+    if (filterYear && p.year !== filterYear) return false;
+    if (filterSubject && p.subjectSlug !== filterSubject) return false;
+    return true;
+  });
+
+  function handleFilterSelect(year: number, subjectSlug: string) {
+    setFilterYear(year);
+    setFilterSubject(subjectSlug);
+  }
+
+  function handleClearFilter() {
+    setFilterYear(null);
+    setFilterSubject(null);
+  }
 
   return (
-    <div className="stack">
+    <div className="stack" style={{ gap: "1.5rem" }}>
       <div className="row-between">
         <div>
           <h1 style={{ fontSize: "1.8rem" }}>Previous-year papers</h1>
-          <p style={{ margin: 0 }}>Original CBSE board papers as PDF. Pick a year folder, then a subject.</p>
+          <p style={{ margin: 0 }}>
+            Original CBSE board papers. Select a year and subject folder to view papers.
+          </p>
           <ClassNote classLevel={classLevel} />
         </div>
       </div>
 
-      <PaperFolders papers={list} classLevel={classLevel} />
+      {/* Animated Year Folders */}
+      <PaperFolders
+        papers={papers}
+        classLevel={classLevel}
+        selectedYear={filterYear}
+        selectedSubject={filterSubject}
+        onSelectFilter={handleFilterSelect}
+      />
 
-      <p className="muted" role="status">
-        {list.length} {list.length === 1 ? "paper" : "papers"}
-      </p>
+      {/* Active Filter Indicator */}
+      <div className="row-between" style={{ alignItems: "center" }}>
+        <p className="muted" role="status" style={{ margin: 0 }}>
+          {visiblePapers.length} {visiblePapers.length === 1 ? "paper" : "papers"}
+          {filterYear && filterSubject && (
+            <span> for {filterYear} ({filterSubject.toUpperCase()})</span>
+          )}
+        </p>
+        {(filterYear || filterSubject) && (
+          <button
+            type="button"
+            onClick={handleClearFilter}
+            className="btn btn-ghost"
+            style={{ fontSize: "0.85rem", padding: "4px 10px" }}
+          >
+            Clear Filter (Show All)
+          </button>
+        )}
+      </div>
 
-      {list.length === 0 ? (
+      {visiblePapers.length === 0 ? (
         <div className="card">
-          <h3>No Class {classLevel} papers yet</h3>
-          <p className="muted">Papers will appear here once they are added.</p>
+          <h3>No matching papers</h3>
+          <p className="muted">No papers found for the selected year and subject.</p>
         </div>
       ) : (
-        <ul className="stack" style={{ gap: "0.75rem" }}>
-          {list.map((p) => (
-            <li key={p.id} className="card row-between">
+        <ul className="stack" style={{ gap: "0.75rem", listStyle: "none", padding: 0 }}>
+          {visiblePapers.map((p) => (
+            <li key={p.id} className="card row-between" style={{ alignItems: "center" }}>
               <div>
-                <h3 style={{ marginBottom: "0.2rem" }}>
-                  {p.subject} {p.year}
-                  {p.label && <span className="muted"> ({p.label})</span>}
-                </h3>
-                <span className="muted">
-                  <span className="tag">CBSE</span> Class {p.classLevel}, board examination paper, PDF, {size(p.sizeKb)}
+                <h3 style={{ margin: "0 0 0.25rem 0", fontSize: "1.05rem" }}>{p.title}</h3>
+                <span className="muted" style={{ fontSize: "0.85rem" }}>
+                  <span className="tag">CBSE</span> Class {p.classLevel} • {p.year} • {p.subject}
                 </span>
               </div>
-              <div style={{ display: "flex", gap: "0.5rem" }}>
-                <a href={p.url} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => router.push(`/student/pyqs/view?id=${p.id}`)}
+                  className="btn btn-primary"
+                  style={{ minWidth: "120px" }}
+                >
                   Open paper
-                </a>
-                <a href={p.url} download className="btn btn-ghost">
-                  Download
-                </a>
+                </button>
               </div>
             </li>
           ))}
