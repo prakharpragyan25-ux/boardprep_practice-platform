@@ -17,7 +17,7 @@
 /* practice cards: 4 across on laptops, 2 by 2 on tablets, 1 column on phones (never a lone card) */
 .sd-offers { display: grid; grid-template-columns: 1fr; gap: 0.9rem; margin-top: 0.75rem; }
 @media (min-width: 520px) { .sd-offers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1000px) { .sd-offers { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1240px) { .sd-offers { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 640px) { .sd-offers.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .sd-offers .offer { min-height: 96px; }
 .sd-offers .offer strong { display: block; line-height: 1.25; }

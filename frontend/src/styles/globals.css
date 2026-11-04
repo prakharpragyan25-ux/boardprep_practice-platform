@@ -826,3 +826,30 @@ body::after {
 @media (prefers-reduced-motion: reduce) {
   .meta-chip, .meta-chip::after, .ribbon-gem, .ribbon-title::before, .ribbon-title::after { animation: none; }
 }
+
+/* ---------- cards rise over the page on hover, with a ReactBits Star Border light running round the frame ---------- */
+.star-border.offer-frame { display: block; width: 100%; padding: 4px; margin: 0; background: none; transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.offer-frame > .rb-box { display: block; }
+.offer:hover { transform: none; }
+.has-doodle:hover .doodle { transform: scale(1.08) rotate(-4deg); }
+.offer:hover .chev { transform: translateX(4px); }
+@media (hover: hover) {
+  .offer-frame:hover, .offer-frame:focus-within { transform: translateY(-6px) scale(1.035); z-index: 5; }
+  .offer-frame:hover, .offer-frame:focus-within { --star-border-track: color-mix(in srgb, var(--yellow) 60%, transparent) !important; }
+  .offer-frame:hover .offer { box-shadow: 0 22px 34px -18px color-mix(in srgb, var(--navy-deep) 70%, transparent); }
+}
+.offer-frame:active { transform: scale(0.985); }
+@media (prefers-reduced-motion: reduce) { .offer-frame, .offer-frame:hover, .offer-frame:active { transform: none; } }
+
+/* ---------- screen sizes: phones keep tight gutters, big screens get a wider page and slightly larger type ---------- */
+@media (min-width: 1400px) { .main, .wrap { max-width: 1240px; } }
+@media (min-width: 1800px) { .main, .wrap { max-width: 1440px; } html { font-size: 112.5%; } }
+@media (min-width: 2400px) { .main, .wrap { max-width: 1680px; } html { font-size: 125%; } }
+@media (max-width: 420px) { .main { padding-left: 0.85rem; padding-right: 0.85rem; } }
+@media (max-width: 480px) {
+  .ribbon { flex-wrap: wrap; }
+  .ribbon > .ribbon-cta-btn { flex: 1 1 100%; }
+  .ribbon > .ribbon-cta-btn .ribbon-cta { width: 100%; justify-content: center; }
+}
+/* the Star Border light bleeds past the cards, so never let it add a sideways scroll */
+html, body { overflow-x: clip; }

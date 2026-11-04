@@ -8,6 +8,7 @@ import QuestionRibbon from "@/components/QuestionRibbon";
 import Icon, { type IconName } from "@/components/Icon";
 import StatOrb from "@/components/StatOrb";
 import SplitText from "@/components/reactbits/SplitText/SplitText";
+import OfferFrame from "@/components/OfferFrame";
 import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
 import AnimatedContent from "@/components/reactbits/AnimatedContent/AnimatedContent";
 import TextType from "@/components/reactbits/TextType/TextType";
@@ -42,7 +43,8 @@ function OfferGrid({ items, three }: { items: typeof offerings; three?: boolean 
   return (
     <div className={`sd-offers${three ? " three" : ""}`}>
       {items.map((o) => (
-        <GlareHover key={o.label} className="rb-box" width="100%" height="100%" background="transparent" borderColor="transparent" borderRadius="12px" glareColor="#f6e7d6" glareOpacity={0.22}>
+        <OfferFrame key={o.label}>
+        <GlareHover className="rb-box" width="100%" height="100%" background="transparent" borderColor="transparent" borderRadius="12px" glareColor="#f6e7d6" glareOpacity={0.22}>
           <Link href={o.href} className={`offer tinted a-${o.tone} has-doodle`} style={{ width: "100%", height: "100%" }}>
             <CardDoodle name={o.doodle} />
             <span className="offer-ico"><Icon name={o.icon} /></span>
@@ -53,6 +55,7 @@ function OfferGrid({ items, three }: { items: typeof offerings; three?: boolean 
             <span className="chev"><Icon name="chevron" size={18} /></span>
           </Link>
         </GlareHover>
+        </OfferFrame>
       ))}
     </div>
   );
