@@ -9,9 +9,8 @@ rem
 rem    start.bat        builds the real site once, then runs it. Smooth and fast.
 rem    start.bat dev    runs the developer version. It reloads on every save but is slower.
 rem
-rem  Demo mode: with no file called frontend\.env.local, the app runs on built-in demo data.
-rem  Connected mode: put your Supabase address and public key in frontend\.env.local
-rem  (see .env.example in this folder) and the app uses your real database and email codes.
+rem  Needs frontend\.env.local with your Supabase address and public key (see .env.example in this folder).
+rem  Without it, sign-in tells you the app is not connected to its database.
 rem ==================================================================================
 
 rem ---- 1. Is Node.js installed, and recent enough?
@@ -42,8 +41,7 @@ if not exist node_modules (
   )
 )
 
-rem ---- 3. Demo shortcut: typing 001 in the email or school number box opens the admin account.
-rem         It is switched off automatically when Supabase is connected.
+rem ---- 3. Local admin shortcut: typing 001 in the email or school number box opens the admin screens.
 set NEXT_PUBLIC_DEV_LOGIN=1
 
 rem ---- 4. Build the real site (skipped for "start.bat dev")
@@ -75,12 +73,11 @@ exit /b 1
 echo.
 echo  BoardPrep is starting at http://localhost:%PORT%   (press Ctrl+C to stop)
 if exist ".env.local" (
-  echo  Mode: connected to Supabase. Sign in with your school email and school number.
-  echo  If the database is not set up yet, the code is shown on screen instead of emailed.
+  echo  Connected to Supabase. Sign in with your school email and school number.
 ) else (
-  echo  Mode: demo. Sign in with any email and school number; the code is shown on screen.
+  echo  Not connected: add frontend\.env.local with your Supabase address and key. See .env.example.
 )
-echo  Tip: type 001 in the email or school number box to open the admin account.
+echo  Tip: type 001 in the email or school number box to open the admin screens.
 echo.
 
 rem ---- 6. Open the browser once the server is really answering

@@ -2,7 +2,7 @@
 
 Audience: the database and backend developers. Stack: Supabase (Postgres and Auth). Read `architecture.md` and `security.md` first.
 
-Today the app runs on demo code in the browser. This plan replaces it, step by step, with a real database. Steps 1 to 3 unblock everything else, so do them first.
+Today results and sample questions live in the browser. This plan replaces them, step by step, with a real database. Steps 1 to 3 unblock everything else, so do them first.
 
 | Who | Steps |
 |---|---|

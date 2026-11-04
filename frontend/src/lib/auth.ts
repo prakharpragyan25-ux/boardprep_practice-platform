@@ -1,14 +1,10 @@
-import type { DemoRole, DemoSession } from "./types";
+import type { AppRole, AppSession } from "./types";
 import { supabase, supabaseConfigured } from "./supabase";
 
 /*
- * Sign-in. Two modes, with the same function names so the pages do not care which one runs:
- *
- *  - LIVE (Supabase connected): the school registration number is checked against the school's list, Supabase
- *    emails a 6-digit code, and the code is verified by Supabase Auth. We never write our own OTP logic.
- *    The role and class come from the `profiles` table. See docs/security.md and docs/database-plan.md.
- *  - DEMO (no Supabase variables): a random code is shown on screen and nothing leaves the browser.
- *    It is NOT secure and exists only so the app runs before Supabase is set up.
+ * Sign-in. The school registration number is checked against the school's list, Supabase emails a 6-digit code,
+ * and the code is verified by Supabase Auth. We never write our own OTP logic.
+ * The role and class come from the `profiles` table. See docs/security.md and docs/database-plan.md.
  *
  * The small session saved in sessionStorage is only a cache so pages can draw the student's name at once.
  * The real protection is the database: Row Level Security decides what each signed-in person can read.
@@ -17,8 +13,6 @@ import { supabase, supabaseConfigured } from "./supabase";
 const SESSION_KEY = "boardprep.session";
 const PENDING_KEY = "boardprep.pending"; // live mode: who is signing in. Never holds the code.
 const CLASS_KEY = "boardprep.class"; // same key the class picker uses
-const OTP_TTL_MS = 5 * 60 * 1000;
-const MAX_ATTEMPTS = 5;
 const RESEND_COOLDOWN_MS = 30 * 1000;
 const MAX_SENDS = 4;
 const CODE_LENGTH = 6;
@@ -26,40 +20,21 @@ const CODE_LENGTH = 6;
 export const authIsLive = supabaseConfigured;
 
 /*
- * LOCAL SHORTCUT. Typing ADMIN_CODE in the email box or in the school registration box signs in as the admin at
- * once. It works under `next dev` and in builds made by start.bat or start.sh, which set NEXT_PUBLIC_DEV_LOGIN=1,
- * with or without Supabase connected. A build made any other way (for example on a host) does not have it.
+ * LOCAL ADMIN SHORTCUT. Typing ADMIN_CODE in the email box or in the school registration box signs in as the admin
+ * at once. It works under `next dev` and in builds made by start.bat or start.sh, which set NEXT_PUBLIC_DEV_LOGIN=1.
+ * A build made any other way (for example on a host) does not have it.
  * It only opens the screens: it is not a real Supabase login, so it can never read real student data.
- * The same switch lets a local copy fall back to an on-screen demo code while the Supabase database is not
- * set up yet. Delete both when the demo login goes.
  */
 const LOCAL_SHORTCUT = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEV_LOGIN === "1";
 const ADMIN_CODE = "001";
 
-type Challenge = {
-  email: string;
-  regNo: string;
-  code: string;
-  expiresAt: number;
-  attempts: number;
-  sentAt: number;
-  sends: number;
-  /** True when Supabase is connected but its database is not set up, so a demo code was used instead of an email. */
-  fallback?: boolean;
-};
-
-// Demo mode keeps the code in memory only. Codes are never written to browser storage.
-let challenge: Challenge | null = null;
-
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const regNoPattern = /^[A-Za-z0-9][A-Za-z0-9\-/ ]{2,19}$/;
-
-const makeCode = () => String(Math.floor(100000 + Math.random() * 900000));
 
 type Result = { ok: true } | { ok: false; error: string };
 export type SignInResult = { ok: true; direct?: boolean } | { ok: false; error: string; field?: "email" | "regNo" };
 
-function saveSession(session: DemoSession): Result {
+function saveSession(session: AppSession): Result {
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   } catch {
@@ -107,19 +82,8 @@ export async function requestOtp(rawEmail: string, rawRegNo: string): Promise<Si
   }
   const checked = validate(rawEmail, rawRegNo);
   if (!checked.ok) return checked;
-  return authIsLive ? requestLive(checked.email, checked.regNo) : requestDemo(checked.email, checked.regNo);
-}
-
-function requestDemo(email: string, regNo: string, fallback = false): SignInResult {
-  const now = Date.now();
-  const sameUser = challenge?.email === email ? challenge : null;
-  if (sameUser) {
-    const wait = Math.ceil((sameUser.sentAt + RESEND_COOLDOWN_MS - now) / 1000);
-    if (wait > 0) return { ok: false, field: "email", error: `Wait ${wait} seconds before asking for a new code.` };
-    if (sameUser.sends >= MAX_SENDS) return { ok: false, field: "email", error: "Too many codes requested. Try again later." };
-  }
-  challenge = { email, regNo, code: makeCode(), expiresAt: now + OTP_TTL_MS, attempts: 0, sentAt: now, sends: (sameUser?.sends ?? 0) + 1, fallback };
-  return { ok: true };
+  if (!authIsLive) return { ok: false, error: "BoardPrep is not connected to its database. Please tell the person who manages it." };
+  return requestLive(checked.email, checked.regNo);
 }
 
 async function requestLive(email: string, regNo: string): Promise<SignInResult> {
@@ -137,8 +101,6 @@ async function requestLive(email: string, regNo: string): Promise<SignInResult> 
   if (listed.error) {
     // PGRST202 means the database has no can_sign_in function yet: its tables have not been created.
     const notSetUp = listed.error.code === "PGRST202" || /could not find the function/i.test(listed.error.message ?? "");
-    // A local copy keeps working with an on-screen demo code. A hosted build refuses, so nobody gets in unchecked.
-    if (notSetUp && LOCAL_SHORTCUT) return requestDemo(email, regNo, true);
     return {
       ok: false,
       error: notSetUp
@@ -159,26 +121,13 @@ async function requestLive(email: string, regNo: string): Promise<SignInResult> 
 
 // ---------------------------------------------------------------- the code screen
 export function getChallenge() {
-  if (authIsLive && !challenge) {
-    const p = readPending();
-    if (!p) return null;
-    return {
-      email: p.email,
-      regNo: p.regNo,
-      demoCode: undefined as string | undefined,
-      fallback: false,
-      codeLength: CODE_LENGTH,
-      resendInSeconds: Math.max(0, Math.ceil((p.sentAt + RESEND_COOLDOWN_MS - Date.now()) / 1000)),
-    };
-  }
-  if (!challenge) return null;
+  const p = readPending();
+  if (!p) return null;
   return {
-    email: challenge.email,
-    regNo: challenge.regNo,
-    demoCode: challenge.code as string | undefined,
-    fallback: challenge.fallback ?? false,
-    codeLength: challenge.code.length,
-    resendInSeconds: Math.max(0, Math.ceil((challenge.sentAt + RESEND_COOLDOWN_MS - Date.now()) / 1000)),
+    email: p.email,
+    regNo: p.regNo,
+    codeLength: CODE_LENGTH,
+    resendInSeconds: Math.max(0, Math.ceil((p.sentAt + RESEND_COOLDOWN_MS - Date.now()) / 1000)),
   };
 }
 
@@ -189,29 +138,8 @@ function nameFromEmail(email: string) {
 
 // ---------------------------------------------------------------- step 2: check the code
 export async function verifyOtp(code: string): Promise<Result> {
-  if (challenge) return verifyDemo(code); // a demo code is waiting (demo mode, or the live fallback)
-  return authIsLive ? verifyLive(code) : verifyDemo(code);
-}
-
-function verifyDemo(code: string): Result {
-  if (!challenge) return { ok: false, error: "Start again and request a new code." };
-  if (Date.now() > challenge.expiresAt) {
-    challenge = null;
-    return { ok: false, error: "That code expired. Request a new one." };
-  }
-  if (challenge.attempts >= MAX_ATTEMPTS) {
-    challenge = null;
-    return { ok: false, error: "Too many wrong tries. Request a new code." };
-  }
-  if (code.trim() !== challenge.code) {
-    challenge.attempts += 1;
-    const left = MAX_ATTEMPTS - challenge.attempts;
-    return { ok: false, error: `That code is not right. ${left} ${left === 1 ? "try" : "tries"} left.` };
-  }
-  const role: DemoRole = "student";
-  const session: DemoSession = { userId: `demo-${challenge.email}`, role, displayName: nameFromEmail(challenge.email), email: challenge.email, regNo: challenge.regNo };
-  challenge = null; // single use
-  return saveSession(session);
+  if (!authIsLive) return { ok: false, error: "BoardPrep is not connected to its database. Please tell the person who manages it." };
+  return verifyLive(code);
 }
 
 async function verifyLive(code: string): Promise<Result> {
@@ -234,7 +162,7 @@ async function verifyLive(code: string): Promise<Result> {
 }
 
 /** Builds the small session from the student's profile. The role comes from the database, never from the browser. */
-async function loadSession(userId: string, email: string): Promise<DemoSession | null> {
+async function loadSession(userId: string, email: string): Promise<AppSession | null> {
   const { data } = await supabase().from("profiles").select("full_name, role, class_level, reg_no").eq("id", userId).maybeSingle();
   if (!data) return null;
   try {
@@ -253,10 +181,10 @@ async function loadSession(userId: string, email: string): Promise<DemoSession |
 }
 
 // ---------------------------------------------------------------- who is signed in
-export function getSession(): DemoSession | null {
+export function getSession(): AppSession | null {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as DemoSession) : null;
+    return raw ? (JSON.parse(raw) as AppSession) : null;
   } catch {
     return null;
   }
@@ -266,11 +194,11 @@ export function getSession(): DemoSession | null {
  * The signed-in person, checked properly. In live mode this asks Supabase whether the login is still valid
  * (it survives a new tab or a refresh) and rebuilds the small session when needed.
  */
-export async function refreshSession(): Promise<DemoSession | null> {
+export async function refreshSession(): Promise<AppSession | null> {
   if (!authIsLive) return getSession();
-  // The local shortcut and the demo fallback are not Supabase logins, so Supabase cannot vouch for them.
+  // The local admin shortcut is not a Supabase login, so Supabase cannot vouch for it.
   const local = getSession();
-  if (LOCAL_SHORTCUT && local && (local.userId === "admin" || local.userId.startsWith("demo-"))) return local;
+  if (LOCAL_SHORTCUT && local && local.userId === "admin") return local;
   const { data } = await supabase().auth.getSession();
   const user = data.session?.user;
   if (!user) {
@@ -286,7 +214,6 @@ export async function refreshSession(): Promise<DemoSession | null> {
 }
 
 function clearLocal() {
-  challenge = null;
   try {
     sessionStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(PENDING_KEY);

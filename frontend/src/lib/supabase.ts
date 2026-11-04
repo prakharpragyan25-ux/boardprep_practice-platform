@@ -4,8 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * The one place the app talks to Supabase. Only the public URL and the `anon` key are used here.
  * The `service_role` key must never appear anywhere in frontend/. See docs/security.md.
  *
- * When the two variables are missing, supabaseConfigured is false and the app runs on its demo code,
- * so it still starts for someone who has not set Supabase up yet.
+ * When the two variables are missing, supabaseConfigured is false and sign-in says the app is not connected.
  */
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";

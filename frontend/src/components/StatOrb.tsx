@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import CountUp from "@/components/reactbits/CountUp/CountUp";
+import GsapNumber from "@/components/GsapNumber";
 
 /*
- * A small badge with a ReactBits Count Up number. The words ("5 day streak") appear on hover and keyboard focus, and on tap for phones,
+ * A small badge with a GSAP counting number. The words ("5 day streak") appear on hover and keyboard focus, and on tap for phones,
  * then hide again by themselves.
  */
 export default function StatOrb({
@@ -39,7 +39,7 @@ export default function StatOrb({
     >
       {children}
       <b>
-        <CountUp to={value} duration={1.2} trigger="load" />
+        <GsapNumber to={value} duration={1.2} />
       </b>
       <span className="orb-tip" role="tooltip">
         {tip}

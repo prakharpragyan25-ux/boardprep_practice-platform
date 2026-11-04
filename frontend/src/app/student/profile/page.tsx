@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
 import ClassSwitch from "@/components/ClassSwitch";
+import StreetToggle from "@/components/StreetToggle";
+import LiteToggle from "@/components/LiteToggle";
 import CountUp from "@/components/reactbits/CountUp/CountUp";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
@@ -51,6 +53,11 @@ export default function ProfilePage() {
               : `Average score ${average} percent across ${attempts.length} ${attempts.length === 1 ? "test" : "tests"}`}
         </p>
       </section>
+      <section className="card" aria-label="Appearance">
+        <StreetToggle />
+        <hr style={{ border: 0, borderTop: "1px solid var(--line)", margin: "0.9rem 0" }} />
+        <LiteToggle />
+      </section>
       <ul className="card">
         {rows.map(([k, v]) => (
           <li key={k} className="list-row">
@@ -59,7 +66,7 @@ export default function ProfilePage() {
           </li>
         ))}
       </ul>
-      <p className="muted">Demo account. Your results are stored in this browser only.</p>
+      <p className="muted">Your results are stored in this browser for now.</p>
       <Link href="/student/results" className="btn btn-ghost" style={{ alignSelf: "flex-start" }}>
         See my results
       </Link>

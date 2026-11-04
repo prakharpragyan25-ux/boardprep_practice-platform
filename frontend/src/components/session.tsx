@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { refreshSession, signOut } from "@/lib/auth";
-import type { DemoRole, DemoSession } from "@/lib/types";
+import type { AppRole, AppSession } from "@/lib/types";
 import Icon from "@/components/Icon";
 import ResumeBar from "@/components/ResumeBar";
 import AvatarMenu from "@/components/AvatarMenu";
@@ -12,9 +12,9 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
 import LatticeLoader from "@/components/reactbits/LatticeLoader/LatticeLoader";
 
-const SessionContext = createContext<DemoSession | null>(null);
+const SessionContext = createContext<AppSession | null>(null);
 
-export function useSession(): DemoSession {
+export function useSession(): AppSession {
   const session = useContext(SessionContext);
   if (!session) throw new Error("useSession must be used inside AppShell");
   return session;
@@ -25,15 +25,15 @@ export function useSession(): DemoSession {
  * Wraps signed-in pages. The redirects here are for a smooth experience only.
  * Real protection comes from Supabase RLS. See docs/security.md.
  */
-export default function AppShell({ role, children }: { role: DemoRole; children: React.ReactNode }) {
+export default function AppShell({ role, children }: { role: AppRole; children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
-  const [session, setSession] = useState<DemoSession | null>(null);
+  const [session, setSession] = useState<AppSession | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      // With Supabase connected this checks the login is still valid; in demo mode it just reads the saved session.
+      // With Supabase connected this checks the login is still valid; without it the saved session is read.
       const current = await refreshSession();
       if (cancelled) return;
       if (!current) {

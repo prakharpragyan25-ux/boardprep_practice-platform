@@ -34,3 +34,22 @@
   box-shadow: inset 8px 0 0 color-mix(in srgb, var(--navy-deep) 28%, transparent);
 }
 .book-cover span { font-family: var(--font-heading), sans-serif; font-weight: 800; font-size: 1.05rem; line-height: 1.2; color: var(--navy-deep); overflow-wrap: anywhere; }
+
+/* ---------- paper folders (ReactBits Folder Float) ---------- */
+.pf-title { font-size: 1.2rem; margin: 0 0 0.2rem; }
+.pf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.5rem 1.25rem; justify-items: center; }
+.pf-cell { padding-top: 96px; min-height: 250px; display: flex; align-items: flex-end; justify-content: center; }
+
+/* ---------- Ask AI prompt bar (ReactBits Prompt Bar) fills the chat card ---------- */
+.tutor-bar { width: 100%; max-width: 100%; }
+
+/* ---------- mock test folders and revision books (ReactBits Folder) ---------- */
+.mf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.5rem 1.25rem; justify-items: center; padding-top: 9rem; }
+.mf-cell { display: grid; justify-items: center; gap: 0.4rem; min-height: 260px; align-content: end; }
+.mf-note { margin: 0; text-align: center; }
+/* an open book is about twice as wide as a closed one, so each book gets a wider cell */
+.mf-grid.books { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); padding-top: 2rem; }
+/* an open book slides right by half its width, so the open spread stays centred in its cell and never runs off the left edge */
+.folder-root[data-mode="book"] { transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.folder-root[data-mode="book"][data-open] { transform: translateX(46%); }
+@media (prefers-reduced-motion: reduce) { .folder-root[data-mode="book"] { transition: none; } }

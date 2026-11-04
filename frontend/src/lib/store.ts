@@ -1,7 +1,7 @@
 import type { Attempt } from "./types";
 
 /*
- * Temporary storage of test attempts in this browser only (non-sensitive demo data).
+ * Temporary storage of test attempts in this browser only (non-sensitive data).
  * Replace with the backend `submit_test` / `get_result` calls later.
  */
 
