@@ -2,7 +2,7 @@ import { questions } from "@/data/content";
 import { dailyQuestions } from "@/data/daily";
 
 /*
- * DEMO tutor. No AI is connected yet. It only looks for the sample question that shares the most words with
+ * Starter tutor. No AI is connected yet. It only looks for the sample question that shares the most words with
  * what the student typed, and shows that question's own explanation. It never makes up an answer.
  *
  * When a real model is connected, keep the name askTutor and call a server route instead. The API key must

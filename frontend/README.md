@@ -58,15 +58,15 @@ public/revision/videos/<class>/<subject>/<chapter>--<title>.mp4     (optional ti
 - Weak topics on the Study screen link straight to that chapter's material.
 - Keep videos short and small. Only add material you have the right to use.
 
-## Demo mode (temporary)
+## Sign-in and data
 
-Until Supabase is connected, login is a demo. No email is sent: the code is shown on screen. All questions are sample questions, and results are stored in this browser only. This code is in `src/lib/auth.ts`, `src/lib/store.ts` and `src/data/content.ts`, and will be replaced by Supabase and the backend.
+Sign-in is real: Supabase emails the code. Without `frontend/.env.local` the login screen says the app is not connected. For now the questions are sample questions in `src/data/content.ts`, and results are stored in this browser only (`src/lib/store.ts`) until they move to the database.
 
 ## Folders
 
 - `src/app`: pages and routes
 - `src/components`: shared UI (app shell, test runner, test list, question of the day)
-- `src/lib`: types, scoring, demo auth, demo storage
+- `src/lib`: types, scoring, sign-in, local result storage
 - `src/data`: sample content
 - `src/styles`: design tokens and global CSS (colours live only in `tokens.css`)
 

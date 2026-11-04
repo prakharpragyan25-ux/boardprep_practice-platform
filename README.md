@@ -79,7 +79,7 @@ The first start builds the real site (about a minute), then runs it fast. To wor
 
 The first run installs the packages (a few minutes), then opens the app in your browser at http://localhost:3000, or the next free port if 3000 is busy. Press Ctrl+C to stop. To do it by hand: `cd frontend`, `npm install`, `npm run dev`.
 
-Out of the box the app runs in demo mode: no email is sent and the code is shown on screen. To use a real database and real email codes, copy `.env.example` to `frontend/.env.local` and fill in your Supabase address and public key (see `docs/database-plan.md`). See also [frontend/README.md](frontend/README.md).
+The app needs a database to sign in. Copy `.env.example` to `frontend/.env.local` and fill in your Supabase address and public key (see `docs/database-plan.md`); the real email codes come from Supabase. See also [frontend/README.md](frontend/README.md).
 ## Security basics
 
 - The frontend only uses the Supabase `anon` key.

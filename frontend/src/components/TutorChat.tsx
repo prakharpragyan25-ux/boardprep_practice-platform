@@ -7,6 +7,7 @@ import { useSession } from "@/components/session";
 import ClassNote from "@/components/ClassNote";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { askTutor, starterQuestions } from "@/lib/tutor";
+import PromptBar from "@/components/reactbits/PromptBar/PromptBar";
 
 type Msg = { id: string; from: "me" | "tutor"; text: string; matched?: boolean };
 
@@ -19,7 +20,6 @@ export default function TutorChat() {
   const [classLevel] = useClassLevel();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [ready, setReady] = useState(false);
-  const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
   const log = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -50,7 +50,6 @@ export default function TutorChat() {
     const question = raw.trim();
     if (!question || thinking) return;
     setMsgs((m) => [...m, { id: makeId(), from: "me", text: question }]);
-    setInput("");
     setThinking(true);
     timer.current = setTimeout(() => {
       const reply = askTutor(question, classLevel);
@@ -70,7 +69,7 @@ export default function TutorChat() {
       </div>
 
       <p className="notice">
-        Demo mode: the AI tutor is not connected yet. For now it only shows the explanation of a matching sample question, and it says so when it has nothing.
+        The AI tutor is not connected yet. For now it shows the explanation of a matching sample question, and it says so when it has nothing.
       </p>
 
       <section className="card chat" aria-label="Chat with the tutor">
@@ -101,21 +100,31 @@ export default function TutorChat() {
           </div>
         )}
 
-        <form
-          className="chat-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send(input);
+        <PromptBar
+          placeholder="Ask a question from your syllabus"
+          sources={[
+            { key: "maths", name: "Maths", description: "Ask about a Maths chapter" },
+            { key: "science", name: "Science", description: "Ask about a Science chapter" },
+          ]}
+          commands={[
+            { key: "explain", name: "/explain", description: "A plain-language walkthrough" },
+            { key: "steps", name: "/steps", description: "Show the solution step by step" },
+          ]}
+          models={[]}
+          efforts={[]}
+          busy={thinking}
+          onSend={(text) => send(text)}
+          onStop={() => {
+            clearTimeout(timer.current);
+            setThinking(false);
           }}
-        >
-          <label className="sr-only" htmlFor="chat-input">
-            Your question
-          </label>
-          <input id="chat-input" className="input" value={input} maxLength={400} placeholder="Type your question" onChange={(e) => setInput(e.target.value)} autoComplete="off" />
-          <button type="submit" className="btn btn-primary" disabled={thinking || input.trim() === ""}>
-            Send
-          </button>
-        </form>
+          width={720}
+          background="var(--surface)"
+          color="var(--ink)"
+          menuBackground="var(--surface)"
+          sparkColor="#ea8b4f"
+          className="tutor-bar"
+        />
         {msgs.length > 0 && (
           <button type="button" className="btn btn-ghost small" style={{ alignSelf: "flex-start" }} onClick={() => setMsgs([])}>
             Clear chat

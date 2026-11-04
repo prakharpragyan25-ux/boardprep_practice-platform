@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSession } from "@/components/session";
 import CardDoodle from "@/components/CardDoodle";
 import ClassNote from "@/components/ClassNote";
+import MockFolders from "@/components/MockFolders";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { subjectById, testMarks, tests } from "@/data/content";
@@ -41,13 +42,18 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
           <h3>No {noun.toLowerCase()} for Class {classLevel} yet</h3>
           <p className="muted">New tests will appear here once they are added.</p>
         </div>
+      ) : type === "mock" ? (
+        <>
+          <p className="muted" style={{ margin: 0 }}>Tap a folder, then tap a test to start it.</p>
+          <MockFolders tests={list} attempts={attempts} />
+        </>
       ) : (
         <ul className="grid2">
           {list.map((t) => {
             const last = attempts?.find((a) => a.testId === t.id);
             return (
-              <li key={t.id} className={`card tinted has-doodle a-${type === "mock" ? "blue" : "sand"}`}>
-                <CardDoodle name={type === "mock" ? "clip" : "bulb"} />
+              <li key={t.id} className={`card tinted has-doodle a-sand`}>
+                <CardDoodle name="bulb" />
                 <p className="label">
                   Class {t.classLevel}, {subjectById(t.subjectId)?.name}
                 </p>

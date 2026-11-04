@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useSession } from "@/components/session";
+import MissionBanner from "@/components/MissionBanner";
 import { getAttempt } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
 import { questionById, testById } from "@/data/content";
@@ -46,6 +47,8 @@ export default function ResultPage() {
         <p className="label">Result</p>
         <h1 style={{ fontSize: "1.8rem" }}>{test?.title ?? "Test"}</h1>
       </div>
+
+      <MissionBanner percentage={result.percentage} />
 
       <div className="card grid2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
         <div>

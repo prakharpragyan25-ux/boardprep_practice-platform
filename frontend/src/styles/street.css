@@ -1,0 +1,59 @@
+/* Street style: comic-poster touches for teens. Bold outlines, hard shadows, halftone dots, anime speed lines.
+   Everything here is original artwork and wording. Turn it off in Profile (sets data-street="off" on the page). */
+
+html:not([data-street="off"]) .sd h2,
+html:not([data-street="off"]) .pf-title {
+  text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800; font-size: 1.25rem;
+  display: inline-flex; align-items: center; gap: 0.6rem;
+}
+html:not([data-street="off"]) .sd h2::after,
+html:not([data-street="off"]) .pf-title::after {
+  content: ""; width: 74px; height: 12px; flex: none;
+  background: radial-gradient(circle at 3px 3px, var(--yellow) 2.2px, transparent 2.6px) 0 0 / 8px 8px;
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent); mask-image: linear-gradient(90deg, #000, transparent);
+}
+
+/* cards on the Study screen: ink outline and a hard offset shadow, like a comic panel */
+html:not([data-street="off"]) .sd .offer.tinted,
+html:not([data-street="off"]) .sd .card {
+  border-width: 2px; border-color: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+html:not([data-street="off"]) .sd .card { box-shadow: 4px 4px 0 color-mix(in srgb, var(--yellow) 85%, var(--navy-deep)); }
+/* the offer cards sit inside a clipping Glare Hover box, so the hard shadow goes on that box */
+html:not([data-street="off"]) .sd .offer-frame .rb-box { box-shadow: 4px 4px 0 color-mix(in srgb, var(--yellow) 85%, var(--navy-deep)); transition: box-shadow 0.25s; }
+@media (hover: hover) {
+  html:not([data-street="off"]) .offer-frame:hover .rb-box { box-shadow: 8px 8px 0 var(--yellow); }
+}
+
+/* anime speed lines burst out from behind the question ribbon */
+html:not([data-street="off"]) .ribbon-wrap::before {
+  content: ""; position: absolute; inset: -22px -14px; z-index: 0; pointer-events: none; opacity: 0.55;
+  background: repeating-conic-gradient(from 0deg at 80% 50%, color-mix(in srgb, var(--yellow) 55%, transparent) 0deg 1.2deg, transparent 1.2deg 7deg);
+  -webkit-mask-image: radial-gradient(70% 120% at 80% 50%, transparent 32%, #000 62%, transparent 100%);
+  mask-image: radial-gradient(70% 120% at 80% 50%, transparent 32%, #000 62%, transparent 100%);
+  transform-origin: 80% 50%;
+}
+html:not([data-street="off"]) .ribbon-wrap > .ribbon { position: relative; z-index: 1; }
+
+/* "mission" banner on the result screen */
+.mission { position: relative; overflow: hidden; display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; border-radius: 18px; border: 2px solid var(--ink); }
+.mission.pass { background: linear-gradient(110deg, color-mix(in srgb, var(--sage) 55%, var(--surface)), color-mix(in srgb, var(--yellow) 30%, var(--surface))); box-shadow: 5px 5px 0 var(--yellow); }
+.mission.retry { background: linear-gradient(110deg, color-mix(in srgb, var(--orange) 35%, var(--surface)), var(--surface)); box-shadow: 5px 5px 0 var(--orange); }
+.mission-word { margin: 0; font-family: var(--font-heading), sans-serif; font-weight: 900; font-size: clamp(1.6rem, 6vw, 2.6rem); letter-spacing: 0.04em; text-transform: uppercase; line-height: 1; transform-origin: 0 50%; }
+.mission-sub { margin: 0.25rem 0 0; font-size: 0.95rem; }
+.mission-stars { margin-left: auto; display: flex; gap: 0.2rem; font-size: 1.5rem; color: var(--yellow); }
+.mission-stars i { font-style: normal; opacity: 0.25; }
+.mission-stars i.on { opacity: 1; }
+
+/* confetti-style burst pieces made by GSAP on a correct answer or a pass */
+.fx-burst { position: fixed; z-index: 400; width: 10px; height: 10px; border-radius: 2px; pointer-events: none; }
+
+/* the speed lines turn with GSAP (#8), so the angle is a real animatable value */
+@property --sl { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+html:not([data-street="off"]) .ribbon-wrap::before {
+  background: repeating-conic-gradient(from var(--sl) at 80% 50%, color-mix(in srgb, var(--yellow) 55%, transparent) 0deg 1.2deg, transparent 1.2deg 7deg);
+}
+
+/* GSAP now drives these, so the old CSS versions step aside (see docs/gsap-report.md) */
+.ribbon > .ribbon-mascot, .orb-streak svg, .ribbon-pop { animation: none; }
+.sd .bar > div { animation: none; }

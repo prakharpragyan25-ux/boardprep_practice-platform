@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { DemoRole } from "@/lib/types";
+import type { AppRole } from "@/lib/types";
 
-const items: Record<DemoRole, { href: string; label: string }[]> = {
+const items: Record<AppRole, { href: string; label: string }[]> = {
   student: [
     { href: "/student/profile", label: "Profile" },
     { href: "/student/results", label: "My results" },
@@ -12,7 +12,7 @@ const items: Record<DemoRole, { href: string; label: string }[]> = {
 };
 
 /* Opens on hover, and on click or keyboard for touch screens. Closes on Escape or a click outside. */
-export default function AvatarMenu({ name, role, admin, onLogout }: { name: string; role: DemoRole; admin?: boolean; onLogout: () => void }) {
+export default function AvatarMenu({ name, role, admin, onLogout }: { name: string; role: AppRole; admin?: boolean; onLogout: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 

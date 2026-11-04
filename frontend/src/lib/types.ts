@@ -1,11 +1,11 @@
-export type DemoRole = "student";
+export type AppRole = "student";
 
-export type DemoSession = {
+export type AppSession = {
   userId: string;
-  role: DemoRole;
+  role: AppRole;
   displayName: string;
   email: string;
-  /** School registration number typed at sign-in (demo only). */
+  /** School registration number typed at sign-in. */
   regNo?: string;
   /** The admin profile opened by the local shortcut. */
   admin?: boolean;

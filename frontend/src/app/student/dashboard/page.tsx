@@ -100,7 +100,7 @@ export default function StudyPage() {
       <header className="sd-head">
         <div>
           <SplitText text="Study" tag="h1" className="sd-title" splitType="chars" effect="rise" trigger="load" />
-          <TextType as="p" className="muted sd-sub" text="Pick a practice area, or try today's question on the ribbon." typingSpeed={22} initialDelay={500} showCursor={false} loop={false} />
+          <TextType as="p" className="muted sd-sub" text="Pick a mission, or take today's question on the ribbon." typingSpeed={22} initialDelay={500} showCursor={false} loop={false} />
         </div>
         <div className="stats" aria-label="Your progress" aria-busy={loading}>
           {loading ? (
@@ -124,12 +124,12 @@ export default function StudyPage() {
       <QuestionRibbon userId={session.userId} classLevel={classLevel} />
 
       <section aria-labelledby="practice-title">
-        <h2 id="practice-title">Practice</h2>
+        <h2 id="practice-title">Missions</h2>
         <OfferGrid items={offerings} />
       </section>
 
       <section aria-labelledby="learn-title">
-        <h2 id="learn-title">Learn and ask</h2>
+        <h2 id="learn-title">Side quests</h2>
         <OfferGrid items={learn} three />
       </section>
 

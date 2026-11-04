@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { isLite } from "@/lib/lite";
 import StarBorder from "@/components/reactbits/StarBorder/StarBorder";
 
 /* The glow colours as real values. The canvas in StarBorder cannot read var(--x), so we read them
@@ -24,6 +25,10 @@ function useGlow() {
    rises over the page (see .offer-frame in globals.css). */
 export default function OfferFrame({ children }: { children: ReactNode }) {
   const glow = useGlow();
+  // A plain frame first. The animated canvas border is added only on screens that can hover and are not in lite mode, so phones skip it.
+  const [fancy, setFancy] = useState(false);
+  useEffect(() => setFancy(window.matchMedia("(hover: hover)").matches && !isLite()), []);
+  if (!fancy) return <div className="star-border offer-frame">{children}</div>;
   return (
     <StarBorder
       as="div"
