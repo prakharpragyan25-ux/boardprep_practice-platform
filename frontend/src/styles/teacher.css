@@ -1,0 +1,76 @@
+/* Teacher dashboard, "Today" page (components/TeacherToday.tsx). Uses the app tokens so it matches both themes. */
+.tch { display: grid; gap: 1rem; max-width: 860px; }
+.tch-head h1 { margin: 0; }
+.tch-head p { margin: 0.2rem 0 0; }
+
+.tch-chips { display: flex; gap: 0.5rem; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
+.tch-chips::-webkit-scrollbar { display: none; }
+.tch-chip {
+  flex: none; min-height: 44px; padding: 0 1.1rem; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 700;
+  color: var(--ink); background: transparent; border: 1px solid var(--line);
+}
+.tch-chip[aria-pressed="true"] { background: var(--yellow); color: var(--on-accent, #fff); border-color: var(--yellow); }
+.tch-chip:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
+
+.tch-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.7rem; }
+@media (max-width: 640px) { .tch-stats { grid-template-columns: repeat(2, 1fr); } }
+.tch-stat { display: grid; gap: 0.15rem; padding: 0.9rem 1rem; }
+.tch-stat strong { font-size: 1.6rem; line-height: 1.1; }
+.tch-stat span { font-size: 0.85rem; color: var(--ink-muted); }
+
+.tch-block { padding: 1rem 1.1rem; }
+.tch-block h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
+.tch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.tch-item, .tch-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; width: 100%; padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line); border-radius: 14px; text-align: left; font: inherit; color: inherit; background: transparent;
+}
+.tch-row { cursor: pointer; min-height: 56px; }
+.tch-row:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
+.tch-item small, .tch-row small { display: block; color: var(--ink-muted); font-size: 0.85rem; margin-top: 0.15rem; }
+.tch-class { font-size: 0.78rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); margin-left: 0.3rem; }
+.tch-actions { display: flex; gap: 0.4rem; flex: none; }
+.tch-actions .btn, .tch-item > .btn { min-height: 44px; }
+@media (max-width: 560px) { .tch-item { flex-direction: column; align-items: stretch; } .tch-actions { justify-content: flex-end; } }
+
+/* status shown with words as well as colour */
+.tch-tag { flex: none; font-size: 0.82rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.tch-tag.ok { background: color-mix(in srgb, var(--sage) 30%, transparent); }
+.tch-tag.mid { background: color-mix(in srgb, var(--caramel, #c98e63) 28%, transparent); }
+.tch-tag.low { background: color-mix(in srgb, var(--yellow) 26%, transparent); }
+
+.tch-suggest { border-left: 4px solid var(--yellow); }
+.tch-suggest p { margin: 0 0 0.4rem; }
+
+.tch-back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.tch-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.8rem; }
+.tch-card { display: grid; gap: 0.35rem; padding: 1.1rem 1.15rem; text-decoration: none; color: var(--ink); min-height: 120px; align-content: start; }
+.tch-card:hover { text-decoration: none; }
+.tch-card:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
+.tch-card-title { font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
+.tch-card-line { color: var(--ink-muted); font-size: 0.92rem; }
+.tch-card-go { margin-top: 0.4rem; font-weight: 700; font-size: 0.88rem; color: var(--yellow); }
+.tch-new { font-size: 0.68rem; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--yellow); color: var(--on-accent, #fff); }
+.tch-col { flex-direction: column; align-items: stretch; }
+.tch-answer { margin: 0.2rem 0 0; padding: 0.5rem 0.7rem; border-radius: 10px; background: color-mix(in srgb, var(--sage) 22%, transparent); }
+.tch-range { width: 100%; min-height: 44px; accent-color: var(--yellow); }
+.tch-sub { margin: 1rem 0 0.5rem; font-size: 1rem; }
+.tch-bar { display: block; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
+.tch-bar > span { display: block; height: 100%; background: var(--sage); }
+
+.tch-lead { margin: 0 0 0.7rem; }
+.tch-slots { display: grid; gap: 0.7rem; }
+.tch-slot { margin: 0; padding: 0.7rem 0.9rem 0.9rem; border: 1px solid var(--line); border-radius: 14px; }
+.tch-slot legend { padding: 0 0.4rem; font-weight: 700; }
+.tch-label { display: block; margin: 0.5rem 0 0.2rem; font-size: 0.85rem; font-weight: 600; color: var(--ink-muted); }
+.tch-input { width: 100%; font: inherit; font-size: 1rem; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem 0.75rem; resize: vertical; }
+.tch-input:focus-visible { outline: 3px solid var(--cream); outline-offset: 1px; }
+.tch-up, .tch-req { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+@media (max-width: 560px) { .tch-up, .tch-req { grid-template-columns: 1fr; } }
+.tch-file { width: 100%; min-height: 44px; font: inherit; color: var(--ink); }
+.tch-send { margin-top: 0.7rem; min-height: 48px; }
+.tch-table-wrap { overflow-x: auto; }
+.tch-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.tch-table th, .tch-table td { text-align: left; padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tch-table th { font-size: 0.8rem; color: var(--ink-muted); }
+.tch-table small { color: var(--ink-muted); }
