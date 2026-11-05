@@ -4,9 +4,12 @@ import Script from "next/script";
 import OfflineGate from "@/components/OfflineGate";
 import RegisterSW from "@/components/RegisterSW";
 import FxLoader from "@/components/FxLoader";
+import BgDoodles from "@/components/BgDoodles";
 import "@/styles/globals.css";
-import "@/styles/street.css";
+import "@/styles/effects.css";
 import "@/styles/lite.css";
+import "@/styles/ask-dock.css";
+import "@/styles/polish.css";
 
 // Placeholder fonts until the Dx Brutalist heading font file is added to public/fonts.
 const heading = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-heading" });
@@ -22,8 +25,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${heading.variable} ${body.variable}`} suppressHydrationWarning>
       <body>
         <Script id="boardprep-theme" strategy="beforeInteractive">
-          {"try{if(localStorage.getItem('boardprep.theme')==='light')document.documentElement.dataset.theme='light';var n=navigator,c=n.connection||{},v=localStorage.getItem('boardprep.lite'),low=(n.deviceMemory&&n.deviceMemory<=4)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||c.saveData;if(v==='1'||(v!=='0'&&low))document.documentElement.dataset.lite='1'}catch(e){}"}
+          {"try{if(localStorage.getItem('boardprep.theme')==='light')document.documentElement.dataset.theme='light';var n=navigator,c=n.connection||{},v=localStorage.getItem('boardprep.lite'),low=c.saveData||(!n.brave&&((n.deviceMemory&&n.deviceMemory<=4)||(n.hardwareConcurrency&&n.hardwareConcurrency<=2)));if(v==='1'||(v!=='0'&&low))document.documentElement.dataset.lite='1'}catch(e){}"}
         </Script>
+        <BgDoodles />
         <div className="above">{children}</div>
         <OfflineGate />
         <RegisterSW />

@@ -30,7 +30,7 @@ Shared code: `src/lib/fx.ts` (helpers `onAppear` and `burst`), `src/components/F
 | 20 | Error shake | `FxLayer.tsx` | A form error shakes once |
 | 21 | Folder slider | `components/FolderRail.tsx`, `components/SheetShelf.tsx` | The entries fly out of the folder into the slider; the cheat sheet cards slide in |
 
-The old CSS versions of #6, #7, #9 and #13 were switched off in `styles/street.css` so GSAP is the only thing moving them.
+The old CSS versions of #6, #7, #9 and #13 were switched off in `styles/effects.css` so GSAP is the only thing moving them.
 
 ## What was checked
 

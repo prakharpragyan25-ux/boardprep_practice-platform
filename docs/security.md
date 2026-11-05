@@ -1,6 +1,6 @@
 # BoardPrep: Security
 
-Version 2.0. Stack: Next.js + Supabase (Auth and Postgres) + a small backend.
+Stack: Next.js website (`frontend/`), a small Next.js API server (`backend/`), and Supabase (Auth, Postgres, Storage).
 
 **Rule:** never trust the frontend. The database and backend enforce security; the frontend only makes it pleasant.
 
@@ -12,14 +12,14 @@ Version 2.0. Stack: Next.js + Supabase (Auth and Postgres) + a small backend.
    - Students: no access at all to `question_answers` (answer keys).
 3. Store the role in `profiles`, changed only by an admin. Never trust role data from user-editable metadata.
 4. Score tests on the server so answer keys never reach the browser.
-5. Keep keys in `.env.local` (frontend) and server environment variables (backend). Commit only `.env.example`.
+5. Keep keys in `.env.local` files: public keys in `frontend/.env.local`, secrets in `backend/.env.local`. Commit only the `.env.example` files.
 6. Use only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in frontend code.
 7. Use Next.js middleware to redirect signed-out users to `/login`. This is for a smooth experience, not protection.
 8. Write RLS tests: prove a student cannot read other students' data or any answer key.
 
 ## Do not
 
-1. Never put the `service_role` key in `frontend/` or in any file that is committed.
+1. Never put the `service_role` key in `frontend/` or in any file that is committed. It lives only in `backend/.env.local`.
 2. Never hardcode keys or URLs in components.
 3. Never filter sensitive data in React. Let RLS return only what the user may see.
 4. Never write custom OTP or password logic.

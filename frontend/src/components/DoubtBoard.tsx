@@ -5,6 +5,7 @@ import Link from "next/link";
 import "@/styles/study-tools.css";
 import { useSession } from "@/components/session";
 import ClassNote from "@/components/ClassNote";
+import SyncNotice from "@/components/SyncNotice";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { subjectById, subjects } from "@/data/content";
 import {
@@ -109,86 +110,88 @@ export default function DoubtBoard() {
           Record academic doubts, review teacher responses, or discuss concepts with your AI Tutor.
         </p>
         <ClassNote classLevel={classLevel} />
+        <SyncNotice what="doubts" />
       </div>
 
       {/* Post a Doubt Card */}
       <form className="card doubt-form" onSubmit={handleSubmit} noValidate>
-        <div className="row-between" style={{ borderBottom: "1px solid var(--line)", paddingBottom: "0.6rem" }}>
-          <strong style={{ fontSize: "1.05rem" }}>Submit a New Doubt</strong>
-          <span className="muted" style={{ fontSize: "0.85rem" }}>Class {classLevel}</span>
+        <header className="df-head">
+          <span className="df-icon" aria-hidden="true">?</span>
+          <div>
+            <h2 className="df-title">What are you stuck on?</h2>
+            <p className="df-sub">Write it once. Your teacher answers it here. Class {classLevel}.</p>
+          </div>
+        </header>
+
+        <fieldset className="df-group" disabled={busy}>
+          <legend>Subject</legend>
+          <div className="df-pills" role="radiogroup" aria-label="Subject">
+            {availableSubjects.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="radio"
+                aria-checked={s.id === activeSubjectId}
+                className={`df-pill${s.id === activeSubjectId ? " on" : ""}`}
+                onClick={() => {
+                  setSubjectId(s.id);
+                  setError("");
+                }}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="df-group">
+          <label htmlFor="doubt-text" className="df-label">Your doubt</label>
+          <div className="df-box">
+            <textarea
+              id="doubt-text"
+              className="df-text"
+              rows={5}
+              value={text}
+              maxLength={DOUBT_MAX}
+              placeholder="Write the question, then say where you got stuck."
+              onChange={(e) => {
+                setText(e.target.value);
+                setError("");
+                setSaved(false);
+              }}
+              aria-invalid={error ? true : undefined}
+              aria-describedby="doubt-help"
+              disabled={busy}
+            />
+            <div className="df-meter" aria-hidden="true">
+              <i style={{ width: `${Math.min(100, (text.trim().length / DOUBT_MIN) * 100)}%` }} className={text.trim().length >= DOUBT_MIN ? "ok" : ""} />
+            </div>
+          </div>
+          <div className="df-under" id="doubt-help">
+            <span>{text.trim().length >= DOUBT_MIN ? "Looks good." : `Write at least ${DOUBT_MIN} characters.`}</span>
+            <span className="df-count" style={{ color: text.length > DOUBT_MAX - 30 ? "var(--orange)" : undefined }}>{text.length} / {DOUBT_MAX}</span>
+          </div>
+          <div className="df-starters" aria-label="Ways to start">
+            {["I do not understand why ", "Please check my steps: ", "How do I solve: "].map((t) => (
+              <button key={t} type="button" className="df-chip" onClick={() => setText((cur) => (cur ? cur : t).slice(0, DOUBT_MAX))} disabled={busy || text.length > 0}>
+                {t.trim().replace(/:$/, "")}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Subject Picker */}
-        <label className="field" style={{ margin: "0.2rem 0 0" }}>
-          <span>Subject</span>
-          <select
-            className="select"
-            value={activeSubjectId}
-            onChange={(e) => {
-              setSubjectId(e.target.value);
-              setError("");
-            }}
-            disabled={availableSubjects.length === 0 || busy}
-          >
-            {availableSubjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {error && <p className="df-msg bad" role="alert">{error}</p>}
+        {saved && <p className="df-msg good" role="status">Saved. Your doubt is in the list below.</p>}
 
-        {/* Doubt Description */}
-        <label className="field" style={{ margin: "0.2rem 0 0" }}>
-          <div className="field-header">
-            <span>Doubt Details</span>
-            <span className="char-counter" style={{ color: text.length > DOUBT_MAX - 30 ? "var(--red, #f44336)" : undefined }}>
-              {text.length} / {DOUBT_MAX}
-            </span>
-          </div>
-          <textarea
-            className="textarea"
-            rows={4}
-            value={text}
-            maxLength={DOUBT_MAX}
-            placeholder="Explain where you got stuck, write the question or problem statement, or describe what step isn't making sense..."
-            onChange={(e) => {
-              setText(e.target.value);
-              setError("");
-              setSaved(false);
-            }}
-            aria-invalid={error ? true : undefined}
-            disabled={busy}
-          />
-        </label>
-
-        {/* Error Alert */}
-        {error && (
-          <p className="notice" role="alert" style={{ borderColor: "var(--red, #f44336)", color: "#ff8a80", margin: "0.2rem 0" }}>
-            ⚠️ {error}
-          </p>
-        )}
-
-        {/* Success Alert */}
-        {saved && (
-          <p className="notice" role="status" style={{ borderColor: "var(--emerald)", color: "var(--emerald)", margin: "0.2rem 0" }}>
-            ✓ Your doubt was saved successfully and is listed below!
-          </p>
-        )}
-
-        {/* Footer Actions */}
-        <div className="form-footer">
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={busy || text.trim().length === 0}
-            style={{ padding: "8px 20px" }}
-          >
-            {busy ? "Posting..." : "Post Doubt"}
+        <div className="df-actions">
+          <button type="submit" className="btn btn-primary df-post" disabled={busy || text.trim().length === 0}>
+            {busy ? "Posting..." : "Post doubt"}
           </button>
-          <span className="muted" style={{ fontSize: "0.82rem" }}>
-            Min {DOUBT_MIN} characters
-          </span>
+          {text.trim().length >= DOUBT_MIN && (
+            <Link href={`/student/ai-chat?q=${encodeURIComponent(text.trim())}`} className="btn btn-ghost df-ai">
+              Ask AI first
+            </Link>
+          )}
         </div>
       </form>
 

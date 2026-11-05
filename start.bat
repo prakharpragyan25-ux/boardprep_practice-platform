@@ -1,68 +1,112 @@
 @echo off
 setlocal
 title BoardPrep
-cd /d "%~dp0frontend"
+cd /d "%~dp0"
 
 rem ==================================================================================
-rem  BoardPrep launcher. The only Windows file you need: double-click it.
+rem  BoardPrep launcher and one-time setup. Double-click it. It is the only file you need.
 rem
-rem    start.bat        builds the real site once, then runs it. Smooth and fast.
-rem    start.bat dev    runs the developer version. It reloads on every save but is slower.
+rem    First run:  checks Node.js, installs every package, creates the two key files, builds, starts.
+rem    Later runs: installs only what changed (fast), builds, starts.
 rem
-rem  Needs frontend\.env.local with your Supabase address and public key (see .env.example in this folder).
-rem  Without it, sign-in tells you the app is not connected to its database.
+rem    start.bat        builds the real site, then runs it. Smooth and fast.
+rem    start.bat dev    developer mode. It reloads on every save but is slower.
+rem
+rem  It starts two servers: the website at http://localhost:3000 and the API at http://localhost:4000.
+rem  After the first run, fill in frontend\.env.local and backend\.env.local (each file explains its keys).
 rem ==================================================================================
 
-rem ---- 1. Is Node.js installed, and recent enough?
+rem ---- 1. Node.js 20 or newer
 where node >nul 2>nul
-if errorlevel 1 (
-  echo Node.js is not installed.
-  echo Install the LTS version from https://nodejs.org and run this file again.
-  pause
-  exit /b 1
-)
-
+if errorlevel 1 goto nonode
 for /f %%v in ('node -p "process.versions.node.split('.')[0]"') do set NODEMAJOR=%%v
-if %NODEMAJOR% LSS 20 (
-  echo Node.js 20 or newer is needed. You have version %NODEMAJOR%.
-  echo Install the LTS version from https://nodejs.org and run this file again.
-  pause
-  exit /b 1
+if %NODEMAJOR% LSS 20 goto oldnode
+goto setup
+
+:nonode
+echo Node.js is not installed.
+echo Install the LTS version from https://nodejs.org and run this file again.
+pause
+exit /b 1
+
+:oldnode
+echo Node.js 20 or newer is needed. You have version %NODEMAJOR%.
+echo Install the LTS version from https://nodejs.org and run this file again.
+pause
+exit /b 1
+
+rem ---- 2. Install the packages of every part (frontend, backend, database tools).
+rem         When nothing changed this takes a few seconds, so it is safe to run every time.
+:setup
+for %%D in (frontend backend database) do call :install %%D
+if errorlevel 1 goto installfailed
+goto envfiles
+
+:install
+if not exist "%~dp0%1\package.json" exit /b 0
+echo Installing packages for %1 ...
+pushd "%~dp0%1"
+call npm install --no-audit --no-fund
+set RESULT=%errorlevel%
+popd
+exit /b %RESULT%
+
+:installfailed
+echo Package install failed. Check your internet connection and run this file again.
+pause
+exit /b 1
+
+rem ---- 3. First run: create the two key files from their examples, so you only have to fill in the values.
+:envfiles
+set NEWENV=
+if not exist "frontend\.env.local" (
+  copy "frontend\.env.example" "frontend\.env.local" >nul
+  set NEWENV=1
+)
+if not exist "backend\.env.local" (
+  copy "backend\.env.example" "backend\.env.local" >nul
+  set NEWENV=1
+)
+if defined NEWENV (
+  echo.
+  echo  Created frontend\.env.local and backend\.env.local. Open them and fill in your keys.
+  echo  Without them the site starts, but sign-in will say it is not connected.
+  echo.
 )
 
-rem ---- 2. First run only: download the packages the app needs (a few minutes)
-if not exist node_modules (
-  echo Installing packages. This takes a few minutes the first time.
-  call npm install
-  if errorlevel 1 (
-    echo Package install failed. Check your internet connection and run this file again.
-    pause
-    exit /b 1
-  )
-)
-
-rem ---- 3. Local admin shortcut: typing 001 in the email or school number box opens the admin screens.
+rem ---- 4. Local admin shortcut: typing 009 in the email box opens the admin screens (only on your own computer).
 set NEXT_PUBLIC_DEV_LOGIN=1
 
-rem ---- 4. Build the real site (skipped for "start.bat dev")
-if /i not "%~1"=="dev" (
-  echo Building the site. This takes about a minute.
-  call npm run build
-  if errorlevel 1 (
-    echo The build failed. Read the message above, or try: start.bat dev
-    pause
-    exit /b 1
-  )
-)
+rem ---- 5. Build both parts (skipped for "start.bat dev")
+if /i "%~1"=="dev" goto findport
+echo Building the API. This takes a few seconds.
+pushd "%~dp0backend"
+call npm run build
+set RESULT=%errorlevel%
+popd
+if not "%RESULT%"=="0" goto buildfailed
+echo Building the site. This takes about a minute.
+pushd "%~dp0frontend"
+call npm run build
+set RESULT=%errorlevel%
+popd
+if not "%RESULT%"=="0" goto buildfailed
+goto findport
 
-rem ---- 5. Pick a free port: 3000, or the next free one up to 3010
-set PORT=3000
+:buildfailed
+echo The build failed. Read the message above, or try: start.bat dev
+pause
+exit /b 1
+
+rem ---- 6. Pick a free port for the website: 3000, or the next free one up to 3010. The API always uses 4000.
 :findport
+set PORT=3000
+:nextport
 netstat -ano | findstr /R /C:":%PORT% .*LISTENING" >nul
 if errorlevel 1 goto portfree
 set /a PORT+=1
 if %PORT% GTR 3010 goto noport
-goto findport
+goto nextport
 
 :noport
 echo No free port between 3000 and 3010. Close another app and run this file again.
@@ -70,25 +114,37 @@ pause
 exit /b 1
 
 :portfree
+netstat -ano | findstr /R /C:":4000 .*LISTENING" >nul
+if not errorlevel 1 goto apiport
+set BACKEND_URL=http://localhost:4000
+
+rem ---- 7. Start the API in its own window, then the website here
+if /i "%~1"=="dev" (
+  start "BoardPrep API" /min cmd /c "cd /d "%~dp0backend" && npm run dev"
+) else (
+  start "BoardPrep API" /min cmd /c "cd /d "%~dp0backend" && npm run start"
+)
 echo.
 echo  BoardPrep is starting at http://localhost:%PORT%   (press Ctrl+C to stop)
-if exist ".env.local" (
-  echo  Connected to Supabase. Sign in with your school email and school number.
-) else (
-  echo  Not connected: add frontend\.env.local with your Supabase address and key. See .env.example.
-)
-echo  Tip: type 001 in the email or school number box to open the admin screens.
+echo  The API runs in a second, minimised window called BoardPrep API. Close it when you stop.
+echo  Sign in with your school email. Tip: type 009 in the email box for the local admin screens.
 echo.
 
-rem ---- 6. Open the browser once the server is really answering
+rem ---- 8. Open the browser once the website is really answering
 if defined BOARDPREP_NO_BROWSER goto run
-start "" /min powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 60;$i++){ try { (New-Object Net.Sockets.TcpClient('127.0.0.1',%PORT%)).Close(); Start-Process 'http://localhost:%PORT%'; break } catch { Start-Sleep 1 } }"
+start "" /min powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 90;$i++){ try { (New-Object Net.Sockets.TcpClient('127.0.0.1',%PORT%)).Close(); Start-Process 'http://localhost:%PORT%'; break } catch { Start-Sleep 1 } }"
 
-rem ---- 7. Run the app
 :run
+cd /d "%~dp0frontend"
 if /i "%~1"=="dev" (
   call npm run dev -- -p %PORT%
 ) else (
   call npm run start -- -p %PORT%
 )
 pause
+exit /b 0
+
+:apiport
+echo Port 4000 is already in use, and the API needs it. Close the other app, or an old BoardPrep API window, and run this again.
+pause
+exit /b 1

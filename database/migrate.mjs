@@ -2,8 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import pg from 'pg';
 import dotenv from 'dotenv';
+import { fileURLToPath } from 'url';
 
-dotenv.config();
+// Reads DATABASE_URL from backend/.env.local, where the server keys live.
+const here = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.join(here, '..', 'backend', '.env.local') });
 
 const { Client } = pg;
 const client = new Client({
@@ -26,7 +29,7 @@ async function runMigrations() {
     console.log('Connected to database. Running migrations...');
 
     for (const file of migrationFiles) {
-      const filePath = path.join(process.cwd(), 'database', 'migrations', file);
+      const filePath = path.join(here, 'migrations', file);
       const sql = fs.readFileSync(filePath, 'utf8');
       console.log(`Executing ${file}...`);
       await client.query(sql);
