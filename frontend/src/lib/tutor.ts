@@ -1,5 +1,5 @@
 import { apiCall, getAccessToken } from "./apiAuth";
-import { answerFromSyllabus, parseCommand, starterQuestions } from "@backend/services/syllabusMatcher";
+import { answerFromSyllabus, parseCommand, starterQuestions } from "./syllabusMatcher";
 
 /*
  * Ask AI. With a live Supabase session the question goes to /api/tutor (Gemini when a key is set on the server,

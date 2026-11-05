@@ -1,0 +1,12 @@
+import { handleAdminDoubts } from "@/functions/adminDoubts";
+import { toBackendRequest, toNextResponse } from "@/lib/nextAdapter";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  return toNextResponse(await handleAdminDoubts(await toBackendRequest(req)));
+}
+
+export async function PATCH(req: Request) {
+  return toNextResponse(await handleAdminDoubts(await toBackendRequest(req)));
+}

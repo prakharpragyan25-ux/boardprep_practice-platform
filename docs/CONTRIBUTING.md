@@ -1,8 +1,9 @@
-﻿# Working together
+# Working together
 
-- Bhargow: `frontend/`. Teammates: `backend/` and `database/`.
-- Never push straight to `main`. Use branches like `frontend/login-page` and open a pull request.
-- Agree on data shapes and functions in `docs/api.md` before building against them.
-- Run `git pull` before you start.
-- Never commit `.env` files or the service_role key.
-
+- **Folders:** `frontend/` is the website, `backend/` is the API server, `database/` is the SQL. Keep each change inside the folder it belongs to.
+- **Branches:** do not push straight to `main`. Make a branch (for example `backend/doubts-reply`), push it, and open a pull request. Never force-push `main`: it wipes other people's work.
+- **Pull first:** run `git pull` before you start, and again before you push.
+- **Keys:** never commit a `.env.local` file or the service role key. `frontend/.env.local` is public keys only. `backend/.env.local` is secret.
+- **Agree on the API first:** write the call in `docs/api.md` before building against it.
+- **Check before a pull request:** `npm run typecheck` in `frontend/` and `backend/`, and `npm test` in `backend/`.
+- **Run everything:** double-click `start.bat` (or `bash start.sh`). It installs what is missing.

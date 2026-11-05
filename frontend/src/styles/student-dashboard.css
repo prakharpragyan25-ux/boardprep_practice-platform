@@ -50,3 +50,5 @@
 .sd a:focus-visible, .sd .btn:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; box-shadow: none; }
 .sd .offer:focus-visible { outline-offset: -5px; }
 .sd .seg-btn:focus-visible { outline: 2px solid var(--cream); outline-offset: -3px; box-shadow: none; border-radius: 0; }
+@media (min-width: 520px) { .sd-offers.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1240px) { .sd-offers.two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 60%; } }

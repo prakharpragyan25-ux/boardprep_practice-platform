@@ -44,7 +44,6 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
         </div>
       ) : type === "mock" ? (
         <>
-          <p className="muted" style={{ margin: 0 }}>Tap a folder, then tap a test to start it.</p>
           <MockFolders tests={list} attempts={attempts} />
         </>
       ) : (

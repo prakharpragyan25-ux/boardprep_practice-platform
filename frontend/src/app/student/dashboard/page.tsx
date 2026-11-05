@@ -34,14 +34,13 @@ const offerings: { href: string; label: string; note: string; icon: IconName; to
 
 const learn: typeof offerings = [
   { href: "/student/doubts", label: "Doubts", note: "Write what you could not understand", icon: "doubt", tone: "sand", doodle: "pencil" },
-  { href: "/student/ai-chat", label: "Ask AI", note: "Questions from your syllabus", icon: "ai", tone: "emerald", doodle: "atom" },
   { href: "/student/books", label: "Digital books", note: "Read your books on screen", icon: "book", tone: "blue", doodle: "book" },
 ];
 
 /* One row of linked boxes. Each box is a ReactBits Glare Hover card. */
-function OfferGrid({ items, three }: { items: typeof offerings; three?: boolean }) {
+function OfferGrid({ items, two }: { items: typeof offerings; two?: boolean }) {
   return (
-    <div className={`sd-offers${three ? " three" : ""}`}>
+    <div className={`sd-offers${two ? " two" : ""}`}>
       {items.map((o) => (
         <OfferFrame key={o.label}>
         <GlareHover className="rb-box" width="100%" height="100%" background="transparent" borderColor="transparent" borderRadius="12px" glareColor="#f6e7d6" glareOpacity={0.22}>
@@ -100,7 +99,7 @@ export default function StudyPage() {
       <header className="sd-head">
         <div>
           <SplitText text="Study" tag="h1" className="sd-title" splitType="chars" effect="rise" trigger="load" />
-          <TextType as="p" className="muted sd-sub" text="Pick a mission, or take today's question on the ribbon." typingSpeed={22} initialDelay={500} showCursor={false} loop={false} />
+          <TextType as="p" className="muted sd-sub" text="Pick a practice area, or take today's question on the ribbon." typingSpeed={22} initialDelay={500} showCursor={false} loop={false} />
         </div>
         <div className="stats" aria-label="Your progress" aria-busy={loading}>
           {loading ? (
@@ -124,31 +123,24 @@ export default function StudyPage() {
       <QuestionRibbon userId={session.userId} classLevel={classLevel} />
 
       <section aria-labelledby="practice-title">
-        <h2 id="practice-title">Missions</h2>
+        <h2 id="practice-title">Practice</h2>
         <OfferGrid items={offerings} />
       </section>
 
       <section aria-labelledby="learn-title">
-        <h2 id="learn-title">Side quests</h2>
-        <OfferGrid items={learn} three />
+        <h2 id="learn-title">Learn and ask</h2>
+        <OfferGrid items={learn} two />
       </section>
 
-      <div className="grid2 sd-grid">
-        <AnimatedContent className="rb-scroll" distance={48} duration={0.8} ease="power3.out" threshold={0.12}>
-          <section className="card tinted a-blue has-doodle" aria-labelledby="sd-topics">
-            <CardDoodle name="atom" />
-            <div className="sd-card-head">
-              <p className="label" id="sd-topics">Topic performance</p>
-            </div>
-            {loading ? (
-              <div className="skeleton sd-skel-block" aria-busy="true" aria-label="Loading topic scores" />
-            ) : topics.length === 0 ? (
-              <div className="sd-empty">
-                <p className="muted">No results yet. Your topic scores appear after your first test.</p>
-                <Link href="/student/mock-tests" className="btn btn-ghost">Take a mock test</Link>
-              </div>
-            ) : (
-              <>
+      {(topics.length > 0 || weak.length > 0) && (
+        <div className="grid2 sd-grid">
+          {topics.length > 0 && (
+            <AnimatedContent className="rb-scroll" distance={48} duration={0.8} ease="power3.out" threshold={0.12}>
+              <section className="card tinted a-blue has-doodle" aria-labelledby="sd-topics">
+                <CardDoodle name="atom" />
+                <div className="sd-card-head">
+                  <p className="label" id="sd-topics">Topic performance</p>
+                </div>
                 <ul className="sd-topics">
                   {topics.map((t) => (
                     <li key={t.chapterId}>
@@ -166,51 +158,38 @@ export default function StudyPage() {
                   ))}
                 </ul>
                 <p className="muted sd-note">Orange bars are under {REVISION_THRESHOLD} percent.</p>
-              </>
-            )}
-          </section>
-        </AnimatedContent>
+              </section>
+            </AnimatedContent>
+          )}
 
+          {weak.length > 0 && (
+            <AnimatedContent className="rb-scroll" distance={48} duration={0.8} ease="power3.out" threshold={0.12}>
+              <section className="card tinted a-copper has-doodle" aria-labelledby="sd-revise">
+                <CardDoodle name="target" />
+                <div className="sd-card-head">
+                  <p className="label" id="sd-revise">Recommended revision</p>
+                </div>
+                <ul className="sd-list">
+                  {weak.slice(0, 4).map((t) => (
+                    <li key={t.chapterId}>
+                      <Link href={`/student/revision?chapter=${t.chapterId}`}>{t.name}</Link>
+                      <span className="sd-score" style={{ color: "var(--copper)" }}>{t.percentage}%</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </AnimatedContent>
+          )}
+        </div>
+      )}
+
+      {attempts && attempts.length > 0 && (
         <AnimatedContent className="rb-scroll" distance={48} duration={0.8} ease="power3.out" threshold={0.12}>
-          <section className="card tinted a-copper has-doodle" aria-labelledby="sd-revise">
-            <CardDoodle name="target" />
-            <div className="sd-card-head">
-              <p className="label" id="sd-revise">Recommended revision</p>
-            </div>
-            {loading ? (
-              <div className="skeleton sd-skel-block" style={{ height: 70 }} aria-busy="true" aria-label="Loading revision picks" />
-            ) : weak.length === 0 ? (
-              <p className="muted" style={{ margin: 0 }}>
-                {attempts.length === 0 ? "Take a test and your weak topics will show up here." : "No weak topics right now. Keep practising."}
-              </p>
-            ) : (
-              <ul className="sd-list">
-                {weak.slice(0, 4).map((t) => (
-                  <li key={t.chapterId}>
-                    <Link href={`/student/revision?chapter=${t.chapterId}`}>{t.name}</Link>
-                    <span className="sd-score" style={{ color: "var(--copper)" }}>{t.percentage}%</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </AnimatedContent>
-      </div>
-
-      <AnimatedContent className="rb-scroll" distance={48} duration={0.8} ease="power3.out" threshold={0.12}>
           <section className="card tinted a-emerald has-doodle" aria-labelledby="sd-recent">
-          <CardDoodle name="wave" />
-          <div className="sd-card-head">
-            <p className="label" id="sd-recent">Recent activity</p>
-          </div>
-          {loading ? (
-            <div className="skeleton sd-skel-block" style={{ height: 70 }} aria-busy="true" aria-label="Loading recent activity" />
-          ) : attempts.length === 0 ? (
-            <div className="sd-empty">
-              <p className="muted">Nothing yet. Your test attempts will be listed here.</p>
-              <Link href="/student/mock-tests" className="btn btn-ghost">Browse mock tests</Link>
+            <CardDoodle name="wave" />
+            <div className="sd-card-head">
+              <p className="label" id="sd-recent">Recent activity</p>
             </div>
-          ) : (
             <ul className="sd-list">
               {attempts.slice(0, 5).map((a) => (
                 <li key={a.id}>
@@ -221,9 +200,9 @@ export default function StudyPage() {
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
         </AnimatedContent>
+      )}
     </div>
   );
 }

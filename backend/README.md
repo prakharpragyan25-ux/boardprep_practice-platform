@@ -1,11 +1,24 @@
-﻿# Backend
+# Backend
 
-Server-side logic that must not run in the browser.
+The API server. A small Next.js app that has only API routes (no pages). The website in `frontend/` forwards every `/api` call to it, so the secret keys never reach a browser.
 
-- `src/functions`: scoring and analytics functions
-- `src/services`: shared logic
-- `src/config`: environment and setup
-- `tests/`: tests
+```bash
+cd backend
+npm install
+npm run dev       # http://localhost:4000
+npm test          # tests for the admin key
+npm run typecheck
+```
 
-The service_role key lives only here, in environment variables. Never commit it. See `docs/architecture.md` section 6.
+Keys go in `backend/.env.local` (copy `.env.example`). They are secret.
 
+## Where things are
+
+```
+src/app/api/     one file per URL, each calls a handler
+src/functions/   the handlers: read the request, check who is asking, answer
+src/services/    the real work (doubts, AI tutor, papers, syllabus matcher)
+src/config/      the Supabase connection and the admin key rules
+```
+
+Open http://localhost:4000 to check the server is up. The full list of calls is in `docs/api.md`.

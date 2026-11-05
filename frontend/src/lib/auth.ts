@@ -4,7 +4,7 @@ import { supabase, supabaseConfigured } from "./supabase";
 /*
  * Sign-in. The school registration number is checked against the school's list, Supabase emails a 6-digit code,
  * and the code is verified by Supabase Auth. We never write our own OTP logic.
- * The role and class come from the `profiles` table. See docs/security.md and docs/database-plan.md.
+ * The role and class come from the `profiles` table. See docs/security.md.
  *
  * The small session saved in sessionStorage is only a cache so pages can draw the student's name at once.
  * The real protection is the database: Row Level Security decides what each signed-in person can read.
@@ -26,7 +26,9 @@ export const authIsLive = supabaseConfigured;
  * It only opens the screens: it is not a real Supabase login, so it can never read real student data.
  */
 const LOCAL_SHORTCUT = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEV_LOGIN === "1";
-const ADMIN_CODE = "001";
+const ADMIN_CODE = "009";
+const ADMIN_KEY_USER = "admin-key";
+const ADMIN_KEY_MIN = 16; // same as the server: shorter codes are never the real admin key
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const regNoPattern = /^[A-Za-z0-9][A-Za-z0-9\-/ ]{2,19}$/;
@@ -80,10 +82,25 @@ export async function requestOtp(rawEmail: string, rawRegNo: string): Promise<Si
     const saved = saveSession({ userId: "admin", role: "student", displayName: "Admin", email: "admin@boardprep.local", admin: true });
     return saved.ok ? { ok: true, direct: true } : saved;
   }
+  // A long secret typed in the email box is the admin key. The server checks it (see backend/src/config/adminKey.ts).
+  const typed = rawEmail.trim();
+  if (!emailPattern.test(typed) && typed.length >= ADMIN_KEY_MIN && !/\s/.test(typed)) return adminKeySignIn(typed);
   const checked = validate(rawEmail, rawRegNo);
   if (!checked.ok) return checked;
   if (!authIsLive) return { ok: false, error: "BoardPrep is not connected to its database. Please tell the person who manages it." };
   return requestLive(checked.email, checked.regNo);
+}
+
+async function adminKeySignIn(key: string): Promise<SignInResult> {
+  try {
+    const res = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) return { ok: false, field: "email", error: json.error ?? "That admin key is not right." };
+  } catch {
+    return { ok: false, error: "We could not reach the server. Check your connection and try again." };
+  }
+  const saved = saveSession({ userId: ADMIN_KEY_USER, role: "student", displayName: "Admin", email: "admin", admin: true });
+  return saved.ok ? { ok: true, direct: true } : saved;
 }
 
 async function requestLive(email: string, regNo: string): Promise<SignInResult> {
@@ -195,6 +212,19 @@ export function getSession(): AppSession | null {
  * (it survives a new tab or a refresh) and rebuilds the small session when needed.
  */
 export async function refreshSession(): Promise<AppSession | null> {
+  const keyed = getSession();
+  if (keyed?.userId === ADMIN_KEY_USER) {
+    // the admin key session lives in an HttpOnly cookie, so only the server can say whether it is still valid
+    try {
+      const res = await fetch("/api/admin/login", { cache: "no-store" });
+      const json = (await res.json()) as { admin?: boolean };
+      if (json.admin) return keyed;
+    } catch {
+      /* fall through: treat as signed out */
+    }
+    clearLocal();
+    return null;
+  }
   if (!authIsLive) return getSession();
   // The local admin shortcut is not a Supabase login, so Supabase cannot vouch for it.
   const local = getSession();
@@ -223,6 +253,7 @@ function clearLocal() {
 }
 
 export function signOut() {
+  if (getSession()?.userId === ADMIN_KEY_USER) void fetch("/api/admin/login", { method: "DELETE" }).catch(() => undefined);
   clearLocal();
   if (authIsLive) void supabase().auth.signOut();
 }

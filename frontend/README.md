@@ -1,73 +1,27 @@
 # Frontend
 
-Next.js 16, React 19 and TypeScript. Owner: Bhargow.
-
-## Run it
-
-You need Node.js 20 or newer (built with Node 24).
+The website. Next.js, React and TypeScript, with plain CSS.
 
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev        # http://localhost:3000   (start the backend too: see ../backend/README.md)
+npm run typecheck
 ```
 
-Open http://localhost:3000. Other commands: `npm run build` (production build) and `npm run typecheck`.
+Keys go in `frontend/.env.local` (copy `.env.example`). They are public. Every `/api` call is forwarded to the backend (`next.config.ts`).
 
-## What works now
-
-BoardPrep opens like an app, in the style of PW's Study screen.
-
-- Full-screen splash, then sign-in (or straight into the app if already signed in)
-- Email and 6-digit code login, logout
-- Study screen: streak and XP, class picker, practice cards, tests for you, question of the day, weak topics
-- Previous-year papers: original CBSE PDFs, filtered by year and subject
-- Revision: cheat sheets and short videos, filtered by subject and chapter
-- Mock tests with timer, question navigator, mark for review, submit confirmation, auto-submit
-- A test left unfinished is saved and offered back in a Resume bar
-- My results list and a full result page with topic scores
-- Sidebar on large screens, bottom tab bar on phones
-
-## Adding previous-year papers (PDF)
-
-The "Previous-year papers" page lists the PDF files in `frontend/public/papers`. Put each original CBSE paper in this layout and it appears on the page, with no code change:
+## Where things are
 
 ```
-public/papers/<class>/<subject>/<year>.pdf
-public/papers/10/maths/2024.pdf
-public/papers/10/science/2023.pdf
-public/papers/12/physics/2024.pdf
-public/papers/10/maths/2024-set-1.pdf     (optional label after the year, for example a set code)
+src/app/         pages and routes (login, student/...)
+src/components/  the pieces (cards, folders, chat, forms); reactbits/ holds the animated ReactBits components
+src/lib/         helpers: sign-in, API calls, scoring, GSAP effects (fx.ts)
+src/data/        sample questions until they live in the database
+src/styles/      the design: tokens.css has every colour, then one file per area
+public/          images, the service worker, and the revision and book files
 ```
 
-- `<class>` is `10` or `12`. `<subject>` is a lowercase name such as `maths`, `science`, `social-science`, `english`. `<year>` is four digits.
-- The page filters by year and subject using whatever is in the folder.
-- Only add papers you have the right to use. CBSE publishes board papers on its own website; keep the files unchanged and credit CBSE. PDFs are large, so add them in small batches.
+Colours live only in `src/styles/tokens.css`. Content files go in `public/revision` and `public/books` (see the comments in `src/lib/revision.ts` and `src/lib/books.ts`).
 
-## Adding revision material (cheat sheets and short videos)
-
-The "Revision" page lists the files in `frontend/public/revision`. Drop a file in and it appears, with no code change:
-
-```
-public/revision/cheat-sheets/<class>/<subject>/<chapter>.pdf        (also .png .jpg .webp)
-public/revision/videos/<class>/<subject>/<chapter>.mp4              (also .webm)
-public/revision/videos/<class>/<subject>/<chapter>--<title>.mp4     (optional title after two dashes)
-```
-
-- `<chapter>` is the chapter id used in `src/data/content.ts`, for example `quadratic-equations` or `life-processes`. Unknown names still work and are shown in plain words.
-- Weak topics on the Study screen link straight to that chapter's material.
-- Keep videos short and small. Only add material you have the right to use.
-
-## Sign-in and data
-
-Sign-in is real: Supabase emails the code. Without `frontend/.env.local` the login screen says the app is not connected. For now the questions are sample questions in `src/data/content.ts`, and results are stored in this browser only (`src/lib/store.ts`) until they move to the database.
-
-## Folders
-
-- `src/app`: pages and routes
-- `src/components`: shared UI (app shell, test runner, test list, question of the day)
-- `src/lib`: types, scoring, sign-in, local result storage
-- `src/data`: sample content
-- `src/styles`: design tokens and global CSS (colours live only in `tokens.css`)
-
-Only the Supabase anon key is allowed in this folder. See `docs/security.md`.
+Other things worth knowing: dark is the default theme with a light option, Lite mode switches off heavy effects on older phones (`src/lib/lite.ts`), and `docs/gsap-report.md` lists every GSAP effect.

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 /*
  * Lite mode: for older phones and slow connections. A small script in app/layout.tsx sets data-lite on the page before it paints
- * when the device has 4 cores or fewer, 4 GB of memory or less, or "data saver" on. The student can force it on or off in Profile
+ * when the device has 4 GB of memory or less, 2 cores or fewer, or "data saver" on. Brave hides the real memory and core count on purpose, so for Brave only "data saver" counts. The student can force it on or off in Profile
  * (saved as boardprep.lite). In lite mode the heavy effects are off: no WebGL folders, no canvas card borders, no animated
  * background or speed lines, no blur. Everything still works.
  */

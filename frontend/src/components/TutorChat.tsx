@@ -6,6 +6,8 @@ import { useSearchParams } from "next/navigation";
 import "@/styles/study-tools.css";
 import { useSession } from "@/components/session";
 import ClassNote from "@/components/ClassNote";
+import SyncNotice from "@/components/SyncNotice";
+import { formatAnswer } from "@/lib/formatAnswer";
 import { useClassLevel } from "@/lib/useClassLevel";
 import {
   askTutor,
@@ -149,6 +151,7 @@ export default function TutorChat() {
           Ask academic doubts, request step-by-step solutions with <code>/steps</code>, or intuitive explanations with <code>/explain</code>.
         </p>
         <ClassNote classLevel={classLevel} />
+        <SyncNotice what="tutor" />
       </div>
 
       {/* Main Chat Card */}
@@ -173,7 +176,7 @@ export default function TutorChat() {
             return (
               <div key={m.id} className={`bubble ${isUser ? "me" : "tutor"}`}>
                 <span className="sr-only">{isUser ? "You: " : "AI Tutor: "}</span>
-                <div>{m.text}</div>
+                <div>{isUser ? m.text : formatAnswer(m.text)}</div>
                 {!isUser && m.matched === false && (
                   <div style={{ marginTop: "0.6rem", paddingTop: "0.5rem", borderTop: "1px solid var(--line)" }}>
                     <Link href="/student/doubts">
@@ -264,9 +267,6 @@ export default function TutorChat() {
           ) : (
             <span />
           )}
-          <span className="muted" style={{ fontSize: "0.8rem" }}>
-            Powered by Google Gemini
-          </span>
         </div>
       </section>
     </div>

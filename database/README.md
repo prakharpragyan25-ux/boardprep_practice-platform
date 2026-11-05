@@ -1,11 +1,16 @@
-﻿# Database
+# Database
 
-Supabase Postgres and Auth.
+SQL for Supabase (Postgres, Auth and Storage).
 
-- `migrations/`: ordered SQL changes to the schema
-- `policies/`: Row Level Security policies
-- `seeds/`: sample subjects, chapters, questions
-- `tests/`: RLS tests
+- `migrations/`: the SQL files, run in the order listed in `migrate.mjs`
+- Row Level Security is on for every table. The table list is in `docs/architecture.md`.
 
-Enable RLS on every table. Table list is in `docs/architecture.md` section 5.
+Run the migrations on your Supabase project:
 
+```bash
+cd database
+npm install
+npm run migrate     # reads DATABASE_URL from ../backend/.env.local
+```
+
+Run it by hand, only when you mean to change the database.

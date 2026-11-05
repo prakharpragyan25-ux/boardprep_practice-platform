@@ -46,14 +46,6 @@ export default function FxLayer() {
       }),
     );
 
-    // #8 the anime speed lines behind the ribbon turn slowly
-    stops.push(
-      onAppear(".ribbon-wrap", (el) => {
-        if (lite) return;
-        gsap.to(el, { "--sl": "360deg", duration: 70, repeat: -1, ease: "none" });
-      }),
-    );
-
     // #6 the streak flame flickers
     stops.push(
       onAppear(".orb-streak svg", (el) => {
