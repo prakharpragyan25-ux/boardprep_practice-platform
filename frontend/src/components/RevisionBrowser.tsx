@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import ClassNote from "@/components/ClassNote";
-import RevisionBooks from "@/components/RevisionBooks";
+import SheetShelf from "@/components/SheetShelf";
 import { useClassLevel } from "@/lib/useClassLevel";
 import type { RevisionItem } from "@/lib/revision";
 
@@ -56,8 +56,7 @@ export default function RevisionBrowser({
         </p>
       )}
 
-      <p className="muted" style={{ margin: 0 }}>Tap a book, then tap a page to open it.</p>
-      <RevisionBooks items={list} classLevel={classLevel} kind={tab} />
+      <SheetShelf items={list} classLevel={classLevel} kind={tab} />
 
       <p className="muted" role="status">
         {list.length} {list.length === 1 ? noun.replace(/s$/, "") : noun}

@@ -6,25 +6,3 @@ html[data-lite="1"] body::before,
 html[data-lite="1"] *, html[data-lite="1"] *::before, html[data-lite="1"] *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 html[data-lite="1"] .ribbon-wrap::before, html[data-lite="1"] .doodle { display: none; }
 html[data-lite="1"] .offer-frame, html[data-lite="1"] .offer-frame:hover { transform: none; }
-
-/* the light folder and book */
-.lf { width: 100%; max-width: 340px; }
-.lf-head, .lf-item {
-  display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 56px; padding: 0.7rem 0.9rem; font: inherit; color: var(--ink); text-align: left; cursor: pointer;
-  background: var(--surface); border: 2px solid color-mix(in srgb, var(--ink) 55%, transparent); border-radius: 14px;
-}
-.lf-head { box-shadow: 4px 4px 0 var(--yellow); }
-.lf-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.lf small { color: var(--ink-muted); font-size: 0.8rem; }
-.lf-icon { flex: none; width: 34px; height: 26px; border-radius: 4px 6px 6px 6px; background: var(--caramel); position: relative; }
-.lf-icon::before { content: ""; position: absolute; left: 0; top: -5px; width: 14px; height: 7px; border-radius: 4px 4px 0 0; background: var(--caramel); }
-.lf-book .lf-icon { width: 26px; height: 32px; border-radius: 3px 6px 6px 3px; background: var(--sage); }
-.lf-book .lf-icon::before { left: 4px; top: 0; width: 3px; height: 100%; border-radius: 0; background: color-mix(in srgb, var(--ink) 25%, transparent); }
-.lf-chev { width: 10px; height: 10px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform 0.2s; }
-.lf.open .lf-chev { transform: rotate(225deg); }
-.lf-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.4rem; }
-.lf-item { min-height: 52px; border-width: 1px; border-radius: 12px; display: grid; gap: 2px; }
-.lf-item:disabled { cursor: default; opacity: 0.75; }
-.mf-grid.lite, .mf-grid .lite { padding-top: 0; }
-.mf-cell.lite { min-height: 0; align-content: start; }
-.mf-grid:has(.mf-cell.lite) { padding-top: 0; }

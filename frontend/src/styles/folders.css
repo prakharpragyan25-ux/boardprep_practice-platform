@@ -1,0 +1,45 @@
+/* Folder row with a sliding rail (components/FolderRail.tsx) and the cheat sheet shelf (components/SheetShelf.tsx). */
+
+.fr-hint { margin: 0 0 0.9rem; }
+.fr-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1.1rem 0.9rem; justify-items: center; }
+
+/* the folder: a back with a tab, a sheet of paper peeking out, and a front that tilts open */
+.fr-folder { position: relative; width: 100%; max-width: 190px; height: 128px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; perspective: 600px; -webkit-tap-highlight-color: transparent; }
+.fr-back { position: absolute; inset: 14px 0 0; border-radius: 6px 14px 14px 14px; background: var(--caramel); }
+.fr-tab { position: absolute; left: 0; top: -12px; width: 44%; height: 16px; border-radius: 9px 12px 0 0; background: var(--caramel); }
+.fr-sheet { position: absolute; left: 10%; right: 10%; top: 26px; bottom: 26px; border-radius: 6px; background: var(--paper); box-shadow: 0 1px 0 color-mix(in srgb, var(--coffee) 18%, transparent); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.fr-front { position: absolute; inset: 40px 0 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; padding: 0.6rem 0.8rem; border-radius: 12px 14px 14px 14px; text-align: left; color: var(--on-accent, #fff); background: linear-gradient(180deg, color-mix(in srgb, var(--yellow) 88%, #fff), var(--yellow)); transform-origin: 50% 100%; transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.fr-front strong { font-size: 1.05rem; line-height: 1.1; }
+.fr-front small { font-size: 0.78rem; opacity: 0.85; }
+.fr-folder.open .fr-sheet { transform: translateY(-16px); }
+.fr-folder.open .fr-front { transform: rotateX(-16deg); }
+.fr-folder:focus-visible { outline: 3px solid var(--cream); outline-offset: 4px; border-radius: 14px; }
+
+/* the slider that opens below the folders */
+.fr-railwrap { margin-top: 1rem; padding: 0.8rem 0 0.2rem; border-top: 1px solid var(--line); }
+.fr-railhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; }
+.fr-arrows { display: none; gap: 0.4rem; }
+@media (hover: hover) and (min-width: 700px) { .fr-arrows { display: inline-flex; } }
+.fr-arrow { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.fr-rail { list-style: none; margin: 0; padding: 0.2rem 0.2rem 0.8rem; display: flex; gap: 0.7rem; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.fr-rail > li { flex: none; scroll-snap-align: start; }
+.fr-chip { display: grid; gap: 2px; min-width: 150px; max-width: 230px; min-height: 56px; padding: 0.65rem 1rem; text-align: left; font: inherit; cursor: pointer; color: var(--coffee-deep, #2b211b); background: var(--paper); border: 1px solid color-mix(in srgb, var(--coffee, #3a3029) 25%, transparent); border-radius: 999px; }
+.fr-chip small { font-size: 0.78rem; opacity: 0.75; }
+.fr-chip.on { outline: 2px solid var(--yellow); outline-offset: 1px; }
+.fr-chip.muted-chip { opacity: 0.65; }
+
+/* cheat sheet shelf: subject tabs and a row of note cards with a folded corner */
+.shelf-tabs { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.2rem 0 0.6rem; scrollbar-width: thin; }
+.shelf-tab { flex: none; min-height: 44px; padding: 0.5rem 1.1rem; border-radius: 999px; font: inherit; cursor: pointer; color: var(--ink); background: transparent; border: 1px solid var(--line); }
+.shelf-tab.on { background: var(--yellow); border-color: var(--yellow); color: var(--on-accent, #fff); font-weight: 700; }
+.shelf-rail { list-style: none; margin: 0; padding: 0.4rem 0.2rem 1rem; display: flex; gap: 0.9rem; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.shelf-rail > li { flex: none; scroll-snap-align: start; }
+.note-card { position: relative; display: flex; flex-direction: column; justify-content: space-between; width: 200px; min-height: 150px; padding: 1.1rem 1rem 0.9rem; text-align: left; font: inherit; cursor: pointer; color: var(--coffee-deep, #2b211b); background: var(--paper); border: 1px solid color-mix(in srgb, var(--coffee, #3a3029) 22%, transparent); border-radius: 10px 22px 10px 10px; border-top: 6px solid var(--sage); }
+.note-card::after { content: ""; position: absolute; right: 0; top: -6px; width: 28px; height: 28px; border-radius: 0 22px 0 8px; background: linear-gradient(225deg, var(--bg) 50%, color-mix(in srgb, var(--coffee, #3a3029) 14%, var(--paper)) 50%); }
+.note-card strong { font-size: 1.02rem; line-height: 1.25; }
+.note-card small { font-size: 0.8rem; opacity: 0.75; }
+.note-card .note-go { margin-top: 0.7rem; font-size: 0.82rem; font-weight: 700; color: var(--yellow); }
+.note-card.video { border-top-color: var(--yellow); }
+.note-card.empty { cursor: default; border-style: dashed; opacity: 0.8; }
+
+@media (prefers-reduced-motion: reduce) { .fr-sheet, .fr-front { transition: none; } }

@@ -22,7 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${heading.variable} ${body.variable}`} suppressHydrationWarning>
       <body>
         <Script id="boardprep-theme" strategy="beforeInteractive">
-          {"try{if(localStorage.getItem('boardprep.theme')==='light')document.documentElement.dataset.theme='light';if(localStorage.getItem('boardprep.street')==='off')document.documentElement.dataset.street='off';var n=navigator,c=n.connection||{},v=localStorage.getItem('boardprep.lite'),low=(n.deviceMemory&&n.deviceMemory<=4)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||c.saveData;if(v==='1'||(v!=='0'&&low))document.documentElement.dataset.lite='1'}catch(e){}"}
+          {"try{if(localStorage.getItem('boardprep.theme')==='light')document.documentElement.dataset.theme='light';var n=navigator,c=n.connection||{},v=localStorage.getItem('boardprep.lite'),low=(n.deviceMemory&&n.deviceMemory<=4)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||c.saveData;if(v==='1'||(v!=='0'&&low))document.documentElement.dataset.lite='1'}catch(e){}"}
         </Script>
         <div className="above">{children}</div>
         <OfflineGate />

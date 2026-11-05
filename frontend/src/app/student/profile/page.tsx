@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
 import ClassSwitch from "@/components/ClassSwitch";
-import StreetToggle from "@/components/StreetToggle";
 import LiteToggle from "@/components/LiteToggle";
 import CountUp from "@/components/reactbits/CountUp/CountUp";
 import { useClassLevel } from "@/lib/useClassLevel";
@@ -54,8 +53,6 @@ export default function ProfilePage() {
         </p>
       </section>
       <section className="card" aria-label="Appearance">
-        <StreetToggle />
-        <hr style={{ border: 0, borderTop: "1px solid var(--line)", margin: "0.9rem 0" }} />
         <LiteToggle />
       </section>
       <ul className="card">
