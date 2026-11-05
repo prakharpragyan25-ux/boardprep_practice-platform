@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
-# ./start.sh       builds the real site once, then runs it (fast).
-# ./start.sh dev   runs the development version, which reloads on every save but is slower.
-cd "$(dirname "$0")/frontend" || exit 1
-
-echo "[1/2] Running database migrations..."
-node database/migrate.mjs
-
-echo "[2/2] Starting application..."
-cd frontend && npm run dev
+# ./start.sh       sets up the database, builds the real site once, then runs it (fast).
+# ./start.sh dev   same, but runs the development version, which reloads on every save but is slower.
+# SKIP_DB=1 ./start.sh   skips the database step.
+ROOT="$(cd "$(dirname "$0")" && pwd)"
 
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js is not installed. Install the LTS version from https://nodejs.org and run this again."
@@ -17,6 +12,30 @@ if [ "$(node -p "process.versions.node.split('.')[0]")" -lt 20 ]; then
   echo "Node.js 20 or newer is needed. Install the LTS version from https://nodejs.org."
   exit 1
 fi
+
+# ---- Database: run the .mjs scripts in database/ (needs DATABASE_URL in .env at the project root)
+if [ -z "$SKIP_DB" ]; then
+  cd "$ROOT/database" || exit 1
+  if [ ! -d node_modules ]; then
+    echo "Installing database packages..."
+    npm install --no-audit --no-fund || { echo "Database package install failed."; exit 1; }
+  fi
+  for script in migrate policies seed; do
+    echo "[database] node $script.mjs"
+    node "$script.mjs"
+    code=$?
+    if [ "$code" -eq 2 ]; then
+      echo "[database] No DATABASE_URL, so the database step is skipped. Starting the app anyway."
+      break
+    elif [ "$code" -ne 0 ]; then
+      echo "[database] $script.mjs failed. Fix the error above, or run SKIP_DB=1 ./start.sh to skip the database step."
+      exit 1
+    fi
+  done
+fi
+
+# ---- App
+cd "$ROOT/frontend" || exit 1
 if [ ! -d node_modules ]; then
   echo "Installing packages. This takes a few minutes the first time."
   npm install

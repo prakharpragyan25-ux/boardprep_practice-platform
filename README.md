@@ -75,6 +75,8 @@ Then start the app:
 - **Windows:** double-click `start.bat`
 - **Mac or Linux:** run `bash start.sh`
 
+Both launchers first run `database/migrate.mjs`, `policies.mjs` and `seed.mjs` (each SQL file runs once and is remembered). They need `DATABASE_URL` in a `.env` file at the project root; without it the database step is skipped and the app still starts. Set `SKIP_DB=1` to skip it on purpose.
+
 The first start builds the real site (about a minute), then runs it fast. To work on the code with reload on every save, run `start.bat dev` (or `bash start.sh dev`).
 
 The first run installs the packages (a few minutes), then opens the app in your browser at http://localhost:3000, or the next free port if 3000 is busy. Press Ctrl+C to stop. To do it by hand: `cd frontend`, `npm install`, `npm run dev`.

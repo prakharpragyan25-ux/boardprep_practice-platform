@@ -1,12 +1,12 @@
 @echo off
 setlocal
 title BoardPrep
-cd /d "%~dp0frontend"
+set "ROOT=%~dp0"
 
 rem ==================================================================================
 rem  BoardPrep launcher. The only Windows file you need: double-click it.
 rem
-rem    start.bat        builds the real site once, then runs it. Smooth and fast.
+rem    start.bat        sets up the database, builds the real site once, then runs it. Smooth and fast.
 rem    start.bat dev    runs the developer version. It reloads on every save but is slower.
 rem
 rem  Needs frontend\.env.local with your Supabase address and public key (see .env.example in this folder).
@@ -29,6 +29,39 @@ if %NODEMAJOR% LSS 20 (
   pause
   exit /b 1
 )
+
+rem ---- 1b. Database: run the .mjs scripts in database\ (needs DATABASE_URL in .env at the project root).
+rem          Set SKIP_DB=1 to skip this step.
+if defined SKIP_DB goto afterdb
+pushd "%ROOT%database"
+if not exist node_modules (
+  echo Installing database packages...
+  call npm install --no-audit --no-fund
+  if errorlevel 1 (
+    echo Database package install failed. Check your internet connection and run this file again.
+    popd
+    pause
+    exit /b 1
+  )
+)
+for %%S in (migrate policies seed) do (
+  echo [database] node %%S.mjs
+  node %%S.mjs
+  if errorlevel 2 (
+    echo [database] No DATABASE_URL, so the database step is skipped. Starting the app anyway.
+    goto dbdone
+  )
+  if errorlevel 1 (
+    echo [database] %%S.mjs failed. Fix the error above, or set SKIP_DB=1 to skip the database step.
+    popd
+    pause
+    exit /b 1
+  )
+)
+:dbdone
+popd
+:afterdb
+cd /d "%ROOT%frontend"
 
 rem ---- 2. First run only: download the packages the app needs (a few minutes)
 if not exist node_modules (

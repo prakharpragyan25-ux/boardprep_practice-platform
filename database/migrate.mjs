@@ -1,45 +1,15 @@
-import fs from 'fs';
-import path from 'path';
-import pg from 'pg';
-import dotenv from 'dotenv';
+import { runSqlFiles } from './run-sql.mjs';
 
-dotenv.config();
-
-const { Client } = pg;
-const client = new Client({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
+// Order matters: later files depend on tables from earlier ones.
+await runSqlFiles({
+  label: 'migrate',
+  folder: 'migrations',
+  files: [
+    'initial_schema.sql',
+    'questions_and_tests.sql',
+    'attempts_and_progress.sql',
+    'doubts_and_tutor.sql',
+    'scoring_rpc.sql',
+    'pyq.sql',
+  ],
 });
-
-const migrationFiles = [
-  'initial_schema.sql',
-  'questions_and_tests.sql',
-  'attempts_and_progress.sql',
-  'doubts_and_tutor.sql',
-  'scoring_rpc.sql',
-  'security_policies.sql',
-  'doubts_and_tutor.sql'
-];
-
-async function runMigrations() {
-  try {
-    await client.connect();
-    console.log('Connected to database. Running migrations...');
-
-    for (const file of migrationFiles) {
-      const filePath = path.join(process.cwd(), 'database', 'migrations', file);
-      const sql = fs.readFileSync(filePath, 'utf8');
-      console.log(`Executing ${file}...`);
-      await client.query(sql);
-    }
-
-    console.log('All migrations completed successfully!');
-  } catch (err) {
-    console.error('Migration failed:', err.message);
-    process.exit(1);
-  } finally {
-    await client.end();
-  }
-}
-
-runMigrations();
