@@ -11,6 +11,8 @@ ALTER TABLE public.test_attempts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attempt_answers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.test_progress ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.daily_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.doubts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tutor_messages ENABLE ROW LEVEL SECURITY;
 
 -- 2. HELPER FUNCTION: Check if logged-in user is an admin
 CREATE OR REPLACE FUNCTION public.is_admin()
@@ -110,3 +112,52 @@ CREATE POLICY "Students can manage own daily attempts"
     TO authenticated
     USING (auth.uid() = student_id)
     WITH CHECK (auth.uid() = student_id);
+
+-- 7. POLICIES: DOUBTS
+-- Students see, create and delete only their own doubts; a new doubt must start open and unanswered.
+CREATE POLICY "Students can read own doubts"
+    ON public.doubts FOR SELECT
+    TO authenticated
+    USING (auth.uid() = student_id OR public.is_admin());
+
+CREATE POLICY "Students can create own doubts"
+    ON public.doubts FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        auth.uid() = student_id
+        AND status = 'open'
+        AND answer IS NULL
+        AND answered_by IS NULL
+        AND answered_at IS NULL
+    );
+
+CREATE POLICY "Students can delete own doubts"
+    ON public.doubts FOR DELETE
+    TO authenticated
+    USING (auth.uid() = student_id);
+
+-- Only admins/teachers may answer. RLS cannot limit columns, so the grants below do.
+CREATE POLICY "Admins can answer doubts"
+    ON public.doubts FOR UPDATE
+    TO authenticated
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
+REVOKE UPDATE ON public.doubts FROM authenticated;
+GRANT UPDATE (status, answer, answered_by, answered_at) ON public.doubts TO authenticated;
+
+-- 8. POLICIES: TUTOR CHAT HISTORY
+CREATE POLICY "Students can read own tutor messages"
+    ON public.tutor_messages FOR SELECT
+    TO authenticated
+    USING (auth.uid() = student_id);
+
+CREATE POLICY "Students can create own tutor messages"
+    ON public.tutor_messages FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = student_id);
+
+CREATE POLICY "Students can delete own tutor messages"
+    ON public.tutor_messages FOR DELETE
+    TO authenticated
+    USING (auth.uid() = student_id);

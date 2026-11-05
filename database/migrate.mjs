@@ -15,6 +15,7 @@ const migrationFiles = [
   'initial_schema.sql',
   'questions_and_tests.sql',
   'attempts_and_progress.sql',
+  'doubts_and_tutor.sql',
   'scoring_rpc.sql',
   'security_policies.sql'
 ];
