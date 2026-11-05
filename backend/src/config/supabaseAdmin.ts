@@ -27,6 +27,10 @@ export class HttpError extends Error {
   }
 }
 
+export const backendSupabaseConfigured: boolean = Boolean(
+  process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
 export type VerifiedUser = { userId: string; role: "student" | "admin" };
 
 /** Pulls the token out of an `Authorization: Bearer <token>` header. */

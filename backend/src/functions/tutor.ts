@@ -1,4 +1,4 @@
-import { TutorService } from "../services/tutorService";
+import { TutorService } from "../services/tutorservice";
 
 export type HttpResult = {
   status: number;

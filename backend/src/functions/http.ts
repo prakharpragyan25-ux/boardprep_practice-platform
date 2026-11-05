@@ -27,3 +27,4 @@ export function toResponse(err: unknown): BackendResponse {
   console.error(err);
   return fail(500, "Something went wrong. Please try again.");
 }
+
