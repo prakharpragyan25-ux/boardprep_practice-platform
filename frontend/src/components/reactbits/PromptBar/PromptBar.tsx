@@ -143,12 +143,8 @@ const DEFAULT_COMMANDS: PromptBarCommand[] = [
   { key: 'explain', name: '/explain', description: 'A plain-language walkthrough' },
   { key: 'tasks', name: '/tasks', description: 'Turn this into a to-do list' }
 ];
-const DEFAULT_MODELS: PromptBarModel[] = [
-  { key: 'nova-3', name: 'Nova 3', tag: 'Flagship' },
-  { key: 'nova-mini', name: 'Nova Mini', tag: 'Fast' },
-  { key: 'nova-2', name: 'Nova 2', tag: 'Legacy' }
-];
-const DEFAULT_EFFORTS = ['Low', 'Medium', 'High', 'Extra', 'Max'];
+const DEFAULT_MODELS: PromptBarModel[] = [];
+const DEFAULT_EFFORTS: string[] = [];
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const pathAt = (a: number[], b: number[], t: number) => {

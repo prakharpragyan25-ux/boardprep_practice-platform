@@ -90,3 +90,6 @@ export async function removeDoubt(userId: string, id: string): Promise<Doubt[]> 
   save(userId, next);
   return next;
 }
+
+export const createDoubt = addDoubt;
+export const deleteDoubt = removeDoubt;

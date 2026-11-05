@@ -108,3 +108,26 @@ export async function answerDoubt(adminId: string, id: unknown, answer: string):
   if (!data) throw new HttpError(404, "Doubt not found.");
   return toDoubtRecord(data as Row);
 }
+
+
+export class DoubtService {
+  static async listStudentDoubts(studentId: string): Promise<DoubtRecord[]> {
+    return listDoubts(studentId);
+  }
+
+  static async createDoubt(
+    studentId: string,
+    input: { classLevel?: any; subjectId?: any; text?: any; title?: any; description?: any; subject?: any }
+  ): Promise<DoubtRecord[]> {
+    const classLevel = Number(input.classLevel) === 12 ? 12 : 10;
+    const subjectId = input.subjectId || input.subject || "maths-10";
+    const text = input.text || [input.title, input.description].filter(Boolean).join(" - ");
+    const parsed = validateDoubtInput({ classLevel, subjectId, text });
+    if (!parsed.ok) throw new HttpError(400, parsed.error);
+    return createDoubt(studentId, parsed.value);
+  }
+
+  static async deleteDoubt(studentId: string, doubtId: string): Promise<DoubtRecord[]> {
+    return deleteDoubt(studentId, doubtId);
+  }
+}

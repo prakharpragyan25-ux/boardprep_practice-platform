@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   } catch (err: any) {
     return NextResponse.json(
       { error: err.message || "Internal server error" },
-      { status: typeof err?.status === "number" ? err.status : 500 }
+      { status: 500 }
     );
   }
 }
