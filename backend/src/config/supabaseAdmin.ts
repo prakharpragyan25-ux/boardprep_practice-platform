@@ -31,7 +31,7 @@ export const backendSupabaseConfigured: boolean = Boolean(
   process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-export type VerifiedUser = { userId: string; role: "student" | "admin" };
+export type VerifiedUser = { userId: string;classLevel?: number; role: "student" | "admin" };
 
 /** Pulls the token out of an `Authorization: Bearer <token>` header. */
 export function bearerToken(header: string | null | undefined): string | null {

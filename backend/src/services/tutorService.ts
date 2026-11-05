@@ -226,13 +226,17 @@ export class TutorService {
     }
 
     let studentId: string | null = null;
-    let profileClassLevel: 10 | 12 | null = null;
+    let profileClassLevel: 10 | 12 | undefined = undefined;
+    
 
     if (userJwtToken && backendSupabaseConfigured) {
       try {
         const verified = await verifyStudentToken(userJwtToken);
         studentId = verified.userId;
-        profileClassLevel = verified.classLevel;
+        profileClassLevel =
+          verified.classLevel === 10 || verified.classLevel === 12
+            ? verified.classLevel
+            : undefined;
       } catch {
         studentId = null;
       }
