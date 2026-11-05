@@ -1,17 +1,14 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-/*
- * Server-only Supabase client using the service_role key. It bypasses Row Level Security, so every service
- * must check ownership/role itself. Never import this from client components.
- */
 let admin: SupabaseClient | null = null;
 
+/** Supabase client using the service role key. Bypasses RLS, never send this key to the browser. */
 export function getSupabaseAdmin(): SupabaseClient {
   if (admin) return admin;
-  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
-    throw new HttpError(503, "The server is not connected to the database.");
+    throw new HttpError(500, "Backend database is not configured. Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY.");
   }
   admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   return admin;
@@ -19,11 +16,11 @@ export function getSupabaseAdmin(): SupabaseClient {
 
 /** An error that carries the HTTP status the handler should answer with. */
 export class HttpError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
+  status: number;
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
+    this.name = "HttpError";
   }
 }
 
@@ -31,7 +28,7 @@ export const backendSupabaseConfigured: boolean = Boolean(
   process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-export type VerifiedUser = { userId: string;classLevel?: number; role: "student" | "admin" };
+export type VerifiedUser = { userId: string; classLevel?: number; role: "student" | "admin" };
 
 /** Pulls the token out of an `Authorization: Bearer <token>` header. */
 export function bearerToken(header: string | null | undefined): string | null {
@@ -39,12 +36,23 @@ export function bearerToken(header: string | null | undefined): string | null {
   return match ? match[1] : null;
 }
 
-/** Checks a Supabase access token and reads the user's role from `profiles`. Throws 401 when invalid. */
-export async function verifyStudentToken(token: string | null): Promise<VerifiedUser> {
-  if (!token) throw new HttpError(401, "Sign in to continue.");
-  const sb = getSupabaseAdmin();
-  const { data, error } = await sb.auth.getUser(token);
-  if (error || !data.user) throw new HttpError(401, "Your session is not valid. Sign in again.");
-  const { data: profile } = await sb.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
-  return { userId: data.user.id, role: profile?.role === "admin" ? "admin" : "student" };
+/** Verifies a JWT from a student or admin, and looks up their profile row. Throws HttpError(401) on invalid tokens. */
+export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUser> {
+  if (!jwt) throw new HttpError(401, "Sign in to use this feature.");
+  const client = getSupabaseAdmin();
+  const { data: authUser, error: authError } = await client.auth.getUser(jwt);
+  if (authError || !authUser.user) {
+    throw new HttpError(401, "Your sign-in has expired. Please sign in again.");
+  }
+  const { data: profile, error: profileError } = await client
+    .from("profiles")
+    .select("role, class_level")
+    .eq("id", authUser.user.id)
+    .maybeSingle();
+  if (profileError) throw profileError;
+  return {
+    userId: authUser.user.id,
+    classLevel: profile?.class_level ?? undefined,
+    role: (profile?.role as "student" | "admin") ?? "student",
+  };
 }
