@@ -1,55 +1,40 @@
-import { questions } from "@/data/content";
-import { dailyQuestions } from "@/data/daily";
+import { apiCall, getAccessToken } from "./apiAuth";
+import { answerFromSyllabus, parseCommand, starterQuestions } from "@backend/services/syllabusMatcher";
 
 /*
- * Starter tutor. No AI is connected yet. It only looks for the sample question that shares the most words with
- * what the student typed, and shows that question's own explanation. It never makes up an answer.
- *
- * When a real model is connected, keep the name askTutor and call a server route instead. The API key must
- * stay on the server (see docs/security.md), and answers should be checked against the syllabus before
- * students rely on them.
+ * Ask AI. With a live Supabase session the question goes to /api/tutor (Gemini when a key is set on the server,
+ * otherwise the syllabus matcher), the chat is saved in `public.tutor_messages`, and the API key never reaches
+ * the browser. In demo mode or offline, askTutorLocal answers from the same syllabus matcher on this device.
  */
-export type TutorReply = { text: string; matched: boolean };
+export type TutorReply = { text: string; matched: boolean; source?: "ai" | "syllabus" };
+export type TutorHistoryMessage = { id: string; from: "me" | "tutor"; text: string; matched?: boolean };
 
-type Entry = { text: string; answer: string; classLevel: 10 | 12 };
+/** Offline answer from the sample questions. Understands the `/steps` and `/explain` prefixes. */
+export function askTutorLocal(question: string, classLevel: 10 | 12): TutorReply {
+  const { command, question: q } = parseCommand(question);
+  return { ...answerFromSyllabus(q, classLevel, command), source: "syllabus" };
+}
 
-const pool: Entry[] = [
-  ...questions.flatMap((q) => {
-    const answer = q.explanation ?? q.sampleAnswer;
-    return answer ? [{ text: q.text, answer, classLevel: q.classLevel }] : [];
-  }),
-  ...dailyQuestions.map((q) => ({ text: q.text, answer: q.sampleAnswer, classLevel: q.classLevel })),
-];
-
-const SKIP = new Set(["the", "and", "for", "are", "was", "what", "why", "how", "does", "did", "with", "that", "this", "from", "into", "when", "which", "explain", "give", "tell", "about", "can", "you", "your", "its", "has", "have", "who", "not"]);
-// words of 3 letters or more, plus short ones that hold a number (2x, 14), which carry the meaning in maths
-const wordsOf = (s: string) => (s.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => (w.length >= 3 || /\d/.test(w)) && !SKIP.has(w));
-
-export function askTutor(question: string, classLevel: 10 | 12): TutorReply {
-  const asked = new Set(wordsOf(question));
-  let best: { entry: Entry; score: number } | null = null;
-  for (const entry of pool) {
-    if (entry.classLevel !== classLevel) continue;
-    const have = new Set(wordsOf(entry.text));
-    let score = 0;
-    asked.forEach((w) => {
-      if (have.has(w)) score += 1;
-    });
-    if (score >= 2 && (!best || score > best.score)) best = { entry, score };
+export async function askTutor(question: string, classLevel: 10 | 12): Promise<TutorReply> {
+  const token = await getAccessToken();
+  if (token) {
+    const res = await apiCall<TutorReply>("/api/tutor", token, { method: "POST", body: { question, classLevel } });
+    if (res) return res;
   }
-  if (best) {
-    return {
-      matched: true,
-      text: `${best.entry.answer}\n\nThis comes from the sample question: "${best.entry.text}"`,
-    };
-  }
-  return {
-    matched: false,
-    text: "I do not have a sample answer for that yet, and the AI tutor is not connected, so I will not guess.",
-  };
+  return askTutorLocal(question, classLevel);
+}
+
+/** Saved chat for a signed-in student, or null in demo mode / offline (the component then uses localStorage). */
+export async function loadTutorHistory(classLevel: 10 | 12): Promise<{ messages: TutorHistoryMessage[]; starters: string[] } | null> {
+  const token = await getAccessToken();
+  if (!token) return null;
+  return apiCall<{ messages: TutorHistoryMessage[]; starters: string[] }>(`/api/tutor?classLevel=${classLevel}`, token);
+}
+
+export async function clearTutorHistory(): Promise<void> {
+  const token = await getAccessToken();
+  if (token) await apiCall("/api/tutor", token, { method: "DELETE" });
 }
 
 /** A few starter questions for the chat, taken from the sample bank for the chosen class. */
-export function starterQuestions(classLevel: 10 | 12, count = 3): string[] {
-  return pool.filter((e) => e.classLevel === classLevel).slice(0, count).map((e) => e.text);
-}
+export { starterQuestions };

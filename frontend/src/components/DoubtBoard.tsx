@@ -6,7 +6,7 @@ import { useSession } from "@/components/session";
 import ClassNote from "@/components/ClassNote";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { subjectById, subjects } from "@/data/content";
-import { addDoubt, DOUBT_MAX, DOUBT_MIN, loadDoubts, removeDoubt, type Doubt } from "@/lib/doubts";
+import { addDoubt, DOUBT_MAX, DOUBT_MIN, loadCachedDoubts, loadDoubts, removeDoubt, type Doubt } from "@/lib/doubts";
 
 export default function DoubtBoard() {
   const session = useSession();
@@ -18,14 +18,22 @@ export default function DoubtBoard() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [list, setList] = useState<Doubt[] | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setList(loadDoubts(session.userId));
+    let cancelled = false;
+    setList(loadCachedDoubts(session.userId)); // instant paint from this device
+    loadDoubts(session.userId)
+      .then((l) => !cancelled && setList(l))
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "Could not load your doubts."));
+    return () => {
+      cancelled = true;
+    };
   }, [session.userId]);
 
   const subject = options.find((s) => s.id === subjectId)?.id ?? options[0]?.id ?? "";
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!subject) {
       setError("There are no subjects for this class yet.");
@@ -35,17 +43,32 @@ export default function DoubtBoard() {
       setError(`Write at least ${DOUBT_MIN} characters so a teacher can understand your doubt.`);
       return;
     }
-    setList(addDoubt(session.userId, { classLevel, subjectId: subject, text }));
-    setText("");
-    setError("");
-    setSaved(true);
+    setBusy(true);
+    try {
+      setList(await addDoubt(session.userId, { classLevel, subjectId: subject, text }));
+      setText("");
+      setError("");
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save your doubt.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: string) {
+    try {
+      setList(await removeDoubt(session.userId, id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete that doubt.");
+    }
   }
 
   return (
     <div className="stack" style={{ maxWidth: 720 }}>
       <div>
         <h1 style={{ fontSize: "1.8rem" }}>Doubts</h1>
-        <p style={{ margin: 0 }}>Stuck on something? Write it down here. Doubts are saved on this device for now, and a teacher can answer them once teacher accounts are connected.</p>
+        <p style={{ margin: 0 }}>Stuck on something? Write it down here. A teacher can answer your doubts, and the answer shows up under the doubt here. If you are offline or in demo mode, doubts stay on this device.</p>
         <ClassNote classLevel={classLevel} />
       </div>
 
@@ -85,7 +108,7 @@ export default function DoubtBoard() {
           </p>
         )}
         <div className="row-between">
-          <button type="submit" className="btn btn-primary">
+          <button type="submit" className="btn btn-primary" disabled={busy}>
             Save my doubt
           </button>
           <span role="status" className="muted">
@@ -109,9 +132,14 @@ export default function DoubtBoard() {
                   <span className="muted">{new Date(d.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>
                 </div>
                 <p className="doubt-text">{d.text}</p>
+                {d.status === "answered" && d.answer && (
+                  <div className="notice" role="note">
+                    <strong>Teacher's answer:</strong> <span style={{ whiteSpace: "pre-wrap" }}>{d.answer}</span>
+                  </div>
+                )}
                 <div className="row-between">
-                  <span className="doubt-status">Open, waiting for a teacher</span>
-                  <button type="button" className="btn btn-ghost small" onClick={() => setList(removeDoubt(session.userId, d.id))}>
+                  <span className="doubt-status">{d.status === "answered" ? "Answered" : "Open, waiting for a teacher"}</span>
+                  <button type="button" className="btn btn-ghost small" onClick={() => remove(d.id)}>
                     Delete
                   </button>
                 </div>

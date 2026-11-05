@@ -6,7 +6,7 @@ import "@/styles/study-tools.css";
 import { useSession } from "@/components/session";
 import ClassNote from "@/components/ClassNote";
 import { useClassLevel } from "@/lib/useClassLevel";
-import { askTutor, starterQuestions } from "@/lib/tutor";
+import { askTutor, clearTutorHistory, loadTutorHistory, starterQuestions } from "@/lib/tutor";
 import PromptBar from "@/components/reactbits/PromptBar/PromptBar";
 
 type Msg = { id: string; from: "me" | "tutor"; text: string; matched?: boolean };
@@ -22,9 +22,12 @@ export default function TutorChat() {
   const [ready, setReady] = useState(false);
   const [thinking, setThinking] = useState(false);
   const log = useRef<HTMLDivElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [serverStarters, setServerStarters] = useState<string[] | null>(null);
+  const [error, setError] = useState("");
+  const run = useRef(0); // bumped to ignore a reply the student stopped waiting for
 
   useEffect(() => {
+    let cancelled = false;
     try {
       const raw = localStorage.getItem(key(session.userId));
       const list = raw ? (JSON.parse(raw) as Msg[]) : [];
@@ -33,7 +36,20 @@ export default function TutorChat() {
       /* start empty */
     }
     setReady(true);
-    return () => clearTimeout(timer.current);
+    // With a live session the saved chat on the server wins over this device's copy.
+    loadTutorHistory(classLevel)
+      .then((h) => {
+        if (cancelled || !h) return;
+        setMsgs(h.messages.map((m) => ({ id: m.id, from: m.from, text: m.text, matched: m.matched })));
+        setServerStarters(h.starters);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      run.current++;
+    };
+    // classLevel only picks the starter questions, so changing it should not reload the chat
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.userId]);
 
   useEffect(() => {
@@ -51,14 +67,28 @@ export default function TutorChat() {
     if (!question || thinking) return;
     setMsgs((m) => [...m, { id: makeId(), from: "me", text: question }]);
     setThinking(true);
-    timer.current = setTimeout(() => {
-      const reply = askTutor(question, classLevel);
-      setMsgs((m) => [...m, { id: makeId(), from: "tutor", text: reply.text, matched: reply.matched }]);
-      setThinking(false);
-    }, 600);
+    setError("");
+    const mine = ++run.current;
+    askTutor(question, classLevel)
+      .then((reply) => {
+        if (run.current !== mine) return;
+        setMsgs((m) => [...m, { id: makeId(), from: "tutor", text: reply.text, matched: reply.matched }]);
+      })
+      .catch((e) => {
+        if (run.current !== mine) return;
+        setError(e instanceof Error ? e.message : "The tutor could not answer. Try again.");
+      })
+      .finally(() => {
+        if (run.current === mine) setThinking(false);
+      });
   }
 
-  const starters = starterQuestions(classLevel);
+  function clearChat() {
+    setMsgs([]);
+    clearTutorHistory().catch(() => setError("Could not clear the saved chat. Try again."));
+  }
+
+  const starters = serverStarters ?? starterQuestions(classLevel);
 
   return (
     <div className="stack" style={{ maxWidth: 720 }}>
@@ -69,7 +99,7 @@ export default function TutorChat() {
       </div>
 
       <p className="notice">
-        The AI tutor is not connected yet. For now it shows the explanation of a matching sample question, and it says so when it has nothing.
+        Answers come from the AI tutor when you are signed in, and from the sample questions in demo mode or offline. The tutor says so when it has nothing, and it will not guess.
       </p>
 
       <section className="card chat" aria-label="Chat with the tutor">
@@ -87,7 +117,12 @@ export default function TutorChat() {
               )}
             </div>
           ))}
-          {thinking && <div className="bubble tutor">Looking through the sample questions...</div>}
+          {thinking && <div className="bubble tutor">Thinking...</div>}
+          {error && (
+            <div className="bubble tutor error" role="alert">
+              {error}
+            </div>
+          )}
         </div>
 
         {starters.length > 0 && (
@@ -115,7 +150,7 @@ export default function TutorChat() {
           busy={thinking}
           onSend={(text) => send(text)}
           onStop={() => {
-            clearTimeout(timer.current);
+            run.current++;
             setThinking(false);
           }}
           width={720}
@@ -126,7 +161,7 @@ export default function TutorChat() {
           className="tutor-bar"
         />
         {msgs.length > 0 && (
-          <button type="button" className="btn btn-ghost small" style={{ alignSelf: "flex-start" }} onClick={() => setMsgs([])}>
+          <button type="button" className="btn btn-ghost small" style={{ alignSelf: "flex-start" }} onClick={clearChat}>
             Clear chat
           </button>
         )}
