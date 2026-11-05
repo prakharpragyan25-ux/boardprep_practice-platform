@@ -17,6 +17,8 @@ const migrationFiles = [
   'attempts_and_progress.sql',
   'doubts_and_tutor.sql',
   'scoring_rpc.sql',
+  'security_policies.sql',
+  'doubts_and_tutor.sql'
 ];
 
 async function runMigrations() {
