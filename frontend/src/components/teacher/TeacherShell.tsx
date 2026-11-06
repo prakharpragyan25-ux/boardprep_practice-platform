@@ -1,16 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import "@/styles/teacher.css";
 import "@/styles/student-dashboard.css";
 import { useSession } from "@/components/session";
-import { CLASSES, ClassChoiceProvider, SUBJECT, useStored } from "@/components/teacher/teacher";
-import Icon from "@/components/Icon";
+import { CLASSES, ClassChoiceProvider, useStored } from "@/components/teacher/teacher";
 
 /*
  * TeacherShell provides the class selection context and top-level guard for all teacher routes.
- * On subpages, it provides the navigation back to the main dashboard and the class chips.
+ * Subpages inherit the global "Go to dashboard" back navigation from AppShell.
  */
 export default function TeacherShell({ children }: { children: React.ReactNode }) {
   const session = useSession();
@@ -31,28 +29,20 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
     <ClassChoiceProvider value={{ sel, setSel }}>
       <div className="tch">
         {!isDashboard && (
-          <div>
-            <Link href="/teacher/dashboard" className="tch-back">
-              <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
-                <Icon name="chevron" size={16} />
-              </span>
-              Back to Teacher Dashboard
-            </Link>
-            <div className="tch-chips-bar" style={{ marginTop: "0.5rem" }}>
-              <span className="tch-chips-tag">Filter by class:</span>
-              <div className="tch-chips" role="group" aria-label="Choose a class to filter">
-                {[{ id: "all", name: "All classes" }, ...CLASSES].map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className="tch-chip"
-                    aria-pressed={sel === c.id}
-                    onClick={() => setSel(c.id)}
-                  >
-                    {c.name}
-                  </button>
-                ))}
-              </div>
+          <div className="tch-chips-bar" style={{ marginBottom: "0.5rem" }}>
+            <span className="tch-chips-tag">Filter by class:</span>
+            <div className="tch-chips" role="group" aria-label="Choose a class to filter">
+              {[{ id: "all", name: "All classes" }, ...CLASSES].map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="tch-chip"
+                  aria-pressed={sel === c.id}
+                  onClick={() => setSel(c.id)}
+                >
+                  {c.name}
+                </button>
+              ))}
             </div>
           </div>
         )}

@@ -10,7 +10,7 @@ const items: Record<AppRole, { href: string; label: string }[]> = {
     { href: "/student/results", label: "My results" },
   ],
   teacher: [
-    { href: "/teacher/dashboard", label: "Teacher Dashboard" },
+    { href: "/teacher/dashboard", label: "Dashboard" },
     { href: "/teacher/qotd", label: "Question of the Day" },
     { href: "/teacher/reports", label: "Who did what" },
     { href: "/teacher/doubts", label: "Doubts" },
@@ -18,7 +18,7 @@ const items: Record<AppRole, { href: string; label: string }[]> = {
   ],
   admin: [
     { href: "/student/admin", label: "Admin: doubts" },
-    { href: "/teacher/dashboard", label: "Teacher dashboard" },
+    { href: "/teacher/dashboard", label: "Dashboard" },
   ],
 };
 
@@ -68,7 +68,7 @@ export default function AvatarMenu({ name, role, admin, onLogout }: { name: stri
             ...(admin && role !== "admin"
               ? [
                   { href: "/student/admin", label: "Admin: doubts" },
-                  { href: "/teacher/dashboard", label: "Teacher dashboard" },
+                  { href: "/teacher/dashboard", label: "Dashboard" },
                 ]
               : []),
           ].map((i) => (

@@ -75,7 +75,7 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
     <SessionContext.Provider value={session}>
       <div className="app">
         <header className="topbar">
-          <Link href={dashboardPath} className="logo-link" aria-label={`BoardPrep, back to ${role === "student" ? "Study" : "Dashboard"}`}>
+          <Link href={dashboardPath} className="logo-link" aria-label={`BoardPrep, back to ${role === "student" ? "Study" : "dashboard"}`}>
             <Logo />
           </Link>
           <div className="top-right">
@@ -92,7 +92,7 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
                 <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
                   <Icon name="chevron" size={16} />
                 </span>
-                Back to {role === "student" ? "Study" : "Dashboard"}
+                Go to {role === "student" ? "Study" : "dashboard"}
               </Link>
             )}
             {children}
