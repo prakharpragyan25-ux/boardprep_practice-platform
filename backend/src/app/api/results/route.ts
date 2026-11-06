@@ -1,0 +1,9 @@
+import { handleResults } from "@/functions/mocks";
+import { toBackendRequest, toNextResponse } from "@/lib/nextAdapter";
+
+export const dynamic = "force-dynamic";
+
+const run = async (req: Request) => toNextResponse(await handleResults(await toBackendRequest(req)));
+
+export const GET = run;
+export const POST = run;

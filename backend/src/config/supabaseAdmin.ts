@@ -56,3 +56,5 @@ export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUs
     role: (profile?.role as "student" | "admin") ?? "student",
   };
 }
+
+export const supabaseIsConfigured = backendSupabaseConfigured;

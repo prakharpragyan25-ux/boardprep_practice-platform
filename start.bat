@@ -74,6 +74,9 @@ if defined NEWENV (
   echo.
 )
 
+rem ---- 3b. Auto-restore mock branch files if needed and patch TS2677 in mockService.ts
+node "%~dp0database\fix-types.mjs"
+
 rem ---- 4. Local admin shortcut: typing 009 in the email box opens the admin screens (only on your own computer).
 set NEXT_PUBLIC_DEV_LOGIN=1
 
