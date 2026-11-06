@@ -1,13 +1,14 @@
 {
   "name": "boardprep-database",
   "private": true,
-  "type": "module",
-  "description": "Runs the SQL migrations on your Supabase database. Run it by hand: npm run migrate",
+  "description": "Runs the SQL files in migrations/, policies/ and seeds/ against DATABASE_URL.",
   "scripts": {
-    "migrate": "node migrate.mjs"
+    "migrate": "node migrate.mjs",
+    "policies": "node policies.mjs",
+    "seed": "node seed.mjs"
   },
   "dependencies": {
-    "dotenv": "^17.2.0",
-    "pg": "^8.16.0"
+    "dotenv": "^16.4.5",
+    "pg": "^8.13.0"
   }
 }

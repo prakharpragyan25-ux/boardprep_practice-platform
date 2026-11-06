@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# BoardPrep launcher and one-time setup for Mac and Linux. Run:  bash start.sh
-#   First run:  checks Node.js, installs every package, creates the two key files, builds, starts.
-#   Later runs: installs only what changed (fast), builds, starts.
-#   bash start.sh dev   developer mode: reloads on every save but is slower.
-# It starts two servers: the website at http://localhost:3000 and the API at http://localhost:4000.
-set -e
-cd "$(dirname "$0")"
+# ./start.sh       sets up the database, builds the real site once, then runs it (fast).
+# ./start.sh dev   same, but runs the development version, which reloads on every save but is slower.
+# SKIP_DB=1 ./start.sh   skips the database step.
+ROOT="$(cd "$(dirname "$0")" && pwd)"
 
 # 1. Node.js 20 or newer
 if ! command -v node >/dev/null 2>&1; then
@@ -17,27 +14,32 @@ if [ "$(node -p "process.versions.node.split('.')[0]")" -lt 20 ]; then
   exit 1
 fi
 
-# 2. Install the packages of every part. Fast when nothing changed.
-for part in frontend backend database; do
-  if [ -f "$part/package.json" ]; then
-    echo "Installing packages for $part ..."
-    (cd "$part" && npm install --no-audit --no-fund)
+# ---- Database: run the .mjs scripts in database/ (needs DATABASE_URL in .env at the project root)
+if [ -z "$SKIP_DB" ]; then
+  cd "$ROOT/database" || exit 1
+  if [ ! -d node_modules ]; then
+    echo "Installing database packages..."
+    npm install --no-audit --no-fund || { echo "Database package install failed."; exit 1; }
   fi
-done
+  for script in migrate policies seed; do
+    echo "[database] node $script.mjs"
+    node "$script.mjs"
+    code=$?
+    if [ "$code" -eq 2 ]; then
+      echo "[database] No DATABASE_URL, so the database step is skipped. Starting the app anyway."
+      break
+    elif [ "$code" -ne 0 ]; then
+      echo "[database] $script.mjs failed. Fix the error above, or run SKIP_DB=1 ./start.sh to skip the database step."
+      exit 1
+    fi
+  done
+fi
 
-# 3. First run: create the two key files from their examples, so you only have to fill in the values.
-NEW=""
-for part in frontend backend; do
-  if [ ! -f "$part/.env.local" ]; then
-    cp "$part/.env.example" "$part/.env.local"
-    NEW=1
-  fi
-done
-if [ -n "$NEW" ]; then
-  echo
-  echo "Created frontend/.env.local and backend/.env.local. Open them and fill in your keys."
-  echo "Without them the site starts, but sign-in will say it is not connected."
-  echo
+# ---- App
+cd "$ROOT/frontend" || exit 1
+if [ ! -d node_modules ]; then
+  echo "Installing packages. This takes a few minutes the first time."
+  npm install
 fi
 
 # 4. Local admin shortcut (009 in the email box). Only on your own computer.

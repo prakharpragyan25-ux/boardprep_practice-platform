@@ -43,7 +43,9 @@ The browser only ever talks to the website. The website passes `/api` calls on t
 | `docs/` | Product, architecture, security, API and contributing notes. |
 | `start.bat`, `start.sh` | The one-time setup and launcher. |
 
-## What students can do
+Both launchers first run `database/migrate.mjs`, `policies.mjs` and `seed.mjs` (each SQL file runs once and is remembered). They need `DATABASE_URL` in a `.env` file at the project root; without it the database step is skipped and the app still starts. Set `SKIP_DB=1` to skip it on purpose.
+
+The first start builds the real site (about a minute), then runs it fast. To work on the code with reload on every save, run `start.bat dev` (or `bash start.sh dev`).
 
 - Sign in with an email code (no password)
 - Previous-year papers in year folders, opened as a PDF
