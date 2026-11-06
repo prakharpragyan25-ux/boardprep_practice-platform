@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { burst, gsap, prefersReducedMotion } from "@/lib/fx";
 import GsapNumber from "@/components/GsapNumber";
 
-/* Result banner in Street style: "Mission passed" at 60 percent or more, "Try again" below. The word slams in with GSAP,
+/* Result banner: "Well done" at 60 percent or more, "Keep practising" below. The word slams in with GSAP,
    the stars pop one by one, and a pass throws confetti. */
 export default function MissionBanner({ percentage }: { percentage: number }) {
   const root = useRef<HTMLDivElement>(null);
@@ -30,7 +30,7 @@ export default function MissionBanner({ percentage }: { percentage: number }) {
   return (
     <div className={`mission ${pass ? "pass" : "retry"}`} ref={root} role="status">
       <div>
-        <p className="mission-word">{pass ? "Mission passed" : "Try again"}</p>
+        <p className="mission-word">{pass ? "Well done" : "Keep practising"}</p>
         <p className="mission-sub">
           You scored <strong><GsapNumber to={percentage} suffix=" percent" /></strong>.{pass ? " Nice work." : " Revise the weak topics and go again."}
         </p>

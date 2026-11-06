@@ -1,23 +1,19 @@
-import path from "path";
 import type { NextConfig } from "next";
 
-const frontendDir = process.cwd();
-const supabasePkg = path.join(frontendDir, "node_modules", "@supabase", "supabase-js");
+// The API server lives in backend/ (its own Next.js app). The website forwards every /api call to it,
+// so the browser only ever talks to one address and cookies work without any extra setup.
+// Its keys are read from frontend/.env.local by Next.js itself.
+const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4000";
 
 const nextConfig: NextConfig = {
-  // Server logic lives in ../backend/src and is imported as @backend/*. Both bundlers need to be told it is
-  // allowed to read outside frontend/ and where to find packages for those files.
-  turbopack: {
-    root: path.join(frontendDir, ".."),
-    resolveAlias: { "@supabase/supabase-js": "./node_modules/@supabase/supabase-js" },
-  },
-  webpack(config) {
-    config.resolve.alias = { ...config.resolve.alias, "@supabase/supabase-js": supabasePkg };
-    return config;
+  // no Next.js badge in the corner of the screen while developing
+  devIndicators: false,
+  poweredByHeader: false,
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${BACKEND_URL}/api/:path*` }];
   },
   // Smaller pages: these packages are imported by name, so only the parts that are used are shipped.
   experimental: {
-    externalDir: true,
     optimizePackageImports: ["gsap", "motion"],
   },
   // Images in /public never change under the same name, so browsers may keep them for a week.

@@ -7,6 +7,7 @@ import { refreshSession, signOut } from "@/lib/auth";
 import type { AppRole, AppSession } from "@/lib/types";
 import Icon from "@/components/Icon";
 import ResumeBar from "@/components/ResumeBar";
+import AskAiDock from "@/components/AskAiDock";
 import AvatarMenu from "@/components/AvatarMenu";
 import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
@@ -88,6 +89,7 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
             )}
             {children}
           </main>
+          <AskAiDock />
         </div>
 
 

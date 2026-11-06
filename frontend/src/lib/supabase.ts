@@ -15,7 +15,7 @@ let clientInstance: SupabaseClient | null = null;
 function getClient(): SupabaseClient {
   if (!supabaseConfigured) {
     throw new Error(
-      "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to frontend/.env.local."
+      "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to frontend/.env.local (copy frontend/.env.example)."
     );
   }
   clientInstance ??= createClient(url, anonKey, {
@@ -36,6 +36,8 @@ function supabaseFn(): SupabaseClient {
 // Proxy allowing both `supabase()` AND `supabase.auth`, `supabase.from()`, etc.
 export const supabase = new Proxy(supabaseFn, {
   get(_target, prop) {
+    // React and the bundler peek at exports (for example "$$typeof"); never throw for that when Supabase is not set up
+    if (!supabaseConfigured) return undefined;
     const instance = getClient();
     const value = (instance as any)[prop];
     return typeof value === "function" ? value.bind(instance) : value;

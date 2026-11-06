@@ -50,7 +50,7 @@ export default function AvatarMenu({ name, role, admin, onLogout }: { name: stri
             <strong style={{ color: "var(--ink)" }}>{name}</strong>
             <span className="muted" style={{ textTransform: "capitalize" }}>{admin ? "admin" : role}</span>
           </div>
-          {items[role].map((i) => (
+          {[...items[role], ...(admin ? [{ href: "/student/admin", label: "Admin: doubts" }, { href: "/student/teacher", label: "Teacher dashboard (preview)" }] : [])].map((i) => (
             <Link key={i.href} href={i.href} role="menuitem" onClick={() => setOpen(false)}>
               {i.label}
             </Link>
