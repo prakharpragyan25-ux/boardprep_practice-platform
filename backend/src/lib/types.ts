@@ -18,6 +18,7 @@ export type Question = {
   classLevel: 10 | 12;
   subjectId: string;
   chapterId: string;
+  chapterName?: string;
   type: QuestionType;
   text: string;
   marks: number;
@@ -45,19 +46,26 @@ export type Test = {
   title: string;
   classLevel: 10 | 12;
   subjectId: string;
+  subjectName?: string;
   type: "mock" | "revision";
   durationMinutes: number;
   questionIds: string[];
+  totalMarks?: number;
+  questions?: Question[];
 };
 
 export type QuestionResult = {
   questionId: string;
+  text?: string;
+  chapterId?: string;
+  chapterName?: string;
   answered: boolean;
   correct: boolean;
   earned: number;
   marks: number;
   given: string;
   expected: string;
+  explanation?: string;
   simulated: boolean;
 };
 

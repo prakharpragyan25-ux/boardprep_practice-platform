@@ -8,20 +8,49 @@ import ClassNote from "@/components/ClassNote";
 import MockFolders from "@/components/MockFolders";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
-import { subjectById, testMarks, tests } from "@/data/content";
-import type { Attempt } from "@/lib/types";
+import { subjectById, testMarks, tests as sampleTests } from "@/data/content";
+import { fetchMocks } from "@/lib/mocks";
+import type { Attempt, Test } from "@/lib/types";
 
 export default function TestList({ type }: { type: "mock" | "revision" }) {
   const session = useSession();
   const [classLevel] = useClassLevel();
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
+  const [list, setList] = useState<Test[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setAttempts(loadAttempts(session.userId));
   }, [session.userId]);
 
-  const list = tests.filter((t) => t.type === type && t.classLevel === classLevel);
+  useEffect(() => {
+    let active = true;
+    fetchMocks({ classLevel, type })
+      .then((data) => {
+        if (!active) return;
+        if (data.tests && data.tests.length > 0) {
+          setList(data.tests);
+        } else {
+          setList(sampleTests.filter((t) => t.type === type && t.classLevel === classLevel));
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setList(sampleTests.filter((t) => t.type === type && t.classLevel === classLevel));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [classLevel, type]);
+
   const noun = type === "mock" ? "Mock tests" : "Revision tests";
+
+  if (loading) {
+    return <div className="skeleton" style={{ height: 240 }} aria-busy="true" />;
+  }
 
   return (
     <div className="stack">
@@ -54,11 +83,11 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
               <li key={t.id} className={`card tinted has-doodle a-sand`}>
                 <CardDoodle name="bulb" />
                 <p className="label">
-                  Class {t.classLevel}, {subjectById(t.subjectId)?.name}
+                  Class {t.classLevel}, {t.subjectName ?? subjectById(t.subjectId)?.name}
                 </p>
                 <h3>{t.title}</h3>
                 <p className="muted">
-                  {t.questionIds.length} questions, {testMarks(t)} marks, {t.durationMinutes} minutes
+                  {t.questionIds?.length ?? 0} questions, {t.totalMarks ?? testMarks(t)} marks, {t.durationMinutes} minutes
                 </p>
                 {last && (
                   <p className="muted">

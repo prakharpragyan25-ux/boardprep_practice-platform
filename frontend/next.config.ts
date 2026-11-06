@@ -6,6 +6,9 @@ import type { NextConfig } from "next";
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:4000";
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    root: import.meta.dirname,
+  },
   // no Next.js badge in the corner of the screen while developing
   devIndicators: false,
   poweredByHeader: false,
