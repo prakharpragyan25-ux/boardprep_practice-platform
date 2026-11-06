@@ -147,4 +147,4 @@ exit /b 0
 :apiport
 echo Port 4000 is already in use, and the API needs it. Close the other app, or an old BoardPrep API window, and run this again.
 pause
-exit /b 1
+exit /b 1 
