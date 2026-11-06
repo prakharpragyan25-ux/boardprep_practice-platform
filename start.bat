@@ -1,7 +1,7 @@
 @echo off
 setlocal
 title BoardPrep
-set "ROOT=%~dp0"
+cd /d "%~dp0"
 
 rem ==================================================================================
 rem  BoardPrep launcher and one-time setup. Double-click it. It is the only file you need.
@@ -42,48 +42,36 @@ for %%D in (frontend backend database) do call :install %%D
 if errorlevel 1 goto installfailed
 goto envfiles
 
-rem ---- 1b. Database: run the .mjs scripts in database\ (needs DATABASE_URL in .env at the project root).
-rem          Set SKIP_DB=1 to skip this step.
-if defined SKIP_DB goto afterdb
-pushd "%ROOT%database"
-if not exist node_modules (
-  echo Installing database packages...
-  call npm install --no-audit --no-fund
-  if errorlevel 1 (
-    echo Database package install failed. Check your internet connection and run this file again.
-    popd
-    pause
-    exit /b 1
-  )
-)
-for %%S in (migrate policies seed) do (
-  echo [database] node %%S.mjs
-  node %%S.mjs
-  if errorlevel 2 (
-    echo [database] No DATABASE_URL, so the database step is skipped. Starting the app anyway.
-    goto dbdone
-  )
-  if errorlevel 1 (
-    echo [database] %%S.mjs failed. Fix the error above, or set SKIP_DB=1 to skip the database step.
-    popd
-    pause
-    exit /b 1
-  )
-)
-:dbdone
+:install
+if not exist "%~dp0%1\package.json" exit /b 0
+echo Installing packages for %1 ...
+pushd "%~dp0%1"
+call npm install --no-audit --no-fund
+set RESULT=%errorlevel%
 popd
-:afterdb
-cd /d "%ROOT%frontend"
+exit /b %RESULT%
 
-rem ---- 2. First run only: download the packages the app needs (a few minutes)
-if not exist node_modules (
-  echo Installing packages. This takes a few minutes the first time.
-  call npm install
-  if errorlevel 1 (
-    echo Package install failed. Check your internet connection and run this file again.
-    pause
-    exit /b 1
-  )
+:installfailed
+echo Package install failed. Check your internet connection and run this file again.
+pause
+exit /b 1
+
+rem ---- 3. First run: create the two key files from their examples, so you only have to fill in the values.
+:envfiles
+set NEWENV=
+if not exist "frontend\.env.local" (
+  copy "frontend\.env.example" "frontend\.env.local" >nul
+  set NEWENV=1
+)
+if not exist "backend\.env.local" (
+  copy "backend\.env.example" "backend\.env.local" >nul
+  set NEWENV=1
+)
+if defined NEWENV (
+  echo.
+  echo  Created frontend\.env.local and backend\.env.local. Open them and fill in your keys.
+  echo  Without them the site starts, but sign-in will say it is not connected.
+  echo.
 )
 
 rem ---- 4. Local admin shortcut: typing 009 in the email box opens the admin screens (only on your own computer).
