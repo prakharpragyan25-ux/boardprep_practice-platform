@@ -2,8 +2,8 @@
    text easier to read, and the page kinder to people who ask for more contrast or less motion and transparency. */
 
 /* Controls: Apple asks for a 44 by 44 point target on touch. The look stays the same; an invisible padding grows the tap area. */
-.avatar, .orb, .theme-switch, .squish-switch { position: relative; }
-.avatar::after, .orb::after, .theme-switch::after { content: ""; position: absolute; inset: -8px; }
+.avatar, .orb { position: relative; }
+.avatar::after, .orb::after { content: ""; position: absolute; inset: -8px; }
 .theme-switch { min-height: 44px; }
 
 /* Text: nothing under 11 points. */

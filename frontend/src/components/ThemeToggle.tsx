@@ -24,7 +24,13 @@ export default function ThemeToggle() {
   }
 
   return (
-    <span className="theme-switch" title={light ? "Light theme" : "Dark theme"}>
+    <span
+      className="theme-switch"
+      title={light ? "Light theme" : "Dark theme"}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) change(!light);
+      }}
+    >
       <SquishSwitch
         checked={light}
         onChange={change}
