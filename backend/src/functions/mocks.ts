@@ -32,8 +32,10 @@ export async function handleMocks(req: BackendRequest): Promise<BackendResponse>
     const classLevel = rawClass === 10 || rawClass === 12 ? rawClass : undefined;
     const rawType = req.query?.type;
     const type = rawType === "mock" || rawType === "revision" ? rawType : undefined;
+    const subjectId = req.query?.subjectId?.trim() || undefined;
+
     const [tests, subjects] = await Promise.all([
-      listMocks({ classLevel, type }),
+      listMocks({ classLevel, type, subjectId }),
       listSubjects(),
     ]);
 
@@ -122,7 +124,7 @@ export async function handleResultById(req: BackendRequest, attemptIdParam?: str
     const user = await authenticate(req);
     const attemptId = (attemptIdParam ?? req.query?.attemptId)?.trim();
     if (!attemptId) return fail(400, "Attempt ID is required.");
-    const attempt = await getAttemptById(attemptId);
+    const attempt = await getAttemptById(user.userId, attemptId, user.role === "admin");
     return ok({ attempt });
   } catch (err) {
     return toResponse(err);
