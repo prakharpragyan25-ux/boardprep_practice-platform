@@ -1,4 +1,4 @@
-import { getSupabaseAdmin, HttpError, backendSupabaseConfigured as supabaseIsConfigured } from "../config/supabaseAdmin";
+import { getSupabaseAdmin, HttpError, supabaseIsConfigured } from "../config/supabaseAdmin";
 import {
   chapterName as sampleChapterName,
   questionById as sampleQuestionById,
@@ -47,11 +47,13 @@ function stripAnswerKey(q: Question): Question {
 export async function listTests(filters?: {
   classLevel?: 10 | 12;
   type?: "mock" | "revision";
+  subjectId?: string;
 }): Promise<Test[]> {
-  if (!backendSupabaseConfigured as supabaseIsConfigured()) {
+  if (!supabaseIsConfigured) {
     return sampleTests
       .filter((t) => !filters?.classLevel || t.classLevel === filters.classLevel)
       .filter((t) => !filters?.type || t.type === filters.type)
+      .filter((t) => !filters?.subjectId || t.subjectId === filters.subjectId)
       .map((t) => {
         const qs = t.questionIds
           .map((id) => sampleQuestionById(id))
@@ -73,14 +75,16 @@ export async function listTests(filters?: {
     .eq("is_published", true)
     .order("created_at", { ascending: true });
 
-  if (filters?.classLevel) query = query.eq("class_level", filters.classLevel);
-  if (filters?.type) query = query.eq("type", filters.type);
+  if (filters?.classLevel !== undefined) query = query.eq("class_level", filters.classLevel);
+  if (filters?.type !== undefined) query = query.eq("type", filters.type);
+  if (filters?.subjectId !== undefined) query = query.eq("subject_id", filters.subjectId);
 
   const { data: testRows, error: testErr } = await query;
   if (testErr) throw testErr;
-  if (!testRows || testRows.length === 0) return [];
+  const rows = testRows ?? [];
+  if (rows.length === 0) return [];
 
-  const testIds = testRows.map((t) => String(t.id));
+  const testIds = rows.map((t) => String(t.id));
   const { data: tqRows, error: tqErr } = await db
     .from("test_questions")
     .select("test_id, question_id, question_order")
@@ -126,7 +130,7 @@ export async function listTests(filters?: {
     }
   }
 
-  return testRows.map((row) => {
+  return rows.map((row) => {
     const tId = String(row.id);
     const orderedIds = (tqRows ?? [])
       .filter((r) => String(r.test_id) === tId)
@@ -155,7 +159,7 @@ export async function listTests(filters?: {
 
 /** Fetch a single test by ID with its ordered questions (without answer keys). */
 export async function getTestById(testId: string): Promise<Test> {
-  if (!backendSupabaseConfigured as supabaseIsConfigured()) {
+  if (!supabaseIsConfigured) {
     const sample = sampleTests.find((t) => t.id === testId);
     if (!sample) throw new HttpError(404, "Test not found.");
     const questions: Question[] = sample.questionIds
@@ -248,7 +252,7 @@ export async function submitTestAttempt(
   testId: string,
   answers: Record<string, string>
 ): Promise<Attempt> {
-  if (!backendSupabaseConfigured as supabaseIsConfigured()) {
+  if (!supabaseIsConfigured) {
     const sample = sampleTests.find((t) => t.id === testId);
     if (!sample) throw new HttpError(404, "Test not found.");
     const orderedQIds = sample.questionIds;
@@ -348,9 +352,10 @@ export async function submitTestAttempt(
     .eq("test_id", testId)
     .order("question_order", { ascending: true });
   if (tqErr) throw tqErr;
-  if (!tqRows || tqRows.length === 0) throw new HttpError(404, "Test questions not found.");
+  const tqList = tqRows ?? [];
+  if (tqList.length === 0) throw new HttpError(404, "Test questions not found.");
 
-  const orderedQIds = tqRows.map((r) => String(r.question_id));
+  const orderedQIds = tqList.map((r) => String(r.question_id));
   const { data: qRows, error: qErr } = await db
     .from("questions")
     .select("id, chapter_id, type, text, marks, options")
@@ -470,6 +475,7 @@ export async function submitTestAttempt(
     .select("id, submitted_at")
     .single();
   if (insErr) throw insErr;
+  if (!attemptRow) throw new HttpError(500, "Could not save attempt.");
 
   const attemptId = String(attemptRow.id);
   if (items.length > 0) {
@@ -508,7 +514,6 @@ export async function submitTestAttempt(
   };
 }
 
-
 // --- Auto-patched mock API exports ---
 export const listMocks = listTests;
 
@@ -516,16 +521,41 @@ export const getMockById = getTestById;
 
 export const submitMockAttempt = submitTestAttempt;
 
-export async function getAttemptById(attemptId: string) {
+export async function getAttemptById(
+  userIdOrAttemptId: string,
+  attemptIdOrIsAdmin?: string | boolean,
+  isAdmin: boolean = false
+) {
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase.from("test_attempts").select("*, test:tests(*)").eq("id", attemptId).single();
+  let attemptId: string;
+  let userId: string | undefined;
+  let admin = false;
+
+  if (typeof attemptIdOrIsAdmin === "string") {
+    userId = userIdOrAttemptId;
+    attemptId = attemptIdOrIsAdmin;
+    admin = Boolean(isAdmin);
+  } else {
+    attemptId = userIdOrAttemptId;
+    admin = Boolean(attemptIdOrIsAdmin);
+  }
+
+  let query = supabase.from("test_attempts").select("*, test:tests(*)").eq("id", attemptId);
+  if (!admin && userId) {
+    query = query.eq("student_id", userId);
+  }
+  const { data, error } = await query.single();
   if (error || !data) throw new HttpError(404, "Attempt not found");
   return data;
 }
 
 export async function listAttempts(userId: string, testId?: string) {
   const supabase = getSupabaseAdmin();
-  let query = supabase.from("test_attempts").select("id, test_id, score, max_score, created_at, completed_at").eq("user_id", userId).order("created_at", { ascending: false });
+  let query = supabase
+    .from("test_attempts")
+    .select("id, test_id, earned_marks, total_marks, percentage, correct_count, incorrect_count, unanswered_count, topic_breakdown, submitted_at")
+    .eq("student_id", userId)
+    .order("submitted_at", { ascending: false });
   if (testId) query = query.eq("test_id", testId);
   const { data, error } = await query;
   if (error) throw new HttpError(500, error.message);
@@ -541,17 +571,31 @@ export async function listSubjects() {
 
 export async function getTestProgress(userId: string, testId: string) {
   const supabase = getSupabaseAdmin();
-  const { data } = await supabase.from("test_progress").select("answers, current_question_index, updated_at").eq("user_id", userId).eq("test_id", testId).maybeSingle();
+  const { data } = await supabase
+    .from("test_progress")
+    .select("answers, current_question_index, updated_at")
+    .eq("student_id", userId)
+    .eq("test_id", testId)
+    .maybeSingle();
   return data ?? null;
 }
 
-export async function saveTestProgress(userId: string, testId: string, progress: any) {
+export async function saveTestProgress(
+  userId: string,
+  testIdOrProgress: string | Record<string, any>,
+  progressPayload?: any
+) {
   const supabase = getSupabaseAdmin();
+  const testId = typeof testIdOrProgress === "string"
+    ? testIdOrProgress
+    : String(testIdOrProgress?.testId ?? "");
+  const progress = typeof testIdOrProgress === "string" ? progressPayload : testIdOrProgress;
+
   const { error } = await supabase.from("test_progress").upsert({
-    user_id: userId,
+    student_id: userId,
     test_id: testId,
     answers: progress?.answers ?? {},
-    current_question_index: progress?.currentQuestionIndex ?? 0,
+    current_question_index: progress?.currentQuestionIndex ?? progress?.current_question_index ?? progress?.index ?? 0,
     updated_at: new Date().toISOString(),
   });
   if (error) throw new HttpError(500, error.message);
@@ -560,14 +604,146 @@ export async function saveTestProgress(userId: string, testId: string, progress:
 
 export async function clearTestProgress(userId: string, testId: string) {
   const supabase = getSupabaseAdmin();
-  const { error } = await supabase.from("test_progress").delete().eq("user_id", userId).eq("test_id", testId);
+  const { error } = await supabase
+    .from("test_progress")
+    .delete()
+    .eq("student_id", userId)
+    .eq("test_id", testId);
   if (error) throw new HttpError(500, error.message);
   return { success: true };
 }
 
-export function validateSubmissionInput(input: any) {
+export function validateSubmissionInput(input: any):
+  | { ok: true; testId: string; answers: Record<string, string> }
+  | { ok: false; error: string } {
   if (!input || typeof input !== "object") {
-    throw new HttpError(400, "Invalid submission payload");
+    return { ok: false, error: "Invalid submission payload." };
   }
-  return input;
+  const testId = typeof input.testId === "string" ? input.testId.trim() : "";
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidRegex.test(testId) && !testId.startsWith("sample-") && !testId.startsWith("test-")) {
+    return { ok: false, error: "Valid testId is required." };
+  }
+  if (!input.answers || typeof input.answers !== "object" || Array.isArray(input.answers)) {
+    return { ok: false, error: "Answers map is required." };
+  }
+  const answers: Record<string, string> = {};
+  for (const [k, v] of Object.entries(input.answers)) {
+    if (typeof v === "string") answers[k] = v;
+    else if (typeof v === "number" || typeof v === "boolean") answers[k] = String(v);
+  }
+  return { ok: true, testId, answers };
+}
+
+export type AnswerKeyRecord = {
+  questionId: string;
+  correctOptionIndex: number | null;
+  keywords: string[];
+  sampleAnswer: string | null;
+  explanation: string | null;
+};
+
+export function scoreQuestionPure(
+  q: Question,
+  ans: AnswerKeyRecord | undefined,
+  rawGiven: string | undefined
+): QuestionResult {
+  const options = q.options ?? [];
+  const marks = q.marks ?? 1;
+  const chapterId = q.chapterId;
+  const chapterName = q.chapterName ?? sampleChapterName(chapterId);
+  const answered = rawGiven !== undefined && String(rawGiven).trim() !== "";
+
+  let correct = false;
+  let expected = "";
+  let given = "";
+
+  if (q.type === "mcq") {
+    const correctIdx = typeof ans?.correctOptionIndex === "number" ? ans.correctOptionIndex : (q.correctOptionIndex ?? -1);
+    expected = options[correctIdx] ?? "";
+    if (answered) {
+      const asIdx = Number(rawGiven);
+      if (!Number.isNaN(asIdx) && options[asIdx] !== undefined) {
+        given = options[asIdx];
+        correct = asIdx === correctIdx;
+      } else {
+        given = String(rawGiven).trim();
+        correct = given === expected;
+      }
+    }
+  } else {
+    expected = ans?.sampleAnswer ?? q.sampleAnswer ?? "";
+    const kw = ans?.keywords ?? q.keywords ?? [];
+    if (answered) {
+      given = String(rawGiven).trim();
+      correct = matchesKeywords(given, kw);
+    }
+  }
+
+  return {
+    questionId: q.id,
+    text: q.text,
+    chapterId,
+    chapterName,
+    answered,
+    correct,
+    earned: correct ? marks : 0,
+    marks,
+    given,
+    expected,
+    explanation: ans?.explanation ?? q.explanation,
+    simulated: q.type === "short-answer",
+  };
+}
+
+export function scoreAttemptPure(
+  questions: Question[],
+  answerKeys: Map<string, AnswerKeyRecord>,
+  answers: Record<string, string>,
+  chapterNames?: Map<string, string>
+): ScoreResult {
+  const items: QuestionResult[] = questions.map((q) => {
+    const item = scoreQuestionPure(q, answerKeys.get(q.id), answers[q.id]);
+    if (chapterNames && q.chapterId && chapterNames.has(q.chapterId)) {
+      item.chapterName = chapterNames.get(q.chapterId);
+    }
+    return item;
+  });
+
+  const earned = items.reduce((sum, i) => sum + i.earned, 0);
+  const total = items.reduce((sum, i) => sum + i.marks, 0);
+  const percentage = total === 0 ? 0 : Math.round((earned / total) * 100);
+  const correct = items.filter((i) => i.correct).length;
+  const incorrect = items.filter((i) => i.answered && !i.correct).length;
+  const unanswered = items.filter((i) => !i.answered).length;
+
+  const byChapter = new Map<string, TopicResult>();
+  for (const item of items) {
+    const chId = item.chapterId ?? "general";
+    const row = byChapter.get(chId) ?? {
+      chapterId: chId,
+      name: item.chapterName ?? sampleChapterName(chId),
+      earned: 0,
+      total: 0,
+      percentage: 0,
+    };
+    row.earned += item.earned;
+    row.total += item.marks;
+    byChapter.set(chId, row);
+  }
+  const topics = [...byChapter.values()].map((t) => ({
+    ...t,
+    percentage: t.total === 0 ? 0 : Math.round((t.earned / t.total) * 100),
+  }));
+
+  return {
+    earned,
+    total,
+    percentage,
+    correct,
+    incorrect,
+    unanswered,
+    items,
+    topics,
+  };
 }

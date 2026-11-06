@@ -8,6 +8,7 @@ import { scoreAttempt } from "@/lib/scoring";
 import { saveAttempt } from "@/lib/store";
 import { clearProgress, loadProgress, saveProgress } from "@/lib/progress";
 import type { Question, Test } from "@/lib/types";
+import { submitMockTest } from "@/lib/mocks";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const clock = (s: number) => `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
@@ -45,9 +46,18 @@ export default function TestRunner({ test }: { test: Test }) {
     }
   }, [session.userId, test.id, test.questionIds.length]);
 
-  const submit = useCallback(() => {
-    if (done.current) return; // never create two results for one attempt
-    done.current = true;
+  const submit = useCallback(async () => {
+  if (done.current) return;
+  done.current = true;
+
+  try {
+    // Submit to the backend API -> writes to Supabase public.test_attempts
+    const attempt = await submitMockTest(test.id, answersRef.current);
+    saveAttempt(session.userId, attempt);
+    clearProgress(session.userId);
+    router.replace(`/student/results/${attempt.id}`);
+  } catch (err) {
+    console.warn("Backend submit failed, falling back to local store:", err);
     const result = scoreAttempt(qs, answersRef.current);
     const id = `a${Date.now()}`;
     saveAttempt(session.userId, {
@@ -59,8 +69,8 @@ export default function TestRunner({ test }: { test: Test }) {
     });
     clearProgress(session.userId);
     router.replace(`/student/results/${id}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router, session.userId, test.id]);
+  }
+}, [router, session.userId, test.id, qs]);
 
   useEffect(() => {
     if (phase !== "running") return;

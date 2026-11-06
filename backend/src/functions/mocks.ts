@@ -32,10 +32,8 @@ export async function handleMocks(req: BackendRequest): Promise<BackendResponse>
     const classLevel = rawClass === 10 || rawClass === 12 ? rawClass : undefined;
     const rawType = req.query?.type;
     const type = rawType === "mock" || rawType === "revision" ? rawType : undefined;
-    const subjectId = req.query?.subjectId?.trim() || undefined;
-
     const [tests, subjects] = await Promise.all([
-      listMocks({ classLevel, type, subjectId }),
+      listMocks({ classLevel, type }),
       listSubjects(),
     ]);
 
@@ -52,7 +50,8 @@ export async function handleMocks(req: BackendRequest): Promise<BackendResponse>
 export async function handleMockById(req: BackendRequest, testIdParam?: string): Promise<BackendResponse> {
   try {
     if (req.method !== "GET") return fail(405, "Method not allowed.");
-    const testId = testIdParam ?? req.query?.testId;
+    const testId = (testIdParam ?? req.query?.testId)?.trim();
+    if (!testId) return fail(400, "Test ID is required.");
     const test = await getMockById(testId);
     return ok({ test });
   } catch (err) {
@@ -121,8 +120,9 @@ export async function handleResultById(req: BackendRequest, attemptIdParam?: str
   try {
     if (req.method !== "GET") return fail(405, "Method not allowed.");
     const user = await authenticate(req);
-    const attemptId = attemptIdParam ?? req.query?.attemptId;
-    const attempt = await getAttemptById(user.userId, attemptId, user.role === "admin");
+    const attemptId = (attemptIdParam ?? req.query?.attemptId)?.trim();
+    if (!attemptId) return fail(400, "Attempt ID is required.");
+    const attempt = await getAttemptById(attemptId);
     return ok({ attempt });
   } catch (err) {
     return toResponse(err);
@@ -139,19 +139,25 @@ export async function handleMockProgress(req: BackendRequest): Promise<BackendRe
 
     switch (req.method) {
       case "GET": {
-        const testId = req.query?.testId;
+        const testId = req.query?.testId?.trim();
+        if (!testId) return fail(400, "Test ID is required.");
         const progress = await getTestProgress(user.userId, testId);
         return ok({ progress });
       }
       case "PUT":
       case "POST": {
         const body = asObject(req.body);
-        const progress = await saveTestProgress(user.userId, body);
+        const rawTestId = typeof body.testId === "string" ? body.testId : req.query?.testId;
+        const testId = rawTestId?.trim();
+        if (!testId) return fail(400, "Test ID is required.");
+        const progress = await saveTestProgress(user.userId, testId, body);
         return ok({ progress });
       }
       case "DELETE": {
         const body = asObject(req.body);
-        const testId = req.query?.testId ?? body.testId;
+        const rawTestId = req.query?.testId ?? (typeof body.testId === "string" ? body.testId : undefined);
+        const testId = rawTestId?.trim();
+        if (!testId) return fail(400, "Test ID is required.");
         await clearTestProgress(user.userId, testId);
         return ok({ ok: true });
       }
