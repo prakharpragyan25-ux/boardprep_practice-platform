@@ -1,12 +1,16 @@
 import { supabase, supabaseConfigured } from "./supabase";
+import { getSession } from "./auth";
 
 /*
- * Saves the student's class (10 or 12) to their profile once Supabase is connected. The database only lets a
- * student change their own name and class, so this cannot touch anything else. Without Supabase it does nothing,
- * because the choice is already kept in this browser.
+ * Saves the student's class (10 or 12) to their profile once Supabase is connected.
+ * Class checking and saving is ONLY done if role is student.
+ * For teachers, class is null and never saved.
  */
 export async function saveClassLevel(value: 10 | 12) {
   if (!supabaseConfigured) return;
+  const session = getSession();
+  if (session && session.role !== "student") return;
+
   try {
     const sb = supabase();
     const { data } = await sb.auth.getSession();

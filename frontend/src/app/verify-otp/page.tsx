@@ -42,7 +42,13 @@ export default function VerifyOtpPage() {
       return;
     }
     const session = getSession();
-    router.replace(`/${session?.role ?? "student"}/dashboard`);
+    const target =
+      session?.role === "teacher"
+        ? "/teacher/dashboard"
+        : session?.role === "admin"
+          ? "/student/admin"
+          : "/student/dashboard";
+    router.replace(target);
   }
 
   async function resend() {
