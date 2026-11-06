@@ -99,7 +99,8 @@ export default function DoubtBoard() {
     }
   }
 
-  const doubtCount = list ? list.length : 0;
+  const visibleDoubts = list ? list.filter((d) => !d.classLevel || d.classLevel === classLevel) : null;
+  const doubtCount = visibleDoubts ? visibleDoubts.length : 0;
 
   return (
     <div className="stack" style={{ maxWidth: 760, margin: "0 auto", width: "100%" }}>
@@ -203,14 +204,14 @@ export default function DoubtBoard() {
           </h2>
           {doubtCount > 0 && (
             <span className="muted" style={{ fontSize: "0.85rem" }}>
-              {list?.filter((d) => d.status === "answered").length} answered
+              {visibleDoubts?.filter((d) => d.status === "answered").length} answered
             </span>
           )}
         </div>
 
-        {list === null ? (
+        {visibleDoubts === null ? (
           <div className="skeleton" style={{ height: 100 }} aria-busy="true" />
-        ) : list.length === 0 ? (
+        ) : visibleDoubts.length === 0 ? (
           <div className="card" style={{ textAlign: "center", padding: "2rem 1.5rem", color: "var(--ink-muted)" }}>
             <p style={{ margin: 0, fontSize: "0.95rem" }}>
               No doubts recorded yet. Post one whenever you get stuck!
@@ -218,7 +219,7 @@ export default function DoubtBoard() {
           </div>
         ) : (
           <ul className="doubt-list">
-            {list.map((d) => {
+            {visibleDoubts.map((d) => {
               const subj = subjectById(d.subjectId);
               const isAnswered = d.status === "answered" && Boolean(d.answer);
               const formattedDate = new Date(d.createdAt).toLocaleDateString([], {

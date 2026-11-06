@@ -107,4 +107,49 @@ export const dailyQuestions: DailyQuestion[] = [
     sampleAnswer:
       "An equation says two sides are equal, like a balanced scale. If you do the same thing to both sides, they stay equal, so the equation remains true.",
   },
+  {
+    id: "d7",
+    classLevel: 12,
+    subjectId: "physics-12",
+    chapterId: "ray-optics",
+    text: "Why does light bend towards the normal when it travels from air into glass, and how is this related to total internal reflection?",
+    concepts: [
+      ["slower", "speed", "decreases", "optically denser", "denser"],
+      ["refraction", "bends", "normal"],
+      ["critical angle", "total internal reflection"],
+    ],
+    need: 2,
+    sampleAnswer:
+      "Glass is optically denser than air, so the speed of light decreases and the ray bends towards the normal (refraction). When light travels in the reverse direction from denser glass to rarer air above the critical angle, it undergoes total internal reflection.",
+  },
+  {
+    id: "d8",
+    classLevel: 12,
+    subjectId: "maths-12",
+    chapterId: "calculus-continuity",
+    text: "Give an example of a function that is continuous everywhere but not differentiable at a point, and explain why.",
+    concepts: [
+      ["modulus", "|x|", "absolute", "corner", "sharp"],
+      ["continuous", "limit"],
+      ["derivative", "slope", "tangent", "left", "right"],
+    ],
+    need: 2,
+    sampleAnswer:
+      "The modulus function f(x) = |x| is continuous at x = 0, but not differentiable at x = 0 because its graph has a sharp corner where the left-hand derivative (−1) does not equal the right-hand derivative (+1).",
+  },
+  {
+    id: "d9",
+    classLevel: 12,
+    subjectId: "chemistry-12",
+    chapterId: "chemical-kinetics",
+    text: "Why does the half-life of a first-order reaction remain unchanged when the initial concentration of the reactant is doubled?",
+    concepts: [
+      ["independent", "does not depend", "no concentration", "constant"],
+      ["0.693", "rate constant", "k"],
+      ["first-order", "first order", "half-life"],
+    ],
+    need: 2,
+    sampleAnswer:
+      "For a first-order reaction, the half-life formula is t_1/2 = 0.693 / k, which depends only on the rate constant k and is completely independent of the initial reactant concentration.",
+  },
 ];
