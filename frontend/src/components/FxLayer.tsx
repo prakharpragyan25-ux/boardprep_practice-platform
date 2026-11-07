@@ -33,7 +33,7 @@ export default function FxLayer() {
 
     // #2 section headings slide in as they scroll into view
     stops.push(
-      onAppear(".sd h2, .pf-title", (el) => {
+      onAppear(".sd h2, .tch h2, .pf-title", (el) => {
         gsap.from(el, { x: -28, opacity: 0, duration: 0.6, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 92%", once: true } });
       }),
     );
@@ -162,7 +162,7 @@ export default function FxLayer() {
 
     // #4 buttons squash when pressed
     const onDown = (e: PointerEvent) => {
-      const btn = (e.target as Element | null)?.closest<HTMLElement>(".btn, .chip-btn");
+      const btn = (e.target as Element | null)?.closest<HTMLElement>(".btn, .chip-btn, .tch-chip");
       if (!btn || (btn as HTMLButtonElement).disabled) return;
       gsap.fromTo(btn, { scale: 1 }, { scale: 0.93, duration: 0.09, yoyo: true, repeat: 1, ease: "power2.out", clearProps: "transform", overwrite: "auto" });
     };

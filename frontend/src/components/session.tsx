@@ -21,7 +21,6 @@ export function useSession(): AppSession {
   return session;
 }
 
-
 /*
  * Wraps signed-in pages. The redirects here are for a smooth experience only.
  * Real protection comes from Supabase RLS. See docs/security.md.
@@ -39,8 +38,8 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
       if (cancelled) return;
       if (!current) {
         router.replace("/login");
-      } else if (current.role !== role) {
-        router.replace(`/${current.role}/dashboard`);
+      } else if (current.role !== role && !current.admin) {
+        router.replace(current.role === "teacher" ? "/student/teacher" : `/${current.role}/dashboard`);
       } else {
         setSession(current);
       }
@@ -63,11 +62,13 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
     router.replace("/login");
   };
 
+  const homeHref = role === "teacher" ? "/student/teacher" : `/${role}/dashboard`;
+
   return (
     <SessionContext.Provider value={session}>
       <div className="app">
         <header className="topbar">
-          <Link href={`/${role}/dashboard`} className="logo-link" aria-label="BoardPrep, back to Study">
+          <Link href={homeHref} className="logo-link" aria-label="BoardPrep, back to Study">
             <Logo />
           </Link>
           <div className="top-right">
@@ -79,8 +80,8 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
 
         <div className="app-body">
           <main className="main">
-            {pathname !== `/${role}/dashboard` && (
-              <Link href={`/${role}/dashboard`} className="back">
+            {pathname !== `/${role}/dashboard` && pathname !== "/teacher" && pathname !== "/teacher/dashboard" && (
+              <Link href="/student/dashboard" className="back">
                 <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
                   <Icon name="chevron" size={16} />
                 </span>
@@ -91,7 +92,6 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
           </main>
           <AskAiDock />
         </div>
-
 
         {role === "student" && <ResumeBar userId={session.userId} />}
       </div>

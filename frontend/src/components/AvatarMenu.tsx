@@ -8,7 +8,11 @@ const items: Record<AppRole, { href: string; label: string }[]> = {
   student: [
     { href: "/student/profile", label: "Profile" },
     { href: "/student/results", label: "My results" },
-  ]
+  ],
+  teacher: [
+    { href: "/student/teacher", label: "Teacher dashboard" },
+    { href: "/student/dashboard", label: "Student study view" },
+  ],
 };
 
 /* Opens on hover, and on click or keyboard for touch screens. Closes on Escape or a click outside. */
