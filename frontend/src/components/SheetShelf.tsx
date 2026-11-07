@@ -7,6 +7,7 @@ import { subjects as contentSubjects } from "@/data/content";
 import { REVISION_SHEETS, type ChapterRevisionSheet } from "@/data/revisionSheets";
 import { gsap, prefersReducedMotion } from "@/lib/fx";
 import type { RevisionItem } from "@/lib/revision";
+import { getRevisionPdfSignedUrl } from "@/lib/revisionClient";
 
 type SectionFilter = "all" | "formulas" | "questions" | "concepts" | "table";
 
@@ -59,6 +60,35 @@ export default function SheetShelf({
   );
   const [secFilter, setSecFilter] = useState<SectionFilter>("all");
   const [openSolutions, setOpenSolutions] = useState<Record<string, boolean>>({});
+  const [openingPdf, setOpeningPdf] = useState(false);
+
+  async function handleOpenPdf(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (!currentSheet) return;
+
+    e.preventDefault();
+    setOpeningPdf(true);
+
+    const redirectFallback = `/api/revision/pdf?chapter=${encodeURIComponent(
+      currentSheet.chapterSlug
+    )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
+      currentSheet.subjectSlug
+    )}`;
+
+    try {
+      const url = await getRevisionPdfSignedUrl({
+        chapterSlug: currentSheet.chapterSlug,
+        classLevel: currentSheet.classLevel,
+        subjectSlug: currentSheet.subjectSlug,
+        pdfUrl: currentSheet.pdfUrl,
+      });
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      window.open(redirectFallback, "_blank", "noopener,noreferrer");
+    } finally {
+      setOpeningPdf(false);
+    }
+  }
   const rail = useRef<HTMLUListElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
 
@@ -268,13 +298,29 @@ export default function SheetShelf({
 
             <div className="rev-head-actions">
               <a
-                href={currentSheet.pdfUrl}
+                href={`/api/revision/pdf?chapter=${encodeURIComponent(
+                  currentSheet.chapterSlug
+                )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
+                  currentSheet.subjectSlug
+                )}`}
+                onClick={handleOpenPdf}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-primary"
+                aria-label={`Open Class ${currentSheet.classLevel} ${currentSheet.chapterName} PDF`}
               >
-                Printable PDF ↗
+                {openingPdf ? "Opening PDF..." : "Open PDF ↗"}
               </a>
+              <Link
+                href={`/student/revision/view?chapter=${encodeURIComponent(
+                  currentSheet.chapterSlug
+                )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
+                  currentSheet.subjectSlug
+                )}`}
+                className="btn btn-ghost"
+              >
+                View on screen
+              </Link>
               <Link
                 href={`/student/ai-chat?q=${encodeURIComponent(
                   `Give me a quick revision quiz on Class ${currentSheet.classLevel} ${currentSheet.subjectName} chapter ${currentSheet.chapterName}`
