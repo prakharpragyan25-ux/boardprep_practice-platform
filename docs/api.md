@@ -1,4 +1,4 @@
-﻿# API
+# API
 
 All calls go to the website at `/api/...`, which forwards them to the backend. Send `Authorization: Bearer <session token>` for signed-in calls.
 
@@ -6,6 +6,8 @@ All calls go to the website at `/api/...`, which forwards them to the backend. S
 |---|---|---|
 | `GET /api/pyqs` | anyone | The list of previous-year papers |
 | `POST /api/pyqs/view` `{ paperId }` | signed-in student | A 10 minute link to open one paper |
+| `POST /api/revision/view` `{ chapterSlug, classLevel, subjectSlug, pdfUrl }` | anyone / student | Resolves signed Supabase Storage URL for revision cheat sheet PDF |
+| `GET /api/revision/pdf?chapter=...&class=...&subject=...` | anyone | Redirects (302) directly to signed Supabase Storage PDF or local fallback |
 | `GET /api/doubts` | student | The student's own doubts |
 | `POST /api/doubts` `{ classLevel, subjectId, text }` | student | Post a doubt (10 to 600 characters) |
 | `DELETE /api/doubts` `{ id }` | student | Delete the student's own doubt |
