@@ -18,7 +18,7 @@ import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
 import { streakOf, xpOf } from "@/lib/stats";
-import { chapterName, testById } from "@/data/content";
+import { chapterName, subjects, testById } from "@/data/content";
 import type { Attempt } from "@/lib/types";
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
@@ -71,10 +71,31 @@ export default function StudyPage() {
     setAttempts(loadAttempts(session.userId));
   }, [session.userId]);
 
+  const classChapterIds = useMemo(
+    () =>
+      new Set(
+        subjects
+          .filter((s) => s.classLevel === classLevel)
+          .flatMap((s) => s.chapters.map((c) => c.id))
+      ),
+    [classLevel]
+  );
+
+  const classAttempts = useMemo(
+    () =>
+      (attempts ?? []).filter((a) => {
+        const t = testById(a.testId);
+        if (t) return t.classLevel === classLevel;
+        return a.result.topics.some((top) => classChapterIds.has(top.chapterId));
+      }),
+    [attempts, classLevel, classChapterIds]
+  );
+
   const topics = useMemo(() => {
     const totals = new Map<string, { earned: number; total: number }>();
-    (attempts ?? []).forEach((a) =>
+    classAttempts.forEach((a) =>
       a.result.topics.forEach((t) => {
+        if (!classChapterIds.has(t.chapterId)) return;
         const row = totals.get(t.chapterId) ?? { earned: 0, total: 0 };
         row.earned += t.earned;
         row.total += t.total;
@@ -88,7 +109,7 @@ export default function StudyPage() {
         percentage: v.total === 0 ? 0 : Math.round((v.earned / v.total) * 100),
       }))
       .sort((a, b) => a.percentage - b.percentage);
-  }, [attempts]);
+  }, [classAttempts, classChapterIds]);
 
   const loading = attempts === null;
   const weak = topics.filter((t) => t.percentage < REVISION_THRESHOLD);
@@ -183,7 +204,7 @@ export default function StudyPage() {
         </div>
       )}
 
-      {attempts && attempts.length > 0 && (
+      {classAttempts.length > 0 && (
         <AnimatedContent className="rb-scroll" distance={48} duration={0.8} ease="power3.out" threshold={0.12}>
           <section className="card tinted a-emerald has-doodle" aria-labelledby="sd-recent">
             <CardDoodle name="wave" />
@@ -191,7 +212,7 @@ export default function StudyPage() {
               <p className="label" id="sd-recent">Recent activity</p>
             </div>
             <ul className="sd-list">
-              {attempts.slice(0, 5).map((a) => (
+              {classAttempts.slice(0, 5).map((a) => (
                 <li key={a.id}>
                   <Link href={`/student/results/${a.id}`}>{testById(a.testId)?.title ?? a.testId}</Link>
                   <span className="sd-score">

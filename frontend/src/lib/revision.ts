@@ -1,8 +1,16 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { chapterName } from "@/data/content";
+import { chapterName, subjects } from "@/data/content";
 import { dirs, files, titleize } from "./files";
+
+const subjectNameFromSlug = (cls: 10 | 12, slug: string) => {
+  const norm = slug.toLowerCase().replace(/[-_]+/g, " ").trim();
+  const match = subjects.find(
+    (s) => s.classLevel === cls && (s.name.toLowerCase() === norm || s.id.toLowerCase() === `${slug.toLowerCase()}-${cls}`)
+  );
+  return match ? match.name : titleize(slug);
+};
 
 /*
  * Revision material is plain files in frontend/public/revision, laid out as:
@@ -36,6 +44,7 @@ async function scan(kind: "sheet" | "video"): Promise<RevisionItem[]> {
   const out: RevisionItem[] = [];
   for (const cls of await dirs(base)) {
     if (cls !== "10" && cls !== "12") continue;
+    const classLevel = Number(cls) as 10 | 12;
     for (const subjectSlug of await dirs(path.join(base, cls))) {
       const dir = path.join(base, cls, subjectSlug);
       for (const file of await files(dir)) {
@@ -46,8 +55,8 @@ async function scan(kind: "sheet" | "video"): Promise<RevisionItem[]> {
         out.push({
           id: `${kind}/${cls}/${subjectSlug}/${file}`,
           kind,
-          classLevel: Number(cls) as 10 | 12,
-          subject: titleize(subjectSlug),
+          classLevel,
+          subject: subjectNameFromSlug(classLevel, subjectSlug),
           subjectSlug,
           chapterSlug,
           chapter: chapterName(chapterSlug) === chapterSlug ? titleize(chapterSlug) : chapterName(chapterSlug),

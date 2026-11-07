@@ -10,15 +10,8 @@ const items: Record<AppRole, { href: string; label: string }[]> = {
     { href: "/student/results", label: "My results" },
   ],
   teacher: [
-    { href: "/teacher/dashboard", label: "Dashboard" },
-    { href: "/teacher/qotd", label: "Question of the Day" },
-    { href: "/teacher/reports", label: "Who did what" },
-    { href: "/teacher/doubts", label: "Doubts" },
-    { href: "/teacher/announcements", label: "Announcements" },
-  ],
-  admin: [
-    { href: "/student/admin", label: "Admin: doubts" },
-    { href: "/teacher/dashboard", label: "Dashboard" },
+    { href: "/student/teacher", label: "Teacher dashboard" },
+    { href: "/student/dashboard", label: "Student study view" },
   ],
 };
 
@@ -43,8 +36,6 @@ export default function AvatarMenu({ name, role, admin, onLogout }: { name: stri
     };
   }, [open]);
 
-  const menuItems = items[role] ?? [];
-
   return (
     <div ref={ref} className="avatar-wrap" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <button
@@ -63,15 +54,7 @@ export default function AvatarMenu({ name, role, admin, onLogout }: { name: stri
             <strong style={{ color: "var(--ink)" }}>{name}</strong>
             <span className="muted" style={{ textTransform: "capitalize" }}>{admin ? "admin" : role}</span>
           </div>
-          {[
-            ...menuItems,
-            ...(admin && role !== "admin"
-              ? [
-                  { href: "/student/admin", label: "Admin: doubts" },
-                  { href: "/teacher/dashboard", label: "Dashboard" },
-                ]
-              : []),
-          ].map((i) => (
+          {[...items[role], ...(admin ? [{ href: "/student/admin", label: "Admin: doubts" }, { href: "/student/teacher", label: "Teacher dashboard (preview)" }] : [])].map((i) => (
             <Link key={i.href} href={i.href} role="menuitem" onClick={() => setOpen(false)}>
               {i.label}
             </Link>

@@ -5,13 +5,21 @@ import "@/styles/study-tools.css";
 import FolderRail, { type RailFolder } from "@/components/FolderRail";
 import type { Paper } from "@/lib/papers";
 
-const ALL_SUBJECTS = [
-  { slug: "maths", name: "Mathematics" },
-  { slug: "science", name: "Science" },
-  { slug: "social-science", name: "Social Science" },
-  { slug: "hindi", name: "Hindi" },
-  { slug: "ai", name: "Artificial Intelligence" },
-];
+const SUBJECTS_BY_CLASS: Record<10 | 12, { slug: string; name: string }[]> = {
+  10: [
+    { slug: "maths", name: "Mathematics" },
+    { slug: "science", name: "Science" },
+    { slug: "social-science", name: "Social Science" },
+    { slug: "english", name: "English" },
+    { slug: "hindi", name: "Hindi" },
+    { slug: "ai", name: "Artificial Intelligence" },
+  ],
+  12: [
+    { slug: "mathematics", name: "Mathematics" },
+    { slug: "physics", name: "Physics" },
+    { slug: "chemistry", name: "Chemistry" },
+  ],
+};
 
 const YEARS_SHOWN = 5;
 
@@ -31,18 +39,20 @@ export default function PaperFolders({
   const [note, setNote] = useState("");
 
   const thisYear = new Date().getFullYear();
-  const yearSet = new Set<number>(papers.map((p) => p.year));
+  const classPapers = papers.filter((p) => p.classLevel === classLevel);
+  const subjectsForClass = SUBJECTS_BY_CLASS[classLevel] ?? SUBJECTS_BY_CLASS[10];
+  const yearSet = new Set<number>(classPapers.map((p) => p.year));
   for (let y = thisYear - 1; y > thisYear - 1 - YEARS_SHOWN; y--) yearSet.add(y);
 
   const folders: RailFolder[] = [...yearSet]
     .sort((a, b) => b - a)
     .map((year) => {
-      const available = new Set(papers.filter((p) => p.year === year).map((p) => p.subjectSlug));
+      const available = new Set(classPapers.filter((p) => p.year === year).map((p) => p.subjectSlug));
       return {
         id: String(year),
         label: String(year),
         sub: available.size ? `${available.size} ${available.size === 1 ? "subject" : "subjects"}` : "No papers yet",
-        entries: ALL_SUBJECTS.map((sub) => ({
+        entries: subjectsForClass.map((sub) => ({
           key: sub.slug,
           label: sub.name,
           sub: available.has(sub.slug) ? "Papers available" : "Not added yet",

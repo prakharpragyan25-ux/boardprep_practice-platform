@@ -102,7 +102,7 @@ export default function ResultPage() {
             <ul>
               {weak.map((t) => (
                 <li key={t.chapterId} className="list-row">
-                  <span>{t.name}</span>
+                  <Link href={`/student/revision?chapter=${t.chapterId}`}>{t.name}</Link>
                   <span style={{ color: "var(--copper)" }}>{t.percentage} percent</span>
                 </li>
               ))}

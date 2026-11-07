@@ -6,7 +6,7 @@ import { supabase, supabaseConfigured } from "./supabase";
  * and the code is verified by Supabase Auth. We never write our own OTP logic.
  * The role and class come from the `profiles` table. See docs/security.md.
  *
- * The small session saved in sessionStorage is only a cache so pages can draw the user's name at once.
+ * The small session saved in sessionStorage is only a cache so pages can draw the student's name at once.
  * The real protection is the database: Row Level Security decides what each signed-in person can read.
  */
 
@@ -20,16 +20,13 @@ const CODE_LENGTH = 6;
 export const authIsLive = supabaseConfigured;
 
 /*
- * LOCAL DEV SHORTCUTS.
- * - Typing 009 in the email or reg number box signs in as admin.
- * - Typing 008 or an email containing "teacher" signs in as teacher.
- * - Typing 007 or an email containing "student" signs in as student.
- * It works under `next dev` and in builds made by start.bat or start.sh, which set NEXT_PUBLIC_DEV_LOGIN=1.
+ * LOCAL ADMIN SHORTCUT. Typing ADMIN_CODE in the email box or in the school registration box signs in as the admin
+ * at once. It works under `next dev` and in builds made by start.bat or start.sh, which set NEXT_PUBLIC_DEV_LOGIN=1.
+ * A build made any other way (for example on a host) does not have it.
+ * It only opens the screens: it is not a real Supabase login, so it can never read real student data.
  */
 const LOCAL_SHORTCUT = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEV_LOGIN === "1";
 const ADMIN_CODE = "009";
-const TEACHER_CODE = "008";
-const STUDENT_CODE = "007";
 const ADMIN_KEY_USER = "admin-key";
 const ADMIN_KEY_MIN = 16; // same as the server: shorter codes are never the real admin key
 
@@ -75,70 +72,19 @@ function writePending(p: Pending) {
   try {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify(p));
   } catch {
-    /* the code screen will ask the user to start again */
+    /* the code screen will ask the student to start again */
   }
 }
 
 // ---------------------------------------------------------------- step 1: ask for a code
 export async function requestOtp(rawEmail: string, rawRegNo: string): Promise<SignInResult> {
-  const trimmedEmail = rawEmail.trim();
-  const trimmedRegNo = rawRegNo.trim();
-
-  if (LOCAL_SHORTCUT) {
-    if (trimmedEmail === ADMIN_CODE || trimmedRegNo === ADMIN_CODE) {
-      const saved = saveSession({
-        userId: "admin",
-        role: "admin",
-        displayName: "Admin",
-        email: "admin@boardprep.local",
-        admin: true,
-        classLevel: null,
-      });
-      return saved.ok ? { ok: true, direct: true } : saved;
-    }
-    if (
-      trimmedEmail === TEACHER_CODE ||
-      trimmedRegNo === TEACHER_CODE ||
-      trimmedEmail.toLowerCase().includes("teacher") ||
-      trimmedRegNo.toLowerCase().includes("teacher")
-    ) {
-      try {
-        localStorage.removeItem(CLASS_KEY);
-      } catch {}
-      const saved = saveSession({
-        userId: "teacher-demo",
-        role: "teacher",
-        displayName: "Teacher",
-        email: trimmedEmail.includes("@") ? trimmedEmail : "teacher@boardprep.local",
-        classLevel: null,
-      });
-      return saved.ok ? { ok: true, direct: true } : saved;
-    }
-    if (
-      trimmedEmail === STUDENT_CODE ||
-      trimmedRegNo === STUDENT_CODE ||
-      trimmedEmail.toLowerCase().includes("student") ||
-      trimmedRegNo.toLowerCase().includes("student")
-    ) {
-      try {
-        localStorage.setItem(CLASS_KEY, "10");
-      } catch {}
-      const saved = saveSession({
-        userId: "student-demo",
-        role: "student",
-        displayName: "Student",
-        email: trimmedEmail.includes("@") ? trimmedEmail : "student@boardprep.local",
-        classLevel: 10,
-      });
-      return saved.ok ? { ok: true, direct: true } : saved;
-    }
+  if (LOCAL_SHORTCUT && (rawEmail.trim() === ADMIN_CODE || rawRegNo.trim() === ADMIN_CODE)) {
+    const saved = saveSession({ userId: "admin", role: "student", displayName: "Admin", email: "admin@boardprep.local", admin: true });
+    return saved.ok ? { ok: true, direct: true } : saved;
   }
-
   // A long secret typed in the email box is the admin key. The server checks it (see backend/src/config/adminKey.ts).
-  if (!emailPattern.test(trimmedEmail) && trimmedEmail.length >= ADMIN_KEY_MIN && !/\s/.test(trimmedEmail)) {
-    return adminKeySignIn(trimmedEmail);
-  }
-
+  const typed = rawEmail.trim();
+  if (!emailPattern.test(typed) && typed.length >= ADMIN_KEY_MIN && !/\s/.test(typed)) return adminKeySignIn(typed);
   const checked = validate(rawEmail, rawRegNo);
   if (!checked.ok) return checked;
   if (!authIsLive) return { ok: false, error: "BoardPrep is not connected to its database. Please tell the person who manages it." };
@@ -153,7 +99,7 @@ async function adminKeySignIn(key: string): Promise<SignInResult> {
   } catch {
     return { ok: false, error: "We could not reach the server. Check your connection and try again." };
   }
-  const saved = saveSession({ userId: ADMIN_KEY_USER, role: "admin", displayName: "Admin", email: "admin", admin: true, classLevel: null });
+  const saved = saveSession({ userId: ADMIN_KEY_USER, role: "student", displayName: "Admin", email: "admin", admin: true });
   return saved.ok ? { ok: true, direct: true } : saved;
 }
 
@@ -232,54 +178,21 @@ async function verifyLive(code: string): Promise<Result> {
   return saveSession(session);
 }
 
-/**
- * Builds the session from the user's profile in the database.
- * The role is decided directly from the `role` column in the `profiles` table.
- * Class for Teacher is set to null, and class checking/storage is ONLY performed if role is student.
- */
+/** Builds the small session from the student's profile. The role comes from the database, never from the browser. */
 async function loadSession(userId: string, email: string): Promise<AppSession | null> {
-  const { data } = await supabase()
-    .from("profiles")
-    .select("full_name, role, class_level, reg_no")
-    .eq("id", userId)
-    .maybeSingle();
-
+  const { data } = await supabase().from("profiles").select("full_name, role, class_level, reg_no").eq("id", userId).maybeSingle();
   if (!data) return null;
-
-  // Decide role from profiles table role column
-  const rawRole = (data.role || "").toLowerCase().trim();
-  const role: AppRole = rawRole === "teacher" ? "teacher" : rawRole === "admin" ? "admin" : "student";
-
-  // Class for Teacher should be set to null. Class checking should ONLY be done if role is student.
-  let classLevel: 10 | 12 | null = null;
-  if (role === "student") {
-    if (data.class_level === 10 || data.class_level === 12) {
-      classLevel = data.class_level;
-      try {
-        localStorage.setItem(CLASS_KEY, String(data.class_level));
-      } catch {
-        /* the picker falls back to Class 10 */
-      }
-    } else {
-      classLevel = 10;
-    }
-  } else {
-    // For teacher (or admin), class is set to null
-    classLevel = null;
-    try {
-      localStorage.removeItem(CLASS_KEY);
-    } catch {
-      /* ignore */
-    }
+  try {
+    if (data.class_level === 10 || data.class_level === 12) localStorage.setItem(CLASS_KEY, String(data.class_level));
+  } catch {
+    /* the picker falls back to Class 10 */
   }
-
   return {
     userId,
-    role,
-    displayName: data.full_name || (role === "teacher" ? "Teacher" : nameFromEmail(email)),
+    role: "student",
+    displayName: data.full_name || nameFromEmail(email),
     email,
     regNo: data.reg_no ?? undefined,
-    classLevel,
     admin: data.role === "admin" || undefined,
   };
 }
@@ -296,8 +209,7 @@ export function getSession(): AppSession | null {
 
 /**
  * The signed-in person, checked properly. In live mode this asks Supabase whether the login is still valid
- * (it survives a new tab or a refresh) and rebuilds the session from the database `profiles` table.
- * This guarantees that client-side role manipulation is impossible.
+ * (it survives a new tab or a refresh) and rebuilds the small session when needed.
  */
 export async function refreshSession(): Promise<AppSession | null> {
   const keyed = getSession();
@@ -313,27 +225,18 @@ export async function refreshSession(): Promise<AppSession | null> {
     clearLocal();
     return null;
   }
-
-  // The local shortcuts are not Supabase logins, so return the cached local session if present
-  const local = getSession();
-  if (
-    LOCAL_SHORTCUT &&
-    local &&
-    (local.userId === "admin" || local.userId === "teacher-demo" || local.userId === "student-demo")
-  ) {
-    return local;
-  }
-
   if (!authIsLive) return getSession();
-
+  // The local admin shortcut is not a Supabase login, so Supabase cannot vouch for it.
+  const local = getSession();
+  if (LOCAL_SHORTCUT && local && local.userId === "admin") return local;
   const { data } = await supabase().auth.getSession();
   const user = data.session?.user;
   if (!user) {
     clearLocal();
     return null;
   }
-
-  // Always load from profiles table to ensure role and class_level reflect the source of truth
+  const cached = getSession();
+  if (cached && cached.userId === user.id) return cached;
   const session = await loadSession(user.id, user.email ?? "");
   if (!session) return null;
   saveSession(session);
@@ -344,7 +247,6 @@ function clearLocal() {
   try {
     sessionStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(PENDING_KEY);
-    localStorage.removeItem(CLASS_KEY);
   } catch {
     /* nothing to clear */
   }

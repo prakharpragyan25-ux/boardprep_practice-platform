@@ -22,8 +22,8 @@ export function useSession(): AppSession {
 }
 
 /*
- * Wraps signed-in pages. The redirects here protect access based on the role.
- * If a student enters the URL for a teacher page, they are immediately redirected back to their student dashboard.
+ * Wraps signed-in pages. The redirects here are for a smooth experience only.
+ * Real protection comes from Supabase RLS. See docs/security.md.
  */
 export default function AppShell({ role, children }: { role: AppRole; children: React.ReactNode }) {
   const router = useRouter();
@@ -38,15 +38,8 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
       if (cancelled) return;
       if (!current) {
         router.replace("/login");
-      } else if (current.role !== role) {
-        // Enforce role route isolation: redirect to the user's appropriate dashboard
-        const target =
-          current.role === "teacher"
-            ? "/teacher/dashboard"
-            : current.role === "admin"
-              ? "/student/admin"
-              : "/student/dashboard";
-        router.replace(target);
+      } else if (current.role !== role && !current.admin) {
+        router.replace(current.role === "teacher" ? "/student/teacher" : `/${current.role}/dashboard`);
       } else {
         setSession(current);
       }
@@ -69,13 +62,13 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
     router.replace("/login");
   };
 
-  const dashboardPath = `/${role}/dashboard`;
+  const homeHref = role === "teacher" ? "/student/teacher" : `/${role}/dashboard`;
 
   return (
     <SessionContext.Provider value={session}>
       <div className="app">
         <header className="topbar">
-          <Link href={dashboardPath} className="logo-link" aria-label={`BoardPrep, back to ${role === "student" ? "Study" : "dashboard"}`}>
+          <Link href={homeHref} className="logo-link" aria-label="BoardPrep, back to Study">
             <Logo />
           </Link>
           <div className="top-right">
@@ -87,17 +80,17 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
 
         <div className="app-body">
           <main className="main">
-            {pathname !== dashboardPath && (
-              <Link href={dashboardPath} className="back">
+            {pathname !== `/${role}/dashboard` && pathname !== "/teacher" && pathname !== "/teacher/dashboard" && (
+              <Link href="/student/dashboard" className="back">
                 <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
                   <Icon name="chevron" size={16} />
                 </span>
-                Go to {role === "student" ? "Study" : "dashboard"}
+                Back to {role === "student" ? "Study" : "Dashboard"}
               </Link>
             )}
             {children}
           </main>
-          {role === "student" && <AskAiDock />}
+          <AskAiDock />
         </div>
 
         {role === "student" && <ResumeBar userId={session.userId} />}

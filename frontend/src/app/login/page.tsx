@@ -24,14 +24,7 @@ export default function LoginPage() {
       return;
     }
     if (result.direct) {
-      const session = getSession();
-      const target =
-        session?.role === "teacher"
-          ? "/teacher/dashboard"
-          : session?.role === "admin"
-            ? "/student/admin"
-            : "/student/dashboard";
-      router.replace(target);
+      router.replace(`/${getSession()?.role ?? "student"}/dashboard`);
       return;
     }
     router.push("/verify-otp");

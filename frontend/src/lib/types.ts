@@ -1,11 +1,10 @@
-export type AppRole = "student" | "teacher" | "admin";
+export type AppRole = "student" | "teacher";
 
 export type AppSession = {
   userId: string;
   role: AppRole;
   displayName: string;
   email: string;
-  classLevel?: 10 | 12 | null;
   /** School registration number typed at sign-in. */
   regNo?: string;
   /** The admin profile opened by the local shortcut. */

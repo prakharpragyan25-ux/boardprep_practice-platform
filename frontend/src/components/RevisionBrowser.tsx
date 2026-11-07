@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ClassNote from "@/components/ClassNote";
 import SheetShelf from "@/components/SheetShelf";
+import { REVISION_SHEETS } from "@/data/revisionSheets";
 import { useClassLevel } from "@/lib/useClassLevel";
 import type { RevisionItem } from "@/lib/revision";
 
@@ -21,17 +22,46 @@ export default function RevisionBrowser({
   const [tab, setTab] = useState<"sheets" | "videos">(initialTab);
   const [chapter, setChapter] = useState(initialChapter);
 
+  // Strictly filter built-in revision sheets and file items to ONLY the student's current class (10 or 12)
+  const classRevisionSheets = REVISION_SHEETS.filter((s) => s.classLevel === classLevel);
   const pool = (tab === "sheets" ? sheets : videos).filter((i) => i.classLevel === classLevel);
-  const list = pool.filter((i) => !chapter || i.chapterSlug === chapter);
-  const chapterName = chapter ? pool.find((i) => i.chapterSlug === chapter)?.chapter ?? chapter : "";
+
+  // If the selected chapter does not belong to the student's current class (10 vs 12), clear it immediately
+  useEffect(() => {
+    if (!chapter) return;
+    const belongsToCurrentClass =
+      classRevisionSheets.some((s) => s.chapterSlug === chapter) ||
+      pool.some((i) => i.chapterSlug === chapter);
+    if (!belongsToCurrentClass) {
+      setChapter("");
+    }
+  }, [classLevel, chapter, classRevisionSheets, pool]);
+
+  const validChapter =
+    chapter &&
+    (classRevisionSheets.some((s) => s.chapterSlug === chapter) ||
+      pool.some((i) => i.chapterSlug === chapter))
+      ? chapter
+      : "";
+
+  const list = pool.filter((i) => !validChapter || i.chapterSlug === validChapter);
+  const chapterName = validChapter
+    ? classRevisionSheets.find((s) => s.chapterSlug === validChapter)?.chapterName ??
+      pool.find((i) => i.chapterSlug === validChapter)?.chapter ??
+      validChapter
+    : "";
+
   const noun = tab === "sheets" ? "cheat sheets" : "short videos";
+  const count = tab === "sheets" ? classRevisionSheets.length : list.length;
 
   return (
     <div className="stack">
       <div className="row-between">
         <div>
-          <h1 style={{ fontSize: "1.8rem" }}>Revision</h1>
-          <p style={{ margin: 0 }}>Cheat sheets and short videos for a quick revision before the paper.</p>
+          <h1 style={{ fontSize: "1.8rem" }}>Class {classLevel} Revision</h1>
+          <p style={{ margin: 0 }}>
+            Showing only Class {classLevel} chapter-wise formulas, important board questions, and printable cheat sheets.
+          </p>
           <ClassNote classLevel={classLevel} />
         </div>
       </div>
@@ -39,33 +69,48 @@ export default function RevisionBrowser({
       <div className="seg" role="group" aria-label="Type" style={{ alignSelf: "flex-start" }}>
         {(
           [
-            ["sheets", "Cheat sheets"],
+            ["sheets", `Class ${classLevel} Cheat sheets (${classRevisionSheets.length})`],
             ["videos", "Short videos"],
           ] as const
         ).map(([key, label]) => (
-          <button key={key} type="button" className={`seg-btn ${tab === key ? "on" : ""}`} aria-pressed={tab === key} onClick={() => setTab(key)}>
+          <button
+            key={key}
+            type="button"
+            className={`seg-btn ${tab === key ? "on" : ""}`}
+            aria-pressed={tab === key}
+            onClick={() => setTab(key)}
+          >
             {label}
           </button>
         ))}
       </div>
 
-      {chapter && (
+      {validChapter && (
         <p className="muted" style={{ margin: 0 }}>
-          Showing {chapterName}.{" "}
-          <button type="button" className="btn btn-ghost small" onClick={() => setChapter("")}>Show every chapter</button>
+          Focused on Class {classLevel} • <strong>{chapterName}</strong>.{" "}
+          <button type="button" className="btn btn-ghost small" onClick={() => setChapter("")}>
+            Show all Class {classLevel} chapters
+          </button>
         </p>
       )}
 
-      <SheetShelf items={list} classLevel={classLevel} kind={tab} />
+      <SheetShelf
+        key={`shelf-class-${classLevel}`}
+        items={list}
+        classLevel={classLevel}
+        kind={tab}
+        selectedChapter={validChapter}
+        onSelectChapter={(slug) => setChapter(slug)}
+      />
 
       <p className="muted" role="status">
-        {list.length} {list.length === 1 ? noun.replace(/s$/, "") : noun}
+        {count} Class {classLevel} {count === 1 ? noun.replace(/s$/, "") : noun}
       </p>
 
-      {pool.length === 0 && (
+      {tab === "videos" && pool.length === 0 && (
         <div className="card">
           <h3>No {noun} for Class {classLevel} yet</h3>
-          <p className="muted">They will appear here once they are added.</p>
+          <p className="muted">They will appear here once they are added for Class {classLevel}.</p>
         </div>
       )}
     </div>

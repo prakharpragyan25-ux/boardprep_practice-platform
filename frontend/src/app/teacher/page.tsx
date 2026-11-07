@@ -1,5 +1,1 @@
-import { redirect } from "next/navigation";
-
-export default function TeacherRootPage() {
-  redirect("/teacher/dashboard");
-}
+export { default } from "@/app/student/teacher/page";

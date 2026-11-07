@@ -2,36 +2,59 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { saveClassLevel } from "./profile";
-import { getSession } from "./auth";
 
 const KEY = "boardprep.class";
+const CLASS_CHANGE_EVENT = "boardprep:classchange";
 
-/** The class (10 or 12) the student is studying for. Remembered in this browser. Only checked for students. */
+function readStoredClass(): 10 | 12 {
+  if (typeof window === "undefined") return 10;
+  try {
+    return localStorage.getItem(KEY) === "12" ? 12 : 10;
+  } catch {
+    return 10;
+  }
+}
+
+/** The class (10 or 12) the student is studying for. Remembered in this browser and synced across all components. */
 export function useClassLevel(): [10 | 12, (value: 10 | 12) => void] {
   const [classLevel, setClassLevel] = useState<10 | 12>(10);
 
   useEffect(() => {
-    const session = getSession();
-    if (session && session.role !== "student") return;
+    setClassLevel(readStoredClass());
 
-    try {
-      if (localStorage.getItem(KEY) === "12") setClassLevel(12);
-    } catch {
-      /* keep the default */
-    }
+    const onCustomChange = (e: Event) => {
+      const detail = (e as CustomEvent<10 | 12>).detail;
+      if (detail === 10 || detail === 12) {
+        setClassLevel(detail);
+      } else {
+        setClassLevel(readStoredClass());
+      }
+    };
+
+    const onStorageChange = (e: StorageEvent) => {
+      if (e.key === KEY || e.key === null) {
+        setClassLevel(readStoredClass());
+      }
+    };
+
+    window.addEventListener(CLASS_CHANGE_EVENT, onCustomChange);
+    window.addEventListener("storage", onStorageChange);
+    return () => {
+      window.removeEventListener(CLASS_CHANGE_EVENT, onCustomChange);
+      window.removeEventListener("storage", onStorageChange);
+    };
   }, []);
 
   const update = useCallback((value: 10 | 12) => {
-    const session = getSession();
-    if (session && session.role !== "student") return;
-
-    setClassLevel(value);
+    const next: 10 | 12 = value === 12 ? 12 : 10;
+    setClassLevel(next);
     try {
-      localStorage.setItem(KEY, String(value));
+      localStorage.setItem(KEY, String(next));
+      window.dispatchEvent(new CustomEvent<10 | 12>(CLASS_CHANGE_EVENT, { detail: next }));
     } catch {
       /* not remembered */
     }
-    void saveClassLevel(value);
+    void saveClassLevel(next); // also saved to the profile when Supabase is connected
   }, []);
 
   return [classLevel, update];
