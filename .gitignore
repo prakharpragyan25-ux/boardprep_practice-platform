@@ -13,3 +13,4 @@ build/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+.tmp.driveupload
