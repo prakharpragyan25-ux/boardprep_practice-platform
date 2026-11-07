@@ -17,7 +17,6 @@ if (fs.existsSync(supabaseAdminPath)) {
   }
 }
 
-
 // 1b. Ensure backend/src/lib/types.ts has chapterName, subjectName, totalMarks, questions
 const typesPath = path.join(root, "backend", "src", "lib", "types.ts");
 if (fs.existsSync(typesPath)) {
@@ -43,12 +42,19 @@ if (fs.existsSync(typesPath)) {
   }
 }
 
-
-// 1c. Ensure frontend/src/lib/types.ts has chapterName, subjectName, totalMarks, questions
+// 1c. Ensure frontend/src/lib/types.ts has teacher role, section, subject, chapterName, subjectName, totalMarks, questions
 const feTypesPath = path.join(root, "frontend", "src", "lib", "types.ts");
 if (fs.existsSync(feTypesPath)) {
   let typesSrc = fs.readFileSync(feTypesPath, "utf8");
   let modified = false;
+  if (typesSrc.includes('export type AppRole = "student";')) {
+    typesSrc = typesSrc.replace('export type AppRole = "student";', 'export type AppRole = "student" | "teacher";');
+    modified = true;
+  }
+  if (!typesSrc.includes("section?: string;")) {
+    typesSrc = typesSrc.replace("regNo?: string;", "regNo?: string;\n  section?: string;\n  subject?: string;");
+    modified = true;
+  }
   if (!typesSrc.includes("chapterName?: string;")) {
     typesSrc = typesSrc.replace("chapterId: string;", "chapterId: string;\n  chapterName?: string;");
     modified = true;
@@ -73,10 +79,8 @@ if (fs.existsSync(feTypesPath)) {
 if (fs.existsSync(mockServicePath)) {
   let src = fs.readFileSync(mockServicePath, 'utf8');
 
-  // Revert any accidental "backendSupabaseConfigured as supabaseIsConfigured" replacement in expressions back to supabaseIsConfigured
   src = src.replace(/backendSupabaseConfigured as supabaseIsConfigured/g, 'supabaseIsConfigured');
 
-  // Fix TS2677 type predicates
   src = src
     .replace(
       /\.filter\(\(q\):\s*q\s+is\s+Question\s*=>\s*Boolean\(q\)\)/g,
@@ -87,14 +91,11 @@ if (fs.existsSync(mockServicePath)) {
       '.filter((item): item is NonNullable<typeof item> => item !== null)'
     );
 
-  
-  // Ensure listTests supports subjectId filter
   src = src.replace(
     /export async function listTests\(filters\?: \{\s*classLevel\?: 10 \| 12;\s*type\?: "mock" \| "revision";\s*\}\): Promise<Test\[\]>/,
     "export async function listTests(filters?: {\n  classLevel?: 10 | 12;\n  type?: \"mock\" | \"revision\";\n  subjectId?: string;\n}): Promise<Test[]>"
   );
 
-  // Check which mock API exports are missing and append them
   const additions = [];
 
   if (!src.includes('listMocks')) {
