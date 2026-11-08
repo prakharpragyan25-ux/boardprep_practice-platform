@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import Icon from "@/components/Icon";
 import CardDoodle from "@/components/CardDoodle";
 import { className, inSel, scopeText, useClassChoice } from "@/components/teacher/teacher";
@@ -13,6 +13,7 @@ import {
 } from "@/lib/doubts";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
+/* Open doubts for the chosen class, oldest first. An answer is saved in this browser until the doubts backend serves teachers. */
 export default function DoubtsPage() {
   const { sel } = useClassChoice();
   const [doubts, setDoubts] = useState<Doubt[] | null>(null);
@@ -363,6 +364,9 @@ export default function DoubtsPage() {
           })}
         </ul>
       )}
+      <p className="notice" role="status">
+        Answers are saved on this device only for now. The student does not receive them yet.
+      </p>
     </section>
   );
 }

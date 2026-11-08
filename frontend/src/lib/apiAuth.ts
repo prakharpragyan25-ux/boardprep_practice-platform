@@ -1,4 +1,4 @@
-import { authIsLive, getSession } from "./auth";
+import { authIsLive } from "./auth";
 import { supabase } from "./supabase";
 
 export async function getAccessToken(): Promise<string | null> {

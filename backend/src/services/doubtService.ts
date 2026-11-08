@@ -3,14 +3,12 @@ import { getSupabaseAdmin, HttpError, backendSupabaseConfigured } from "../confi
 export const DOUBT_MIN = 10;
 export const DOUBT_MAX = 600;
 
-export type DoubtStatus = "open" | "pending" | "answered" | "closed" | "resolved" | "discarded";
-
 export type DoubtRecord = {
   id: string;
   classLevel: 10 | 12;
   subjectId: string;
   text: string;
-  status: DoubtStatus;
+  status: "open" | "answered";
   answer: string | null;
   answeredBy: string | null;
   createdAt: number;
@@ -40,11 +38,10 @@ export function validateAnswer(raw: unknown): { ok: true; value: string } | { ok
 
 type Row = {
   id: string;
-  student_id?: string;
   class_level: 10 | 12;
   subject_id: string;
   text: string;
-  status: DoubtStatus;
+  status: "open" | "answered";
   answer: string | null;
   answered_by: string | null;
   created_at: string;

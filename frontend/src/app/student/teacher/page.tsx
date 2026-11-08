@@ -117,7 +117,6 @@ export default function TeacherHome() {
   const [notes] = useStored<Record<string, Item[]>>("boardprep.teacher.announce", {});
   const [reqs] = useStored<Item[]>("boardprep.teacher.requests", []);
   const [pulseOpen, setPulseOpen] = useState(false);
-  const [liveDoubts, setLiveDoubts] = useState<Doubt[] | null>(null);
   const ribbonRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
