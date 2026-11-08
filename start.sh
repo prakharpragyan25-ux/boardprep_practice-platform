@@ -49,8 +49,12 @@ export NEXT_PUBLIC_DEV_LOGIN=1
 if [ "$1" != "dev" ]; then
   echo "Building the API and the site. This takes about a minute."
   if ! (cd backend && npm run build) || ! (cd frontend && npm run build); then
-    echo "The build failed. Read the message above, or run: bash start.sh dev"
-    exit 1
+    echo "Clearing build cache and retrying..."
+    rm -rf backend/.next frontend/.next
+    if ! (cd backend && npm run build) || ! (cd frontend && npm run build); then
+      echo "The build failed. Read the message above, or run: bash start.sh dev"
+      exit 1
+    fi
   fi
 fi
 

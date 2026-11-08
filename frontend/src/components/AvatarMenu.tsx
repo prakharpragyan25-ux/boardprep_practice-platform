@@ -13,6 +13,11 @@ const items: Record<AppRole, { href: string; label: string }[]> = {
     { href: "/student/teacher", label: "Teacher dashboard" },
     { href: "/student/dashboard", label: "Student study view" },
   ],
+  admin: [
+    { href: "/student/admin", label: "Admin: doubts" },
+    { href: "/student/teacher", label: "Teacher dashboard" },
+    { href: "/student/dashboard", label: "Student study view" },
+  ],
 };
 
 /* Opens on hover, and on click or keyboard for touch screens. Closes on Escape or a click outside. */
@@ -54,7 +59,15 @@ export default function AvatarMenu({ name, role, admin, onLogout }: { name: stri
             <strong style={{ color: "var(--ink)" }}>{name}</strong>
             <span className="muted" style={{ textTransform: "capitalize" }}>{admin ? "admin" : role}</span>
           </div>
-          {[...items[role], ...(admin ? [{ href: "/student/admin", label: "Admin: doubts" }, { href: "/student/teacher", label: "Teacher dashboard (preview)" }] : [])].map((i) => (
+          {[
+            ...(items[role] ?? items.student),
+            ...(admin && role !== "admin"
+              ? [
+                  { href: "/student/admin", label: "Admin: doubts" },
+                  { href: "/student/teacher", label: "Teacher dashboard (preview)" },
+                ]
+              : []),
+          ].map((i) => (
             <Link key={i.href} href={i.href} role="menuitem" onClick={() => setOpen(false)}>
               {i.label}
             </Link>

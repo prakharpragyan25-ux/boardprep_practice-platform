@@ -38,16 +38,40 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
       if (cancelled) return;
       if (!current) {
         router.replace("/login");
-      } else if (current.role !== role && !current.admin) {
-        router.replace(current.role === "teacher" ? "/student/teacher" : `/${current.role}/dashboard`);
-      } else {
-        setSession(current);
+        return;
       }
+
+      const isTeacherRoute = pathname.startsWith("/teacher") || pathname.startsWith("/student/teacher");
+      const isAdminRoute = pathname.startsWith("/student/admin") || pathname.startsWith("/admin");
+
+      // 1. Admins (including the 009 shortcut account) can access everything seamlessly
+      if (current.admin) {
+        setSession(current);
+        return;
+      }
+
+      // 2. Teachers can access all teacher views and student study views
+      if (current.role === "teacher") {
+        if (isAdminRoute) {
+          router.replace("/teacher/dashboard");
+          return;
+        }
+        setSession(current);
+        return;
+      }
+
+      // 3. Regular students can access student views, but not teacher or admin tools
+      if (isTeacherRoute || isAdminRoute) {
+        router.replace("/student/dashboard");
+        return;
+      }
+
+      setSession(current);
     })();
     return () => {
       cancelled = true;
     };
-  }, [role, router]);
+  }, [role, router, pathname]);
 
   if (!session) {
     return (
@@ -62,16 +86,38 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
     router.replace("/login");
   };
 
-  const homeHref = role === "teacher" ? "/student/teacher" : `/${role}/dashboard`;
+  const isTeacherView = pathname.startsWith("/teacher") || pathname.startsWith("/student/teacher");
+  const homeHref =
+    isTeacherView || session.role === "teacher"
+      ? (pathname.startsWith("/teacher") ? "/teacher/dashboard" : "/student/teacher")
+      : "/student/dashboard";
 
   return (
     <SessionContext.Provider value={session}>
       <div className="app">
         <header className="topbar">
-          <Link href={homeHref} className="logo-link" aria-label="BoardPrep, back to Study">
+          <Link href={homeHref} className="logo-link" aria-label="BoardPrep">
             <Logo />
           </Link>
           <div className="top-right">
+            {(session.role === "teacher" || session.admin) && (
+              <nav className="tch-nav-switcher" aria-label="Dashboard Switcher" style={{ display: "inline-flex", gap: "0.4rem", alignItems: "center", marginRight: "0.5rem" }}>
+                {isTeacherView ? (
+                  <Link href="/student/dashboard" className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
+                    Go to Student View →
+                  </Link>
+                ) : (
+                  <Link href={pathname.startsWith("/teacher") ? "/teacher/dashboard" : "/student/teacher"} className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
+                    Teacher Dashboard →
+                  </Link>
+                )}
+                {session.admin && !pathname.startsWith("/student/admin") && !pathname.startsWith("/admin") && (
+                  <Link href="/student/admin" className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
+                    Admin Doubts
+                  </Link>
+                )}
+              </nav>
+            )}
             <span className="hi">Hi, {session.displayName}</span>
             <ThemeToggle />
             <AvatarMenu
@@ -85,20 +131,26 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
 
         <div className="app-body">
           <main className="main">
-            {pathname !== `/${role}/dashboard` && pathname !== "/teacher" && pathname !== "/teacher/dashboard" && (
-              <Link href="/student/dashboard" className="back">
-                <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
-                  <Icon name="chevron" size={16} />
-                </span>
-                Back to {role === "student" ? "Study" : "Dashboard"}
-              </Link>
-            )}
+            {/* Show "Back to Study" strictly in student study sub-pages; NEVER inside teacher or admin dashboards */}
+            {!isTeacherView &&
+              pathname !== "/student/dashboard" &&
+              pathname !== "/teacher" &&
+              pathname !== "/teacher/dashboard" &&
+              !pathname.startsWith("/student/admin") &&
+              !pathname.startsWith("/admin") && (
+                <Link href="/student/dashboard" className="back">
+                  <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
+                    <Icon name="chevron" size={16} />
+                  </span>
+                  Back to Study
+                </Link>
+              )}
             {children}
           </main>
           <AskAiDock />
         </div>
 
-        {role === "student" && <ResumeBar userId={session.userId} />}
+        {session.role === "student" && !session.admin && !isTeacherView && <ResumeBar userId={session.userId} />}
       </div>
     </SessionContext.Provider>
   );

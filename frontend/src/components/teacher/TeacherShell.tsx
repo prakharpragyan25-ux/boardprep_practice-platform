@@ -27,6 +27,8 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
     pathname === "/teacher" ||
     pathname === "/teacher/dashboard";
 
+  const teacherHubHref = pathname.startsWith("/teacher") ? "/teacher/dashboard" : "/student/teacher";
+
   if (session.role !== "teacher" && !session.admin) {
     return (
       <div className="tch">
@@ -46,16 +48,21 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   return (
     <ClassChoiceProvider value={{ sel, setSel }}>
       <div className="stack sd tch" ref={rootRef}>
-        <div className="tch-banner-note" role="status">
-          <span className="tch-banner-dot" aria-hidden="true" />
-          <span>
-            <strong>Preview mode</strong> · Sample class numbers for design preview; changes stay in this browser.
-          </span>
+        <div className="tch-banner-note" role="status" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+            <span className="tch-banner-dot" aria-hidden="true" />
+            <span>
+              <strong>Teacher Dashboard</strong> · Active session for {session.displayName}
+            </span>
+          </div>
+          <Link href="/student/dashboard" className="tch-switch-btn" style={{ fontSize: "0.82rem", color: "var(--ink-muted)", textDecoration: "underline" }}>
+            Switch to Student View →
+          </Link>
         </div>
 
         {!home && (
           <div className="tch-back-wrap">
-            <Link href="/student/teacher" className="tch-back">
+            <Link href={teacherHubHref} className="tch-back">
               <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
                 <Icon name="chevron" size={16} />
               </span>

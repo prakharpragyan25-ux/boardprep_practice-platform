@@ -1,4 +1,4 @@
-export type AppRole = "student" | "teacher";
+export type AppRole = "student" | "teacher" | "admin";
 
 export type AppSession = {
   userId: string;

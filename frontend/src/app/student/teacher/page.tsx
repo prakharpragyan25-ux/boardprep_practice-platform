@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
 import CardDoodle, { type DoodleName } from "@/components/CardDoodle";
 import OfferFrame from "@/components/OfferFrame";
@@ -10,6 +11,7 @@ import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
 import AnimatedContent from "@/components/reactbits/AnimatedContent/AnimatedContent";
 import StarBorder from "@/components/reactbits/StarBorder/StarBorder";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
+import { loadAllDoubts, type Doubt } from "@/lib/doubts";
 import {
   ACTIVITIES,
   CLASSES,
@@ -108,12 +110,24 @@ function TeacherOfferGrid({ items }: { items: ToolCard[] }) {
 /* Teacher home: cheerful mascot spotlight ribbon, centered stat boxes, centered glare-hover tool cards,
    and animated classroom insight panels. */
 export default function TeacherHome() {
+  const pathname = usePathname() ?? "";
+  const doubtsHref = pathname.startsWith("/teacher") ? "/teacher/doubts" : "/student/teacher/doubts";
   const { sel } = useClassChoice();
   const [qotd] = useStored<Record<string, Slot[]>>("boardprep.teacher.qotd", {});
   const [notes] = useStored<Record<string, Item[]>>("boardprep.teacher.announce", {});
   const [reqs] = useStored<Item[]>("boardprep.teacher.requests", []);
   const [pulseOpen, setPulseOpen] = useState(false);
   const ribbonRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadAllDoubts().then((list) => {
+      if (!cancelled) setLiveDoubts(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!pulseOpen) return;
@@ -136,7 +150,25 @@ export default function TeacherHome() {
   const active = classes.reduce((n, c) => n + c.active, 0);
   const activePct = Math.round((active / Math.max(students, 1)) * 100);
   const avg = Math.round(classes.reduce((n, c) => n + c.avg * c.students, 0) / Math.max(students, 1));
-  const filteredDoubts = DOUBTS.filter((d) => inSel(sel, d.classId)).sort((a, b) => b.days - a.days);
+  
+  const pendingRealDoubts = liveDoubts !== null
+    ? liveDoubts.filter(
+        (d) =>
+          (d.status === "open" || d.status === "pending") &&
+          (!sel || sel === "all" || (sel.startsWith("10") && d.classLevel === 10) || (sel.startsWith("12") && d.classLevel === 12))
+      )
+    : null;
+
+  const filteredDoubts = pendingRealDoubts !== null
+    ? pendingRealDoubts.map((d) => ({
+        id: d.id,
+        classId: `c${d.classLevel}a`,
+        student: d.student?.name || "Student",
+        text: d.text,
+        days: Math.floor((Date.now() - d.createdAt) / (1000 * 60 * 60 * 24)),
+      }))
+    : DOUBTS.filter((d) => inSel(sel, d.classId)).sort((a, b) => b.days - a.days);
+
   const doubts = filteredDoubts.length;
   const ready = (qotd[sel] ?? []).filter((s) => s.question.trim() && s.answer.trim()).length;
   const mock = ACTIVITIES[1];
@@ -344,7 +376,7 @@ export default function TeacherHome() {
               </div>
             )}
             <div className="tch-pop-actions">
-              <Link href="/student/teacher/doubts" className="pop-btn tch-pop-link" onClick={() => setPulseOpen(false)}>
+              <Link href={doubtsHref} className="pop-btn tch-pop-link" onClick={() => setPulseOpen(false)}>
                 Answer doubts ({doubts})
               </Link>
               <Link href="/student/teacher/reports" className="pop-btn ghost tch-pop-link" onClick={() => setPulseOpen(false)}>
@@ -459,13 +491,13 @@ export default function TeacherHome() {
             <CardDoodle name="wave" />
             <div className="sd-card-head tch-card-head">
               <p className="label" id="tch-recent-doubts">Student doubts waiting for you</p>
-              <Link href="/student/teacher/doubts" className="tch-mini-link">Answer all ({filteredDoubts.length})</Link>
+              <Link href={doubtsHref} className="tch-mini-link">Answer all ({filteredDoubts.length})</Link>
             </div>
             <ul className="sd-list">
               {filteredDoubts.map((d) => (
                 <li key={d.id}>
                   <span>
-                    <Link href="/student/teacher/doubts">
+                    <Link href={doubtsHref}>
                       <strong>{d.student}</strong>: {d.text}
                     </Link>
                     <span className="tch-class">{className(d.classId)}</span>

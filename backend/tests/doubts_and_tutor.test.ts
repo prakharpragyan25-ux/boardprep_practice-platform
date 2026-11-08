@@ -93,3 +93,4 @@ test("bearer token parsing", () => {
   assert.equal(bearerToken("Basic abc"), null);
   assert.equal(bearerToken(undefined), null);
 });
+

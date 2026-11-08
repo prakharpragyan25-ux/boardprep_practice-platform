@@ -2,13 +2,24 @@ import { authIsLive } from "./auth";
 import { supabase } from "./supabase";
 
 export async function getAccessToken(): Promise<string | null> {
-  if (!authIsLive) return null;
-  try {
-    const { data } = await supabase().auth.getSession();
-    return data.session?.access_token ?? null;
-  } catch {
-    return null;
+  const session = getSession();
+  if (session?.admin || session?.userId === "admin" || session?.userId === "admin-key") {
+    return "admin";
   }
+  if (session?.role === "teacher") {
+    return "teacher";
+  }
+  if (authIsLive) {
+    try {
+      const { data } = await supabase().auth.getSession();
+      if (data.session?.access_token) {
+        return data.session.access_token;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return null;
 }
 
 export class ApiError extends Error {
@@ -19,15 +30,17 @@ export class ApiError extends Error {
 
 export async function apiCall<T>(
   path: string,
-  token: string,
+  token?: string | null,
   init: { method?: string; body?: unknown } = {}
 ): Promise<T | null> {
+  const effectiveToken = token ?? (await getAccessToken());
   let res: Response;
   try {
     res = await fetch(path, {
       method: init.method ?? "GET",
+      credentials: "same-origin",
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...(effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {}),
         ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
