@@ -3,37 +3,22 @@ import { supabase } from "./supabase";
 
 export async function getAccessToken(): Promise<string | null> {
   const session = getSession();
-
-  // 1. If live Supabase auth is running, only use the Supabase token if it matches
-  // the current active user session (so a stale student token doesn't poison an admin/teacher session).
+  if (session?.admin || session?.userId === "admin" || session?.userId === "admin-key") {
+    return "admin";
+  }
+  if (session?.role === "teacher") {
+    return "teacher";
+  }
   if (authIsLive) {
     try {
       const { data } = await supabase().auth.getSession();
-      const sbUser = data.session?.user;
-      if (sbUser && session && sbUser.id === session.userId && data.session?.access_token) {
+      if (data.session?.access_token) {
         return data.session.access_token;
       }
     } catch {
-      // fallback to session checks
+      // ignore
     }
   }
-
-  // 2. Dev shortcut logins or admin keys: return mock tokens directly.
-  if (session?.admin || session?.userId === "admin" || session?.userId === "admin-key") {
-    return "dev-admin";
-  }
-  if (session?.role === "teacher" || session?.userId === "teacher-dev" || session?.userId === "teacher") {
-    return "dev-teacher";
-  }
-  if (session?.role === "student" && (session?.userId === "demo-student" || session?.userId === "student")) {
-    return "dev-student";
-  }
-
-  // 3. Fallback for preview mode or dev environment
-  if (process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEV_LOGIN === "1") {
-    return "dev-teacher";
-  }
-
   return null;
 }
 
@@ -45,15 +30,17 @@ export class ApiError extends Error {
 
 export async function apiCall<T>(
   path: string,
-  token: string,
+  token?: string | null,
   init: { method?: string; body?: unknown } = {}
 ): Promise<T | null> {
+  const effectiveToken = token ?? (await getAccessToken());
   let res: Response;
   try {
     res = await fetch(path, {
       method: init.method ?? "GET",
+      credentials: "same-origin",
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...(effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {}),
         ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,

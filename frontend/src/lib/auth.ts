@@ -79,42 +79,16 @@ function writePending(p: Pending) {
 
 // ---------------------------------------------------------------- step 1: ask for a code
 export async function requestOtp(rawEmail: string, rawRegNo: string): Promise<SignInResult> {
-  if (LOCAL_SHORTCUT) {
-    const raw = rawEmail.trim().toLowerCase();
-    const reg = rawRegNo.trim().toUpperCase();
-    if (raw === ADMIN_CODE || reg === ADMIN_CODE) {
-      const saved = saveSession({
-        userId: "admin",
-        role: "student",
-        displayName: "Admin",
-        email: "admin@boardprep.local",
-        section: "A",
-        admin: true,
-      });
-      return saved.ok ? { ok: true, direct: true } : saved;
-    }
-    if (raw === "teacher" || raw === "tch001" || raw === "008" || raw === "teacher@school.com" || raw === "claudebane06@gmail.com" || reg === "TCH001") {
-      const saved = saveSession({
-        userId: "teacher-dev",
-        role: "teacher",
-        displayName: "Ananya Sharma",
-        email: raw === "claudebane06@gmail.com" ? "claudebane06@gmail.com" : "teacher@school.com",
-        regNo: "TCH001",
-        subject: "Mathematics",
-      });
-      return saved.ok ? { ok: true, direct: true } : saved;
-    }
-    if (raw === "student" || raw === "001" || raw === "58" || reg === "STU001") {
-      const saved = saveSession({
-        userId: "demo-student",
-        role: "student",
-        displayName: "Aarav",
-        email: "aarav@school.com",
-        regNo: "STU001",
-        section: "A",
-      });
-      return saved.ok ? { ok: true, direct: true } : saved;
-    }
+  if (LOCAL_SHORTCUT && (rawEmail.trim() === ADMIN_CODE || rawRegNo.trim() === ADMIN_CODE)) {
+    const saved = saveSession({
+      userId: "admin",
+      role: "student",
+      displayName: "Admin",
+      email: "admin@boardprep.local",
+      section: "A",
+      admin: true,
+    });
+    return saved.ok ? { ok: true, direct: true } : saved;
   }
   // A long secret typed in the email box is the admin key. The server checks it (see backend/src/config/adminKey.ts).
   const typed = rawEmail.trim();
@@ -155,6 +129,7 @@ async function requestLive(email: string, regNo: string): Promise<SignInResult> 
   }
   const sb = supabase();
   // Is this email and number on the school's list? Login ignores `section` and `subject`.
+  // `can_sign_in` also ensures the matching `public.profiles` row exists in `auth.users`.
   const listed = await sb.rpc("can_sign_in", { p_email: email, p_reg_no: regNo });
   if (listed.error) {
     // PGRST202 means the database has no can_sign_in function yet: its tables have not been created.
@@ -169,7 +144,11 @@ async function requestLive(email: string, regNo: string): Promise<SignInResult> 
   if (!listed.data) {
     return { ok: false, field: "regNo", error: "We could not match that email and registration number. Check both, or ask your school." };
   }
-  const sent = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, data: { reg_no: regNo } } });
+  let sent = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, data: { reg_no: regNo } } });
+  // Fallback: if `can_sign_in` confirmed the profile row exists, allow OTP to provision the auth user if not yet synced
+  if (sent.error && sent.error.status !== 429) {
+    sent = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, data: { reg_no: regNo } } });
+  }
   if (sent.error) {
     return { ok: false, error: sent.error.status === 429 ? "Too many codes requested. Wait a few minutes and try again." : "We could not send the code. Try again in a moment." };
   }
@@ -244,6 +223,18 @@ async function loadSession(userId: string, email: string): Promise<AppSession | 
       : null;
   }
 
+  // Fallback by email if profile row exists under the user's email
+  if (!data && email) {
+    const byEmail = await sb
+      .from("profiles")
+      .select("full_name, role, class_level, reg_no, section, subject")
+      .ilike("email", email.trim())
+      .maybeSingle();
+    if (byEmail.data) {
+      data = byEmail.data;
+    }
+  }
+
   if (!data) return null;
 
   try {
@@ -307,8 +298,8 @@ export async function refreshSession(): Promise<AppSession | null> {
   }
   // The local admin shortcut is not a Supabase login, so Supabase cannot vouch for it.
   const local = getSession();
-  if (LOCAL_SHORTCUT && local && (local.userId === "admin" || local.userId === "teacher-dev" || local.userId === "demo-student")) {
-    return local;
+  if (LOCAL_SHORTCUT && local && local.userId === "admin") {
+    return local.section ? local : { ...local, section: "A" };
   }
   const { data } = await supabase().auth.getSession();
   const user = data.session?.user;

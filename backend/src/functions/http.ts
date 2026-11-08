@@ -14,17 +14,7 @@ export const ok = (body: unknown, status = 200): BackendResponse => ({ status, b
 export const fail = (status: number, error: string): BackendResponse => ({ status, body: { error } });
 
 export function authenticate(req: BackendRequest): Promise<VerifiedUser> {
-  const token = bearerToken(req.headers["authorization"]);
-  if (token === "dev-admin" || token === "admin") {
-    return Promise.resolve({ userId: "admin", role: "admin" });
-  }
-  if (token === "dev-teacher" || token === "teacher") {
-    return Promise.resolve({ userId: "teacher", role: "teacher" });
-  }
-  if (token === "dev-student" || token === "student") {
-    return Promise.resolve({ userId: "student", role: "student", classLevel: 10 });
-  }
-  return verifyStudentToken(token);
+  return verifyStudentToken(bearerToken(req.headers["authorization"]));
 }
 
 export function asObject(body: unknown): Record<string, unknown> {

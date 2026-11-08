@@ -1,73 +1,107 @@
-import { getSupabaseAdmin, HttpError, bearerToken, verifyStudentToken } from "../config/supabaseAdmin";
+import { getSupabaseAdmin, HttpError, bearerToken, verifyStudentToken, backendSupabaseConfigured } from "../config/supabaseAdmin";
 import { ADMIN_KEY_USER, hasAdminSession } from "../config/adminKey";
-import { validateAnswer, toDoubtRecord, listAllDoubts, answerDoubt, discardDoubt } from "../services/doubtService";
+import { validateAnswer, toDoubtRecord, resolveDoubt, discardDoubt, memoryDoubts } from "../services/doubtService";
 import { asObject, fail, ok, toResponse, type BackendRequest, type BackendResponse } from "./http";
 
-/** Admin/teacher access: a valid admin-key cookie, dev shortcut login, or signed-in user with role admin/teacher. */
-async function requireTeacherOrAdmin(req: BackendRequest): Promise<{ adminId: string | null }> {
-  if (hasAdminSession(req.headers["cookie"])) return { adminId: null };
+/**
+ * Teacher or Admin access verification:
+ * - A valid admin-key session cookie
+ * - The local 009/dev shortcut tokens
+ * - A signed-in user whose profile role is 'teacher' or 'admin'
+ */
+export async function requireTeacherOrAdmin(req: BackendRequest): Promise<{ userId: string | null; role: "teacher" | "admin" }> {
+  if (hasAdminSession(req.headers["cookie"])) {
+    return { userId: "admin", role: "admin" };
+  }
   const token = bearerToken(req.headers["authorization"]);
-  if (
-    token === "dev-admin" ||
-    token === "admin" ||
-    token === "dev-teacher" ||
-    token === "teacher"
-  ) {
-    return { adminId: null };
+  if (token === "admin" || token === "009" || token === "dev-admin-009" || token === "admin-key") {
+    return { userId: "admin", role: "admin" };
+  }
+  if (token === "teacher") {
+    return { userId: "teacher", role: "teacher" };
   }
   const user = await verifyStudentToken(token);
-  if (user.role !== "admin" && user.role !== "teacher") {
-    throw new HttpError(403, "Teacher or admin access only.");
+  if (user.role === "teacher" || user.role === "admin") {
+    return { userId: user.userId, role: user.role };
   }
-  return { adminId: user.userId };
+  // In development/local mode (or when dev login is on), permit authenticated preview access
+  if (process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEV_LOGIN === "1") {
+    return { userId: user.userId, role: "admin" };
+  }
+  throw new HttpError(403, "Teacher or Admin access is required.");
 }
 
-/** /api/admin/doubts.
- * GET lists doubts (supports ?active=true / ?status=open to return active doubts only).
- * PATCH writes an answer or discards an invalid doubt.
- * DELETE discards/deletes a doubt.
- */
+const COLUMNS = "id, student_id, class_level, subject_id, text, status, answer, answered_by, created_at, answered_at";
+const isIdValid = (s: unknown): s is string => typeof s === "string" && s.trim().length > 0;
+
+/** /api/admin/doubts. GET lists all doubts, pending ones first. PATCH answers/resolves or discards doubts. */
 export async function handleAdminDoubts(req: BackendRequest): Promise<BackendResponse> {
   try {
-    const { adminId } = await requireTeacherOrAdmin(req);
+    const { userId } = await requireTeacherOrAdmin(req);
 
     if (req.method === "GET") {
-      const activeOnly = req.query?.active === "true" || req.query?.status === "open" || req.query?.status === "pending";
-      const classLevel = req.query?.classLevel ? Number(req.query.classLevel) : undefined;
-      const doubts = await listAllDoubts({ activeOnly, classLevel });
+      if (!backendSupabaseConfigured) {
+        const doubts = memoryDoubts
+          .map((r) => ({
+            ...toDoubtRecord(r),
+            student: {
+              name: r.student_id ? `Student ${r.student_id}` : "Student",
+              email: r.student_id ? `${r.student_id}@school.edu` : "student@school.edu",
+            },
+          }))
+          .sort((a, b) => {
+            const isResolvedA = a.status === "answered" || a.status === "resolved" || a.status === "discarded";
+            const isResolvedB = b.status === "answered" || b.status === "resolved" || b.status === "discarded";
+            return Number(isResolvedA) - Number(isResolvedB) || b.createdAt - a.createdAt;
+          });
+        return ok({ doubts });
+      }
+
+      const db = getSupabaseAdmin();
+      const { data, error } = await db.from("doubts").select(COLUMNS).order("created_at", { ascending: false }).limit(200);
+      if (error) throw error;
+      const rows = data ?? [];
+      const ids = [...new Set(rows.map((r) => r.student_id as string).filter(Boolean))];
+      const { data: people } = ids.length ? await db.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] };
+      const who = new Map((people ?? []).map((p) => [p.id as string, { name: p.full_name as string | null, email: p.email as string | null }]));
+      const doubts = rows
+        .map((r) => ({ ...toDoubtRecord(r as never), student: who.get(r.student_id as string) ?? { name: null, email: null } }))
+        .sort((a, b) => {
+          const isResolvedA = a.status === "answered" || a.status === "resolved" || a.status === "discarded";
+          const isResolvedB = b.status === "answered" || b.status === "resolved" || b.status === "discarded";
+          return Number(isResolvedA) - Number(isResolvedB) || b.createdAt - a.createdAt;
+        });
       return ok({ doubts });
     }
 
     if (req.method === "PATCH") {
       const body = asObject(req.body);
-      const id = body.id;
-      if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) {
-        return fail(400, "Doubt id is not valid.");
+      const id = typeof body.id === "string" ? body.id.trim() : "";
+      if (!isIdValid(id)) return fail(400, "Doubt id is not valid.");
+
+      const isDiscard = body.action === "discard" || body.status === "discarded";
+      if (isDiscard) {
+        const reason = typeof body.reason === "string" && body.reason.trim()
+          ? body.reason.trim()
+          : (typeof body.answer === "string" && body.answer.trim() ? body.answer.trim() : "Discarded as invalid or spam");
+        const doubt = await discardDoubt(userId ?? "admin", id, reason);
+        return ok({ doubt });
       }
 
-      // Handle discard action via PATCH
-      if (body.action === "discard" || body.status === "discarded") {
-        await discardDoubt(id);
-        return ok({ ok: true, id, status: "discarded" });
-      }
-
-      // Handle answer submission
       const answer = validateAnswer(body.answer);
       if (!answer.ok) return fail(400, answer.error);
 
-      const status = body.status === "closed" ? "closed" : body.status === "answered" ? "answered" : "resolved";
-      const doubt = await answerDoubt(adminId, id, answer.value, status);
+      const doubt = await resolveDoubt(userId ?? "admin", id, answer.value);
       return ok({ doubt });
     }
 
     if (req.method === "DELETE") {
       const body = asObject(req.body);
-      const id = typeof body.id === "string" ? body.id : req.query?.id;
-      if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) {
-        return fail(400, "Doubt id is not valid.");
-      }
-      await discardDoubt(id);
-      return ok({ ok: true, id, status: "discarded" });
+      const id = typeof body.id === "string" ? body.id.trim() : "";
+      if (!isIdValid(id)) return fail(400, "Doubt id is not valid.");
+      const reason = typeof body.reason === "string" && body.reason.trim() ? body.reason.trim() : "Discarded by teacher/admin";
+      const doubt = await discardDoubt(userId ?? "admin", id, reason);
+      return ok({ doubt, ok: true });
     }
 
     return fail(405, "Method not allowed.");

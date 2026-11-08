@@ -3,237 +3,359 @@
 import { useCallback, useEffect, useState } from "react";
 import Icon from "@/components/Icon";
 import CardDoodle from "@/components/CardDoodle";
+import { className, inSel, scopeText, useClassChoice } from "@/components/teacher/teacher";
 import { subjectById } from "@/data/content";
-import { fetchTeacherDoubts, submitDoubtAnswer, discardTeacherDoubt, type Doubt } from "@/lib/doubts";
-import { matchClass, scopeText, useClassChoice } from "@/components/teacher/teacher";
-
-function formatTimeAgo(timestamp: number): string {
-  const diffMs = Date.now() - timestamp;
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return days === 1 ? "yesterday" : `${days}d ago`;
-}
+import {
+  discardDoubtAction,
+  loadAllDoubts,
+  resolveDoubtAction,
+  type Doubt,
+} from "@/lib/doubts";
+import { supabase, supabaseConfigured } from "@/lib/supabase";
 
 export default function DoubtsPage() {
   const { sel } = useClassChoice();
-  const [list, setList] = useState<Doubt[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [openId, setOpenId] = useState("");
-  const [draft, setDraft] = useState("");
-  const [submitting, setSubmitting] = useState("");
-  const [discardingId, setDiscardingId] = useState("");
+  const [doubts, setDoubts] = useState<Doubt[] | null>(null);
+  const [openId, setOpenId] = useState<string>("");
+  const [draft, setDraft] = useState<string>("");
+  const [discardingId, setDiscardingId] = useState<string>("");
+  const [discardReason, setDiscardReason] = useState<string>("");
+  const [busy, setBusy] = useState<string>("");
+  const [filterTab, setFilterTab] = useState<"pending" | "resolved" | "discarded" | "all">("pending");
+  const [statusMessage, setStatusMessage] = useState<string>("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const refreshDoubts = useCallback(async () => {
     try {
-      const data = await fetchTeacherDoubts({ activeOnly: true });
-      setList(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load doubts from the database.");
-      setList([]);
-    } finally {
-      setLoading(false);
+      const list = await loadAllDoubts();
+      setDoubts(list);
+    } catch {
+      // keep existing
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    loadAllDoubts().then((list) => {
+      if (!cancelled) setDoubts(list);
+    });
 
-  const handleAnswerSubmit = async (doubtId: string) => {
-    const trimmed = draft.trim();
-    if (!trimmed) return;
-    setSubmitting(doubtId);
-    setError("");
+    const interval = setInterval(() => {
+      if (!cancelled) refreshDoubts();
+    }, 4000);
+
+    let channel: any = null;
+    if (supabaseConfigured) {
+      try {
+        channel = supabase()
+          .channel("teacher-doubts-sync")
+          .on("postgres_changes", { event: "*", schema: "public", table: "doubts" }, () => {
+            refreshDoubts();
+          })
+          .subscribe();
+      } catch {
+        // ignore
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      if (channel) {
+        try {
+          supabase().removeChannel(channel);
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [refreshDoubts]);
+
+  async function handleResolve(id: string) {
+    const answer = draft.trim();
+    if (!answer) return;
+    setBusy(id);
     try {
-      await submitDoubtAnswer(doubtId, trimmed, "resolved");
-      // Optimistic update: immediately remove resolved doubt from the teacher's active queue
-      setList((cur) => (cur ? cur.filter((d) => d.id !== doubtId) : []));
+      await resolveDoubtAction(id, answer);
       setOpenId("");
       setDraft("");
-      setNotice("Answer submitted! The doubt has been resolved and sent to the student.");
-      setTimeout(() => setNotice(""), 4500);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to submit answer. Please try again.");
+      setStatusMessage("Doubt resolved and answer sent to student!");
+      setTimeout(() => setStatusMessage(""), 4000);
+      await refreshDoubts();
     } finally {
-      setSubmitting("");
+      setBusy("");
     }
-  };
+  }
 
-  const handleDiscard = async (doubtId: string) => {
-    const confirmed = window.confirm("Discard this doubt? It will be marked as discarded and removed from your queue.");
-    if (!confirmed) return;
-
-    setDiscardingId(doubtId);
-    setError("");
+  async function handleDiscard(id: string) {
+    setBusy(id);
     try {
-      await discardTeacherDoubt(doubtId);
-      // Optimistic update: immediately remove discarded doubt from the teacher's active queue
-      setList((cur) => (cur ? cur.filter((d) => d.id !== doubtId) : []));
-      if (openId === doubtId) {
-        setOpenId("");
-        setDraft("");
-      }
-      setNotice("Doubt discarded.");
-      setTimeout(() => setNotice(""), 3500);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to discard doubt. Please try again.");
-    } finally {
+      const reason = discardReason.trim() || "Discarded as invalid or spam";
+      await discardDoubtAction(id, reason);
       setDiscardingId("");
+      setDiscardReason("");
+      setStatusMessage("Doubt discarded.");
+      setTimeout(() => setStatusMessage(""), 4000);
+      await refreshDoubts();
+    } finally {
+      setBusy("");
     }
-  };
+  }
 
-  const filtered = (list ?? []).filter((d) => matchClass(sel, d.classLevel, d.student?.section));
+  // Filter doubts by class selection
+  const classFiltered = (doubts ?? []).filter((d) => {
+    if (!sel || sel === "all") return true;
+    if (sel.startsWith("10") || sel === "10" || sel === "c10a" || sel === "c10b") return d.classLevel === 10;
+    if (sel.startsWith("12") || sel === "12" || sel === "c12a" || sel === "c12b" || sel === "c12c") return d.classLevel === 12;
+    return true;
+  });
+
+  const pendingList = classFiltered.filter((d) => d.status === "open" || d.status === "pending");
+  const resolvedList = classFiltered.filter((d) => d.status === "resolved" || d.status === "answered");
+  const discardedList = classFiltered.filter((d) => d.status === "discarded");
+
+  const displayedList =
+    filterTab === "pending"
+      ? pendingList
+      : filterTab === "resolved"
+      ? resolvedList
+      : filterTab === "discarded"
+      ? discardedList
+      : classFiltered;
+
+  const sortedList = [...displayedList].sort((a, b) => {
+    const isDoneA = a.status === "resolved" || a.status === "answered" || a.status === "discarded";
+    const isDoneB = b.status === "resolved" || b.status === "answered" || b.status === "discarded";
+    return Number(isDoneA) - Number(isDoneB) || b.createdAt - a.createdAt;
+  });
+
+  function formatTime(createdAt: number) {
+    const diffHours = Math.floor((Date.now() - createdAt) / (1000 * 60 * 60));
+    if (diffHours < 1) return "just now";
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? "s" : ""} ago`;
+    const days = Math.floor(diffHours / 24);
+    return `${days} day${days > 1 ? "s" : ""} ago`;
+  }
 
   return (
     <section className="card tinted a-copper has-doodle tch-block">
       <CardDoodle name="pencil" />
       <div className="tch-block-head">
         <span className="offer-ico">
-          <Icon name="doubt" size={22} />
+          <Icon name="doubt" size={24} />
         </span>
-        <div>
-          <h2>Student doubts</h2>
-          <p className="muted tch-lead">
-            Active doubts from {scopeText(sel)}, oldest first so no student waits too long.
+        <div style={{ flex: 1 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+            <h2>Student Doubts Management</h2>
+            <span className="badge badge-answered" style={{ fontSize: "0.82rem" }}>
+              ● Live Sync
+            </span>
+          </div>
+          <p className="muted tch-lead" style={{ margin: "0.2rem 0 0" }}>
+            Review, answer, and manage academic doubts from {scopeText(sel)}.
           </p>
         </div>
       </div>
 
-      {notice && (
-        <p className="notice" role="status" style={{ background: "color-mix(in srgb, var(--sage) 20%, transparent)", borderColor: "var(--sage)", color: "var(--ink)" }}>
-          {notice}
-        </p>
-      )}
-
-      {error && (
-        <div className="notice" role="alert" style={{ background: "color-mix(in srgb, #e5534b 16%, transparent)", borderColor: "#e5534b", color: "#ff8b8b" }}>
-          <span>{error}</span>
-          <button type="button" className="btn btn-ghost" style={{ marginLeft: "1rem", padding: "2px 10px" }} onClick={load}>
-            Retry
-          </button>
+      {statusMessage && (
+        <div className="notice" role="status" style={{ background: "var(--surface-sunken)", color: "var(--emerald)", fontWeight: 600, marginBottom: "0.8rem" }}>
+          ✓ {statusMessage}
         </div>
       )}
 
-      {loading ? (
-        <div style={{ padding: "2rem", textAlign: "center", color: "var(--ink-muted)" }}>
-          Loading active student doubts from database...
-        </div>
-      ) : filtered.length === 0 ? (
-        <div style={{ textAlign: "center", padding: "2.5rem 1rem", color: "var(--ink-muted)" }}>
-          <p style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--ink)" }}>
-            All caught up!
-          </p>
-          <p style={{ margin: "0.3rem 0 0", fontSize: "0.88rem" }}>
-            No unresolved doubts waiting in {scopeText(sel)}.
+      {/* Filter Tabs */}
+      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "1rem" }} role="tablist" aria-label="Doubt Status Filter">
+        <button
+          type="button"
+          className={`btn ${filterTab === "pending" ? "btn-primary" : "btn-ghost"} small`}
+          onClick={() => setFilterTab("pending")}
+        >
+          Pending ({pendingList.length})
+        </button>
+        <button
+          type="button"
+          className={`btn ${filterTab === "resolved" ? "btn-primary" : "btn-ghost"} small`}
+          onClick={() => setFilterTab("resolved")}
+        >
+          Resolved ({resolvedList.length})
+        </button>
+        <button
+          type="button"
+          className={`btn ${filterTab === "discarded" ? "btn-primary" : "btn-ghost"} small`}
+          onClick={() => setFilterTab("discarded")}
+        >
+          Discarded ({discardedList.length})
+        </button>
+        <button
+          type="button"
+          className={`btn ${filterTab === "all" ? "btn-primary" : "btn-ghost"} small`}
+          onClick={() => setFilterTab("all")}
+        >
+          All ({classFiltered.length})
+        </button>
+      </div>
+
+      {doubts === null ? (
+        <div className="skeleton" style={{ height: 120 }} aria-busy="true" />
+      ) : sortedList.length === 0 ? (
+        <div className="card" style={{ textAlign: "center", padding: "2rem", color: "var(--ink-muted)" }}>
+          <p style={{ margin: 0, fontSize: "0.95rem" }}>
+            {filterTab === "pending"
+              ? "All caught up! No pending student doubts for this class."
+              : `No doubts in "${filterTab}" status.`}
           </p>
         </div>
       ) : (
         <ul className="tch-list">
-          {filtered.map((d) => {
+          {sortedList.map((d) => {
+            const isResolved = d.status === "resolved" || d.status === "answered";
+            const isDiscarded = d.status === "discarded";
             const subj = subjectById(d.subjectId);
-            const studentLabel = d.student?.name || d.student?.email || "Student";
-            const classLabel = `Class ${d.classLevel}${d.student?.section ? `-${d.student.section}` : ""}`;
-            const isEditing = openId === d.id;
-            const isBusy = submitting === d.id || discardingId === d.id;
+            const studentName = d.student?.name || (d.student?.email ? d.student.email.split("@")[0] : "Student");
 
             return (
-              <li key={d.id} className="tch-item tch-col">
-                <div className="tch-item-top">
+              <li key={d.id} className="tch-item tch-col" style={{ borderLeft: isResolved ? "4px solid var(--emerald)" : isDiscarded ? "4px solid var(--ink-muted)" : "4px solid var(--orange)" }}>
+                <div className="tch-item-top" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
                   <span>
-                    <b>{studentLabel}</b> <span className="tch-class">{classLabel}</span>
-                    <span className="chip" style={{ marginLeft: "0.4rem", padding: "2px 8px", fontSize: "0.72rem" }}>
-                      {subj?.name ?? d.subjectId}
+                    <b>{studentName}</b>
+                    <span className="tch-class" style={{ marginLeft: "0.4rem" }}>
+                      Class {d.classLevel} · {subj?.name ?? d.subjectId}
                     </span>
-                    <small style={{ display: "block", marginTop: "0.25rem", color: "var(--ink-muted)" }}>
-                      Submitted {formatTimeAgo(d.createdAt)} ({new Date(d.createdAt).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })})
+                    <small style={{ display: "block", marginTop: "0.15rem", color: "var(--ink-muted)" }}>
+                      Asked {formatTime(d.createdAt)}
                     </small>
                   </span>
-                  <span className="tch-tag open">
-                    {d.status === "pending" ? "Pending" : "Open"}
+                  <span className={`tch-tag ${isResolved ? "ok" : isDiscarded ? "muted" : "low"}`}>
+                    {isResolved ? "Resolved" : isDiscarded ? "Discarded" : "Pending"}
                   </span>
                 </div>
 
-                <div style={{ margin: "0.6rem 0", padding: "0.75rem 1rem", borderRadius: "10px", background: "color-mix(in srgb, var(--ink) 5%, var(--surface))", border: "1px solid var(--line)" }}>
-                  <p style={{ margin: 0, fontSize: "0.95rem", whiteSpace: "pre-wrap", color: "var(--ink)" }}>
-                    {d.text}
-                  </p>
-                </div>
+                <p style={{ fontSize: "1rem", lineHeight: 1.5, margin: "0.6rem 0", color: "var(--ink)", whiteSpace: "pre-wrap" }}>
+                  {d.text}
+                </p>
 
-                {isEditing ? (
-                  <div style={{ marginTop: "0.5rem" }}>
-                    <label className="tch-label" htmlFor={`ans-${d.id}`}>
-                      Your answer
+                {/* Display Resolved Answer */}
+                {isResolved && d.answer && (
+                  <div className="tch-answer" style={{ background: "var(--surface-sunken)", padding: "0.8rem", borderRadius: "8px", margin: "0.5rem 0" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.3rem" }}>
+                      <strong>Your Answer:</strong>
+                      {d.answeredAt && (
+                        <small className="muted">{new Date(d.answeredAt).toLocaleDateString([], { month: "short", day: "numeric" })}</small>
+                      )}
+                    </div>
+                    <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{d.answer}</p>
+                  </div>
+                )}
+
+                {/* Display Discard Reason */}
+                {isDiscarded && (
+                  <div style={{ background: "var(--surface-sunken)", padding: "0.6rem 0.8rem", borderRadius: "8px", margin: "0.5rem 0", fontSize: "0.88rem", color: "var(--ink-muted)" }}>
+                    <strong>Discarded:</strong> {d.answer || "Discarded as invalid or spam"}
+                  </div>
+                )}
+
+                {/* Answer Box Form */}
+                {openId === d.id ? (
+                  <div style={{ marginTop: "0.8rem", width: "100%" }}>
+                    <label className="tch-label" htmlFor={`ans-${d.id}`} style={{ fontWeight: 600 }}>
+                      Write Answer & Mark Resolved
                     </label>
                     <textarea
                       id={`ans-${d.id}`}
                       className="tch-input"
                       rows={4}
-                      maxLength={4000}
                       value={draft}
-                      disabled={isBusy}
                       onChange={(e) => setDraft(e.target.value)}
-                      placeholder="Write a clear, supportive answer for the student..."
-                      autoFocus
+                      placeholder="Write a warm, clear explanation for the student..."
+                      style={{ width: "100%", padding: "0.6rem" }}
                     />
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "0.4rem" }}>
-                      <span style={{ fontSize: "0.76rem", color: "var(--ink-muted)" }}>
-                        {draft.length} / 4000 characters
-                      </span>
-                      <span className="tch-actions" style={{ gap: "0.5rem" }}>
-                        <button
-                          type="button"
-                          className="btn btn-ghost"
-                          disabled={isBusy}
-                          onClick={() => {
-                            setOpenId("");
-                            setDraft("");
-                          }}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          disabled={isBusy || !draft.trim()}
-                          onClick={() => handleAnswerSubmit(d.id)}
-                        >
-                          {submitting === d.id ? "Saving..." : "Submit answer"}
-                        </button>
-                      </span>
+                    <div className="tch-actions" style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => {
+                          setOpenId("");
+                          setDraft("");
+                        }}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={busy === d.id || !draft.trim()}
+                        onClick={() => handleResolve(d.id)}
+                      >
+                        {busy === d.id ? "Saving..." : "Answer & Resolve"}
+                      </button>
+                    </div>
+                  </div>
+                ) : discardingId === d.id ? (
+                  /* Discard Reason Box */
+                  <div style={{ marginTop: "0.8rem", padding: "0.8rem", background: "var(--surface-sunken)", borderRadius: "8px", width: "100%" }}>
+                    <label htmlFor={`disc-${d.id}`} style={{ display: "block", fontSize: "0.88rem", fontWeight: 600, marginBottom: "0.4rem" }}>
+                      Optional reason for discarding:
+                    </label>
+                    <input
+                      id={`disc-${d.id}`}
+                      type="text"
+                      className="tch-input"
+                      value={discardReason}
+                      onChange={(e) => setDiscardReason(e.target.value)}
+                      placeholder="e.g. Inappropriate language, off-topic, spam, duplicate..."
+                      style={{ width: "100%", marginBottom: "0.6rem", padding: "0.5rem" }}
+                    />
+                    <div style={{ display: "flex", gap: "0.5rem" }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost small"
+                        onClick={() => {
+                          setDiscardingId("");
+                          setDiscardReason("");
+                        }}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger small"
+                        disabled={busy === d.id}
+                        onClick={() => handleDiscard(d.id)}
+                      >
+                        {busy === d.id ? "Discarding..." : "Confirm Discard"}
+                      </button>
                     </div>
                   </div>
                 ) : (
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "0.4rem", flexWrap: "wrap", gap: "0.5rem" }}>
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      style={{ fontSize: "0.8rem", color: "var(--ink-muted)" }}
-                      disabled={isBusy}
-                      onClick={() => handleDiscard(d.id)}
-                      title="Discard invalid or joke doubt"
-                    >
-                      {discardingId === d.id ? "Discarding..." : "Discard doubt"}
-                    </button>
+                  /* Action Buttons */
+                  <div className="tch-actions" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "0.6rem", flexWrap: "wrap", gap: "0.5rem" }}>
+                    <div style={{ display: "flex", gap: "0.5rem" }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary small"
+                        onClick={() => {
+                          setOpenId(d.id);
+                          setDraft(d.answer || "");
+                          setDiscardingId("");
+                        }}
+                      >
+                        {isResolved ? "Edit Answer" : "Answer Doubt"}
+                      </button>
+                    </div>
 
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={isBusy}
-                      onClick={() => {
-                        setOpenId(d.id);
-                        setDraft("");
-                      }}
-                    >
-                      Answer doubt
-                    </button>
+                    {!isDiscarded && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost small"
+                        style={{ color: "var(--orange)", fontSize: "0.82rem" }}
+                        onClick={() => {
+                          setDiscardingId(d.id);
+                          setDiscardReason("");
+                          setOpenId("");
+                        }}
+                      >
+                        Discard / Dismiss
+                      </button>
+                    )}
                   </div>
                 )}
               </li>
