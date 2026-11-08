@@ -3,16 +3,25 @@ import { getSupabaseAdmin, HttpError } from "../config/supabaseAdmin";
 export const DOUBT_MIN = 10;
 export const DOUBT_MAX = 600;
 
+export type DoubtStatus = "open" | "pending" | "answered" | "closed" | "resolved" | "discarded";
+
 export type DoubtRecord = {
   id: string;
+  studentId?: string;
   classLevel: 10 | 12;
   subjectId: string;
   text: string;
-  status: "open" | "answered";
+  status: DoubtStatus;
   answer: string | null;
   answeredBy: string | null;
   createdAt: number;
   answeredAt: number | null;
+  student?: {
+    name: string | null;
+    email: string | null;
+    regNo?: string | null;
+    section?: string | null;
+  };
 };
 
 export type DoubtInput = { classLevel: 10 | 12; subjectId: string; text: string };
@@ -38,10 +47,11 @@ export function validateAnswer(raw: unknown): { ok: true; value: string } | { ok
 
 type Row = {
   id: string;
+  student_id?: string;
   class_level: 10 | 12;
   subject_id: string;
   text: string;
-  status: "open" | "answered";
+  status: DoubtStatus;
   answer: string | null;
   answered_by: string | null;
   created_at: string;
@@ -51,6 +61,7 @@ type Row = {
 export function toDoubtRecord(r: Row): DoubtRecord {
   return {
     id: r.id,
+    studentId: r.student_id,
     classLevel: r.class_level,
     subjectId: r.subject_id,
     text: r.text,
@@ -62,7 +73,7 @@ export function toDoubtRecord(r: Row): DoubtRecord {
   };
 }
 
-const COLUMNS = "id, class_level, subject_id, text, status, answer, answered_by, created_at, answered_at";
+const COLUMNS = "id, student_id, class_level, subject_id, text, status, answer, answered_by, created_at, answered_at";
 const isUuid = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
 export async function listDoubts(studentId: string): Promise<DoubtRecord[]> {
@@ -95,12 +106,23 @@ export async function deleteDoubt(studentId: string, id: unknown): Promise<Doubt
   return listDoubts(studentId);
 }
 
-/** Admin/teacher only: the caller must already have been checked as admin. */
-export async function answerDoubt(adminId: string, id: unknown, answer: string): Promise<DoubtRecord> {
+/** Admin/teacher only: answers a doubt and marks it resolved/answered/closed. */
+export async function answerDoubt(
+  adminId: string | null,
+  id: unknown,
+  answer: string,
+  status: "answered" | "resolved" | "closed" = "resolved"
+): Promise<DoubtRecord> {
   if (!isUuid(id)) throw new HttpError(400, "Doubt id is not valid.");
+  const validAdminUuid = isUuid(adminId) ? adminId : null;
   const { data, error } = await getSupabaseAdmin()
     .from("doubts")
-    .update({ status: "answered", answer, answered_by: adminId, answered_at: new Date().toISOString() })
+    .update({
+      status,
+      answer,
+      answered_by: validAdminUuid,
+      answered_at: new Date().toISOString(),
+    })
     .eq("id", id)
     .select(COLUMNS)
     .maybeSingle();
@@ -109,6 +131,61 @@ export async function answerDoubt(adminId: string, id: unknown, answer: string):
   return toDoubtRecord(data as Row);
 }
 
+/** Admin/teacher only: discards an invalid/joke doubt. */
+export async function discardDoubt(id: unknown): Promise<{ ok: true; id: string }> {
+  if (!isUuid(id)) throw new HttpError(400, "Doubt id is not valid.");
+  const { error } = await getSupabaseAdmin()
+    .from("doubts")
+    .update({ status: "discarded" })
+    .eq("id", id);
+  if (error) throw error;
+  return { ok: true, id };
+}
+
+/** Lists doubts for teachers/admins, with optional active/unresolved filter and student metadata. */
+export async function listAllDoubts(options?: { activeOnly?: boolean; classLevel?: number }): Promise<DoubtRecord[]> {
+  const db = getSupabaseAdmin();
+  let query = db.from("doubts").select(COLUMNS);
+
+  if (options?.activeOnly) {
+    query = query.in("status", ["open", "pending"]);
+  }
+  if (options?.classLevel) {
+    query = query.eq("class_level", options.classLevel);
+  }
+
+  query = query.order("created_at", { ascending: true }).limit(200);
+  const { data, error } = await query;
+  if (error) throw error;
+  const rows = (data ?? []) as Row[];
+  const ids = [...new Set(rows.map((r) => r.student_id).filter(isUuid))];
+  const { data: people } = ids.length
+    ? await db.from("profiles").select("id, full_name, email, reg_no, section, class_level").in("id", ids)
+    : { data: [] };
+  const who = new Map(
+    (people ?? []).map((p) => [
+      p.id as string,
+      {
+        name: (p.full_name as string) || null,
+        email: (p.email as string) || null,
+        regNo: (p.reg_no as string) || null,
+        section: (p.section as string) || null,
+        classLevel: (p.class_level as number) || null,
+      },
+    ])
+  );
+
+  return rows.map((r) => {
+    const rec = toDoubtRecord(r);
+    const st = r.student_id ? who.get(r.student_id) : undefined;
+    return {
+      ...rec,
+      student: st
+        ? { name: st.name, email: st.email, regNo: st.regNo, section: st.section }
+        : { name: null, email: null },
+    };
+  });
+}
 
 export class DoubtService {
   static async listStudentDoubts(studentId: string): Promise<DoubtRecord[]> {

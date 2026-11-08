@@ -11,7 +11,7 @@ type Row = {
   classLevel: 10 | 12;
   subjectId: string;
   text: string;
-  status: "open" | "answered";
+  status: "open" | "pending" | "answered" | "closed" | "resolved" | "discarded";
   answer: string | null;
   createdAt: number;
   student: { name: string | null; email: string | null };
@@ -78,7 +78,7 @@ export default function AdminDoubts() {
     );
   }
 
-  const open = (rows ?? []).filter((r) => r.status === "open").length;
+  const open = (rows ?? []).filter((r) => r.status === "open" || r.status === "pending").length;
 
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
