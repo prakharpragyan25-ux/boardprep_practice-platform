@@ -7,6 +7,10 @@ export type AppSession = {
   email: string;
   /** School registration number typed at sign-in. */
   regNo?: string;
+  /** Student section (e.g. "A", "B"); only used for students, ignored for teachers. */
+  section?: string;
+  /** Teacher subject (e.g. "Mathematics"); only used for teachers, ignored for students. */
+  subject?: string;
   /** The admin profile opened by the local shortcut. */
   admin?: boolean;
 };

@@ -4,23 +4,79 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE TABLE public.profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     full_name TEXT NOT NULL DEFAULT '',
-    role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'admin')),
+    email TEXT,
+    reg_no TEXT,
+    role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'teacher', 'admin')),
     class_level INTEGER NOT NULL DEFAULT 10 CHECK (class_level IN (10, 12)),
+    section TEXT DEFAULT 'A',     -- Only used for students; ignored (NULL) for teachers
+    subject TEXT DEFAULT NULL,    -- Only used for teachers; ignored (NULL) for students
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
+-- Enforce that student profiles only use `section` (ignoring `subject`)
+-- and teacher profiles only use `subject` (ignoring `section`).
+CREATE OR REPLACE FUNCTION public.enforce_profile_role_fields()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.role = 'teacher' THEN
+        NEW.section := NULL;
+        IF NEW.subject IS NULL OR btrim(NEW.subject) = '' THEN
+            NEW.subject := 'Mathematics';
+        END IF;
+    ELSE
+        -- student (or admin acting as student)
+        NEW.subject := NULL;
+        IF NEW.section IS NULL OR btrim(NEW.section) = '' THEN
+            NEW.section := 'A';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_enforce_profile_role_fields ON public.profiles;
+CREATE TRIGGER trg_enforce_profile_role_fields
+    BEFORE INSERT OR UPDATE ON public.profiles
+    FOR EACH ROW EXECUTE FUNCTION public.enforce_profile_role_fields();
+
 -- Automatic trigger: Create a profile row whenever a new user signs up via OTP
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
+DECLARE
+    v_role TEXT;
+    v_section TEXT;
+    v_subject TEXT;
 BEGIN
-    INSERT INTO public.profiles (id, full_name, role, class_level)
+    v_role := COALESCE(NEW.raw_user_meta_data->>'role', 'student');
+    IF v_role NOT IN ('student', 'teacher', 'admin') THEN
+        v_role := 'student';
+    END IF;
+
+    IF v_role = 'teacher' THEN
+        v_section := NULL;
+        v_subject := COALESCE(NULLIF(btrim(NEW.raw_user_meta_data->>'subject'), ''), 'Mathematics');
+    ELSE
+        v_section := COALESCE(NULLIF(btrim(NEW.raw_user_meta_data->>'section'), ''), 'A');
+        v_subject := NULL;
+    END IF;
+
+    INSERT INTO public.profiles (id, full_name, email, reg_no, role, class_level, section, subject)
     VALUES (
         NEW.id,
         COALESCE(NEW.raw_user_meta_data->>'full_name', split_part(NEW.email, '@', 1)),
-        'student',
-        10
-    );
+        NEW.email,
+        NEW.raw_user_meta_data->>'reg_no',
+        v_role,
+        10,
+        v_section,
+        v_subject
+    )
+    ON CONFLICT (id) DO UPDATE SET
+        email = EXCLUDED.email,
+        reg_no = COALESCE(public.profiles.reg_no, EXCLUDED.reg_no),
+        section = CASE WHEN public.profiles.role = 'teacher' THEN NULL ELSE COALESCE(public.profiles.section, EXCLUDED.section) END,
+        subject = CASE WHEN public.profiles.role = 'teacher' THEN COALESCE(public.profiles.subject, EXCLUDED.subject) ELSE NULL END;
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
