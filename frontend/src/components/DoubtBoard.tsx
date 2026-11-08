@@ -204,7 +204,7 @@ export default function DoubtBoard() {
           </h2>
           {doubtCount > 0 && (
             <span className="muted" style={{ fontSize: "0.85rem" }}>
-              {visibleDoubts?.filter((d) => d.status === "answered").length} answered
+              {visibleDoubts?.filter((d) => Boolean(d.answer) || d.status === "answered" || d.status === "resolved" || d.status === "closed").length} resolved
             </span>
           )}
         </div>
@@ -221,7 +221,8 @@ export default function DoubtBoard() {
           <ul className="doubt-list">
             {visibleDoubts.map((d) => {
               const subj = subjectById(d.subjectId);
-              const isAnswered = d.status === "answered" && Boolean(d.answer);
+              const isAnswered = Boolean(d.answer) || d.status === "answered" || d.status === "resolved" || d.status === "closed";
+              const isDiscarded = d.status === "discarded";
               const formattedDate = new Date(d.createdAt).toLocaleDateString([], {
                 month: "short",
                 day: "numeric",
@@ -235,8 +236,8 @@ export default function DoubtBoard() {
                   <div className="doubt-header-row">
                     <div className="doubt-badges">
                       <span className="chip">{subj?.name ?? "Subject"}</span>
-                      <span className={`badge ${isAnswered ? "badge-answered" : "badge-open"}`}>
-                        {isAnswered ? "Answered" : "Open"}
+                      <span className={`badge ${isAnswered ? "badge-answered" : isDiscarded ? "badge-discarded" : "badge-open"}`}>
+                        {isAnswered ? "Resolved" : isDiscarded ? "Discarded" : "Open"}
                       </span>
                     </div>
                     <span className="muted" style={{ fontSize: "0.82rem" }}>
@@ -250,17 +251,19 @@ export default function DoubtBoard() {
                   </p>
 
                   {/* Teacher's Answer Box */}
-                  {isAnswered && (
+                  {isAnswered && d.answer && (
                     <div className="teacher-response-box">
                       <div className="teacher-response-header">
                         <span>Teacher&apos;s Answer</span>
                         {d.answeredAt && (
                           <span className="muted" style={{ fontSize: "0.78rem" }}>
-                            {new Date(d.answeredAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+                            Answered {new Date(d.answeredAt).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                           </span>
                         )}
                       </div>
-                      <p className="teacher-response-text">{d.answer}</p>
+                      <p className="teacher-response-text" style={{ whiteSpace: "pre-wrap" }}>
+                        {d.answer}
+                      </p>
                     </div>
                   )}
 

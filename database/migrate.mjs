@@ -11,5 +11,6 @@ await runSqlFiles({
     'doubts_and_tutor.sql',
     'scoring_rpc.sql',
     'pyq.sql',
+    'doubts_status_workflow.sql',
   ],
 });

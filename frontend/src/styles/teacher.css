@@ -297,14 +297,18 @@
 }
 .tch-offer-title {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
   font-size: 1.04rem;
   font-weight: 800;
   line-height: 1.25;
   color: var(--ink);
+  text-align: center;
+}
+.tch-offer-title > span:first-child {
+  display: inline-flex;
+  align-items: center;
 }
 .offer.tch-offer small {
   font-size: 0.83rem;
@@ -333,14 +337,21 @@
   color: var(--on-emerald);
 }
 .tch-new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 0.66rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  padding: 2px 8px;
+  line-height: 1;
+  padding: 3px 8px;
   border-radius: 999px;
   background: var(--yellow);
   color: var(--on-emerald);
+  white-space: nowrap;
+  flex-shrink: 0;
+  vertical-align: middle;
 }
 
 /* Bottom insight panels */
@@ -491,17 +502,38 @@
   border-radius: 999px;
   border: 1px solid var(--line);
 }
-.tch-tag.ok {
+.tch-tag.ok,
+.tch-tag.resolved,
+.tch-tag.answered {
   background: color-mix(in srgb, var(--sage) 32%, transparent);
   border-color: color-mix(in srgb, var(--sage) 60%, transparent);
+  color: var(--sage);
 }
 .tch-tag.mid {
   background: color-mix(in srgb, var(--caramel, #c98e63) 28%, transparent);
   border-color: color-mix(in srgb, var(--caramel, #c98e63) 55%, transparent);
 }
-.tch-tag.low {
+.tch-tag.low,
+.tch-tag.open,
+.tch-tag.pending {
   background: color-mix(in srgb, var(--yellow) 26%, transparent);
   border-color: color-mix(in srgb, var(--yellow) 55%, transparent);
+  color: var(--yellow);
+}
+.tch-tag.discarded {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 25%, transparent);
+  color: var(--ink-muted);
+}
+.btn.btn-danger {
+  color: #ff6b6b;
+  background: color-mix(in srgb, #e5534b 14%, transparent);
+  border: 1px solid color-mix(in srgb, #e5534b 35%, transparent);
+}
+.btn.btn-danger:hover:not(:disabled) {
+  background: #e5534b;
+  color: #ffffff;
+  border-color: #e5534b;
 }
 
 .tch-col {

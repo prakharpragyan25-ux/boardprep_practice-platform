@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS public.doubts (
     class_level INTEGER NOT NULL CHECK (class_level IN (10, 12)),
     subject_id TEXT NOT NULL REFERENCES public.subjects(id) ON DELETE CASCADE,
     text TEXT NOT NULL CHECK (char_length(trim(text)) BETWEEN 10 AND 600),
-    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'answered')),
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'pending', 'answered', 'closed', 'resolved', 'discarded')),
     answer TEXT,
     answered_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,

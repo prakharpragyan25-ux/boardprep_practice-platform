@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateDoubtInput, validateAnswer, toDoubtRecord, DOUBT_MAX } from "../src/services/doubtService";
-import { answerFromSyllabus, findMatches, formatSteps, parseCommand, starterQuestions } from "../src/services/syllabusMatcher";
-import { rateLimitWaitSeconds, validateQuestion, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS } from "../src/services/tutorService";
-import { bearerToken } from "../src/config/supabaseAdmin";
+import { validateDoubtInput, validateAnswer, toDoubtRecord, DOUBT_MAX } from "../src/services/doubtService.ts";
+import { answerFromSyllabus, findMatches, formatSteps, parseCommand, starterQuestions } from "../src/services/syllabusMatcher.ts";
+import { rateLimitWaitSeconds, validateQuestion, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS } from "../src/services/tutorService.ts";
+import { bearerToken } from "../src/config/supabaseAdmin.ts";
 
 test("doubt validation: whitespace does not count towards the minimum", () => {
   assert.equal(validateDoubtInput({ classLevel: 10, subjectId: "maths-10", text: "   too short   " }).ok, false);
@@ -29,10 +29,17 @@ test("answer validation", () => {
 });
 
 test("row maps to the DoubtRecord shape", () => {
-  const r = toDoubtRecord({ id: "i", class_level: 10, subject_id: "maths-10", text: "t", status: "answered", answer: "a", answered_by: "u", created_at: "2026-01-01T00:00:00Z", answered_at: "2026-01-02T00:00:00Z" });
+  const r = toDoubtRecord({ id: "i", student_id: "s-123", class_level: 10, subject_id: "maths-10", text: "t", status: "answered", answer: "a", answered_by: "u", created_at: "2026-01-01T00:00:00Z", answered_at: "2026-01-02T00:00:00Z" });
   assert.equal(r.createdAt, Date.parse("2026-01-01T00:00:00Z"));
   assert.equal(r.answeredAt, Date.parse("2026-01-02T00:00:00Z"));
   assert.equal(r.status, "answered");
+  assert.equal(r.studentId, "s-123");
+});
+
+test("row maps with resolved or discarded status", () => {
+  const r = toDoubtRecord({ id: "i2", student_id: "s-456", class_level: 10, subject_id: "maths-10", text: "t", status: "resolved", answer: "Done", answered_by: "u", created_at: "2026-01-01T00:00:00Z", answered_at: "2026-01-02T00:00:00Z" });
+  assert.equal(r.status, "resolved");
+  assert.equal(r.answer, "Done");
 });
 
 test("syllabus matching finds the right sample question and stays within the class", () => {

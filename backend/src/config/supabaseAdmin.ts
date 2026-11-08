@@ -28,7 +28,7 @@ export const backendSupabaseConfigured: boolean = Boolean(
   process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-export type VerifiedUser = { userId: string; classLevel?: number; role: "student" | "admin" };
+export type VerifiedUser = { userId: string; classLevel?: number; role: "student" | "admin" | "teacher" };
 
 /** Pulls the token out of an `Authorization: Bearer <token>` header. */
 export function bearerToken(header: string | null | undefined): string | null {
@@ -36,7 +36,7 @@ export function bearerToken(header: string | null | undefined): string | null {
   return match ? match[1] : null;
 }
 
-/** Verifies a JWT from a student or admin, and looks up their profile row. Throws HttpError(401) on invalid tokens. */
+/** Verifies a JWT from a student, teacher, or admin, and looks up their profile row. Throws HttpError(401) on invalid tokens. */
 export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUser> {
   if (!jwt) throw new HttpError(401, "Sign in to use this feature.");
   const client = getSupabaseAdmin();
@@ -53,7 +53,7 @@ export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUs
   return {
     userId: authUser.user.id,
     classLevel: profile?.class_level ?? undefined,
-    role: (profile?.role as "student" | "admin") ?? "student",
+    role: (profile?.role as "student" | "admin" | "teacher") ?? "student",
   };
 }
 
