@@ -4,9 +4,10 @@ import { supabase, supabaseConfigured } from "./supabase";
 /*
  * Sign-in. The school registration number is checked against the school's list, Supabase emails a 6-digit code,
  * and the code is verified by Supabase Auth. We never write our own OTP logic.
- * The role and class come from the `profiles` table. See docs/security.md.
+ * The role, class, section (for students; ignored for teachers) and subject (for teachers; ignored for students)
+ * come from the `profiles` table. See docs/security.md.
  *
- * The small session saved in sessionStorage is only a cache so pages can draw the student's name at once.
+ * The small session saved in sessionStorage is only a cache so pages can draw the user's name at once.
  * The real protection is the database: Row Level Security decides what each signed-in person can read.
  */
 
@@ -79,7 +80,14 @@ function writePending(p: Pending) {
 // ---------------------------------------------------------------- step 1: ask for a code
 export async function requestOtp(rawEmail: string, rawRegNo: string): Promise<SignInResult> {
   if (LOCAL_SHORTCUT && (rawEmail.trim() === ADMIN_CODE || rawRegNo.trim() === ADMIN_CODE)) {
-    const saved = saveSession({ userId: "admin", role: "student", displayName: "Admin", email: "admin@boardprep.local", admin: true });
+    const saved = saveSession({
+      userId: "admin",
+      role: "student",
+      displayName: "Admin",
+      email: "admin@boardprep.local",
+      section: "A",
+      admin: true,
+    });
     return saved.ok ? { ok: true, direct: true } : saved;
   }
   // A long secret typed in the email box is the admin key. The server checks it (see backend/src/config/adminKey.ts).
@@ -99,7 +107,14 @@ async function adminKeySignIn(key: string): Promise<SignInResult> {
   } catch {
     return { ok: false, error: "We could not reach the server. Check your connection and try again." };
   }
-  const saved = saveSession({ userId: ADMIN_KEY_USER, role: "student", displayName: "Admin", email: "admin", admin: true });
+  const saved = saveSession({
+    userId: ADMIN_KEY_USER,
+    role: "student",
+    displayName: "Admin",
+    email: "admin",
+    section: "A",
+    admin: true,
+  });
   return saved.ok ? { ok: true, direct: true } : saved;
 }
 
@@ -113,7 +128,7 @@ async function requestLive(email: string, regNo: string): Promise<SignInResult> 
     if (same.sends >= MAX_SENDS) return { ok: false, field: "email", error: "Too many codes requested. Try again later." };
   }
   const sb = supabase();
-  // Is this email and number on the school's list? The same check is enforced again inside the database.
+  // Is this email and number on the school's list? Login ignores `section` and `subject`.
   const listed = await sb.rpc("can_sign_in", { p_email: email, p_reg_no: regNo });
   if (listed.error) {
     // PGRST202 means the database has no can_sign_in function yet: its tables have not been created.
@@ -178,21 +193,53 @@ async function verifyLive(code: string): Promise<Result> {
   return saveSession(session);
 }
 
-/** Builds the small session from the student's profile. The role comes from the database, never from the browser. */
+/**
+ * Builds the small session from the user's profile.
+ * - For students: uses `section` and ignores `subject`.
+ * - For teachers: uses `subject` and ignores `section`.
+ */
 async function loadSession(userId: string, email: string): Promise<AppSession | null> {
-  const { data } = await supabase().from("profiles").select("full_name, role, class_level, reg_no").eq("id", userId).maybeSingle();
+  const sb = supabase();
+  let { data, error } = await sb
+    .from("profiles")
+    .select("full_name, role, class_level, reg_no, section, subject")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error) {
+    // Fallback if the database migration adding `section` and `subject` has not been run yet
+    const fallback = await sb
+      .from("profiles")
+      .select("full_name, role, class_level, reg_no")
+      .eq("id", userId)
+      .maybeSingle();
+    data = fallback.data
+      ? { ...fallback.data, section: "A", subject: null }
+      : null;
+  }
+
   if (!data) return null;
+
   try {
-    if (data.class_level === 10 || data.class_level === 12) localStorage.setItem(CLASS_KEY, String(data.class_level));
+    if (data.class_level === 10 || data.class_level === 12) {
+      localStorage.setItem(CLASS_KEY, String(data.class_level));
+    }
   } catch {
     /* the picker falls back to Class 10 */
   }
+
+  const isTeacher = data.role === "teacher";
+  const role: AppRole = isTeacher ? "teacher" : "student";
+
   return {
     userId,
-    role: "student",
+    role,
     displayName: data.full_name || nameFromEmail(email),
     email,
     regNo: data.reg_no ?? undefined,
+    // Login rule: section is only used for student (ignored for teacher); subject is only used for teacher (ignored for student)
+    section: !isTeacher ? (data.section?.trim() || "A") : undefined,
+    subject: isTeacher ? (data.subject?.trim() || "Mathematics") : undefined,
     admin: data.role === "admin" || undefined,
   };
 }
@@ -218,17 +265,25 @@ export async function refreshSession(): Promise<AppSession | null> {
     try {
       const res = await fetch("/api/admin/login", { cache: "no-store" });
       const json = (await res.json()) as { admin?: boolean };
-      if (json.admin) return keyed;
+      if (json.admin) return keyed.section ? keyed : { ...keyed, section: "A" };
     } catch {
       /* fall through: treat as signed out */
     }
     clearLocal();
     return null;
   }
-  if (!authIsLive) return getSession();
+  if (!authIsLive) {
+    const s = getSession();
+    if (s && s.role === "student" && !s.section) {
+      return { ...s, section: "A" };
+    }
+    return s;
+  }
   // The local admin shortcut is not a Supabase login, so Supabase cannot vouch for it.
   const local = getSession();
-  if (LOCAL_SHORTCUT && local && local.userId === "admin") return local;
+  if (LOCAL_SHORTCUT && local && local.userId === "admin") {
+    return local.section ? local : { ...local, section: "A" };
+  }
   const { data } = await supabase().auth.getSession();
   const user = data.session?.user;
   if (!user) {
@@ -236,7 +291,9 @@ export async function refreshSession(): Promise<AppSession | null> {
     return null;
   }
   const cached = getSession();
-  if (cached && cached.userId === user.id) return cached;
+  if (cached && cached.userId === user.id && (cached.section !== undefined || cached.subject !== undefined)) {
+    return cached;
+  }
   const session = await loadSession(user.id, user.email ?? "");
   if (!session) return null;
   saveSession(session);

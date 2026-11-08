@@ -17,3 +17,23 @@ export async function saveClassLevel(value: 10 | 12) {
     /* the choice still works in this browser; it syncs the next time it is changed */
   }
 }
+
+/**
+ * Reads the student's `section` from `public.profiles` when Supabase is connected.
+ * For students only (`subject` is ignored for students).
+ */
+export async function loadStudentSection(userId: string): Promise<string | null> {
+  if (!supabaseConfigured || !userId || userId === "admin" || userId === "admin-key") return null;
+  try {
+    const sb = supabase();
+    const { data } = await sb
+      .from("profiles")
+      .select("section, role")
+      .eq("id", userId)
+      .maybeSingle();
+    if (!data || data.role === "teacher") return null;
+    return data.section?.trim() || null;
+  } catch {
+    return null;
+  }
+}

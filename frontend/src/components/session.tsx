@@ -74,7 +74,12 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
           <div className="top-right">
             <span className="hi">Hi, {session.displayName}</span>
             <ThemeToggle />
-            <AvatarMenu name={session.displayName} role={role} admin={session.admin} onLogout={logout} />
+            <AvatarMenu
+              name={session.displayName}
+              role={session.role}
+              admin={session.admin}
+              onLogout={logout}
+            />
           </div>
         </header>
 

@@ -35,6 +35,7 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
     );
   }
 
+  const teacherSubject = session.subject || SUBJECT;
   const chosen = CLASSES.filter((c) => inSel(sel, c.id));
   const totalStudents = chosen.reduce((n, c) => n + c.students, 0);
   const totalActive = chosen.reduce((n, c) => n + c.active, 0);
@@ -77,7 +78,7 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
             <TextType
               as="p"
               className="muted sd-sub tch-subline"
-              text={`${SUBJECT} teacher · ${CLASSES.length} classes · Guiding ${allCount} students with cheerful daily practice.`}
+              text={`${teacherSubject} teacher · ${CLASSES.length} classes · Guiding ${allCount} students with cheerful daily practice.`}
               typingSpeed={20}
               initialDelay={400}
               showCursor={false}
