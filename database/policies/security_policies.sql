@@ -12,7 +12,7 @@ ALTER TABLE public.attempt_answers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.test_progress ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.daily_attempts ENABLE ROW LEVEL SECURITY;
 
--- 2. HELPER FUNCTIONS: Check if logged-in user is admin or teacher
+-- 2. HELPER FUNCTION: Check if logged-in user is an admin
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS BOOLEAN AS $$
 BEGIN
@@ -23,35 +23,15 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
-CREATE OR REPLACE FUNCTION public.is_teacher()
-RETURNS BOOLEAN AS $$
-BEGIN
-    RETURN EXISTS (
-        SELECT 1 FROM public.profiles
-        WHERE id = auth.uid() AND role = 'teacher'
-    );
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-CREATE OR REPLACE FUNCTION public.is_teacher_or_admin()
-RETURNS BOOLEAN AS $$
-BEGIN
-    RETURN EXISTS (
-        SELECT 1 FROM public.profiles
-        WHERE id = auth.uid() AND role IN ('teacher', 'admin')
-    );
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
 -- 3. POLICIES: PROFILES
--- Students/teachers can read their own profile (by id or email); teachers and admins can read all
+-- Students/teachers can read their own profile (by id or email); admins can read all
 DROP POLICY IF EXISTS "Users can read own profile" ON public.profiles;
 CREATE POLICY "Users can read own profile"
     ON public.profiles FOR SELECT
     USING (
         auth.uid() = id
         OR LOWER(BTRIM(COALESCE(email, ''))) = LOWER(BTRIM(COALESCE(auth.jwt()->>'email', '')))
-        OR public.is_teacher_or_admin()
+        OR public.is_admin()
     );
 
 -- Students can update only their full_name and class_level (NOT role)
@@ -147,31 +127,3 @@ CREATE POLICY "Students can manage own daily attempts"
     TO authenticated
     USING (auth.uid() = student_id)
     WITH CHECK (auth.uid() = student_id);
-
--- 7. POLICIES: DOUBTS
-ALTER TABLE public.doubts ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Students can view own doubts or teachers/admins view all" ON public.doubts;
-CREATE POLICY "Students can view own doubts or teachers/admins view all"
-    ON public.doubts FOR SELECT
-    TO authenticated
-    USING (auth.uid() = student_id OR public.is_teacher_or_admin());
-
-DROP POLICY IF EXISTS "Students can create own doubts" ON public.doubts;
-CREATE POLICY "Students can create own doubts"
-    ON public.doubts FOR INSERT
-    TO authenticated
-    WITH CHECK (auth.uid() = student_id);
-
-DROP POLICY IF EXISTS "Students or teachers/admins can delete doubts" ON public.doubts;
-CREATE POLICY "Students or teachers/admins can delete doubts"
-    ON public.doubts FOR DELETE
-    TO authenticated
-    USING (auth.uid() = student_id OR public.is_teacher_or_admin());
-
-DROP POLICY IF EXISTS "Teachers and admins can update doubts" ON public.doubts;
-CREATE POLICY "Teachers and admins can update doubts"
-    ON public.doubts FOR UPDATE
-    TO authenticated
-    USING (public.is_teacher_or_admin())
-    WITH CHECK (public.is_teacher_or_admin());
