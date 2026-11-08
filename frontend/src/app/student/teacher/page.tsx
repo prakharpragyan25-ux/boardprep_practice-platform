@@ -10,15 +10,14 @@ import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
 import AnimatedContent from "@/components/reactbits/AnimatedContent/AnimatedContent";
 import StarBorder from "@/components/reactbits/StarBorder/StarBorder";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
-import { fetchTeacherDoubts, type Doubt } from "@/lib/doubts";
 import {
   ACTIVITIES,
   CLASSES,
+  DOUBTS,
   SUBJECT,
   WEAK,
   className,
   inSel,
-  matchClass,
   scopeText,
   useClassChoice,
   useStored,
@@ -39,17 +38,6 @@ type ToolCard = {
 };
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
-
-function formatTimeAgo(timestamp: number): string {
-  const diffMs = Date.now() - timestamp;
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return days === 1 ? "Yesterday" : `${days}d ago`;
-}
 
 /* Wave-animated ribbon title, matching the Student Dashboard's QuestionRibbon */
 function RibbonTitle({ text }: { text: string }) {
@@ -118,29 +106,14 @@ function TeacherOfferGrid({ items }: { items: ToolCard[] }) {
 }
 
 /* Teacher home: cheerful mascot spotlight ribbon, centered stat boxes, centered glare-hover tool cards,
-   and animated classroom insight panels. Real doubts fetched from Supabase. */
+   and animated classroom insight panels. */
 export default function TeacherHome() {
   const { sel } = useClassChoice();
   const [qotd] = useStored<Record<string, Slot[]>>("boardprep.teacher.qotd", {});
   const [notes] = useStored<Record<string, Item[]>>("boardprep.teacher.announce", {});
   const [reqs] = useStored<Item[]>("boardprep.teacher.requests", []);
   const [pulseOpen, setPulseOpen] = useState(false);
-  const [liveDoubts, setLiveDoubts] = useState<Doubt[] | null>(null);
   const ribbonRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchTeacherDoubts({ activeOnly: true })
-      .then((data) => {
-        if (!cancelled) setLiveDoubts(data);
-      })
-      .catch(() => {
-        if (!cancelled) setLiveDoubts([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     if (!pulseOpen) return;
@@ -163,9 +136,7 @@ export default function TeacherHome() {
   const active = classes.reduce((n, c) => n + c.active, 0);
   const activePct = Math.round((active / Math.max(students, 1)) * 100);
   const avg = Math.round(classes.reduce((n, c) => n + c.avg * c.students, 0) / Math.max(students, 1));
-
-  // Real doubts filtered by the selected class filter
-  const filteredDoubts = (liveDoubts ?? []).filter((d) => matchClass(sel, d.classLevel, d.student?.section));
+  const filteredDoubts = DOUBTS.filter((d) => inSel(sel, d.classId)).sort((a, b) => b.days - a.days);
   const doubts = filteredDoubts.length;
   const ready = (qotd[sel] ?? []).filter((s) => s.question.trim() && s.answer.trim()).length;
   const mock = ACTIVITIES[1];
@@ -201,7 +172,7 @@ export default function TeacherHome() {
     {
       href: "doubts",
       title: "Doubts",
-      line: liveDoubts === null ? "Loading doubts..." : doubts === 0 ? "All caught up" : `${doubts} open to answer`,
+      line: `${doubts} open to answer`,
       icon: "doubt",
       tone: "copper",
       doodle: "pencil",
@@ -366,9 +337,9 @@ export default function TeacherHome() {
             </p>
             {oldestDoubt && (
               <div className="pop-result try" style={{ marginBottom: "0.85rem" }}>
-                <p className="pop-verdict">Oldest doubt ({formatTimeAgo(oldestDoubt.createdAt)})</p>
+                <p className="pop-verdict">Oldest doubt ({oldestDoubt.days === 0 ? "today" : `${oldestDoubt.days}d ago`})</p>
                 <p style={{ margin: 0 }}>
-                  <strong>{oldestDoubt.student?.name || oldestDoubt.student?.email || "Student"} (Class {oldestDoubt.classLevel}{oldestDoubt.student?.section ? `-${oldestDoubt.student.section}` : ""}):</strong> &ldquo;{oldestDoubt.text}&rdquo;
+                  <strong>{oldestDoubt.student} ({className(oldestDoubt.classId)}):</strong> &ldquo;{oldestDoubt.text}&rdquo;
                 </p>
               </div>
             )}
@@ -404,7 +375,7 @@ export default function TeacherHome() {
         </div>
       </section>
 
-      {/* Section 1: Daily classroom (4 centered GlareHover cards) */}
+      {/* Section 1: Daily classroom (4 centered GlareHover + StarBorder cards) */}
       <section aria-labelledby="tch-daily-title" className="tch-sec">
         <div className="tch-sec-head">
           <h2 id="tch-daily-title">Daily classroom</h2>
@@ -413,7 +384,7 @@ export default function TeacherHome() {
         <TeacherOfferGrid items={dailyTools} />
       </section>
 
-      {/* Section 2: Engage and manage (4 centered GlareHover cards) */}
+      {/* Section 2: Engage and manage (4 centered GlareHover + StarBorder cards) */}
       <section aria-labelledby="tch-engage-title" className="tch-sec">
         <div className="tch-sec-head">
           <h2 id="tch-engage-title">Engage and build</h2>
@@ -422,7 +393,7 @@ export default function TeacherHome() {
         <TeacherOfferGrid items={engageTools} />
       </section>
 
-      {/* Bottom Insight Panels */}
+      {/* Bottom Insight Panels (matching Student Dashboard Topic Performance & Recommended Revision) */}
       <div className="grid2 sd-grid tch-grid">
         <AnimatedContent className="rb-scroll" distance={48} duration={0.8} ease="power3.out" threshold={0.12}>
           <section className="card tinted a-blue has-doodle tch-panel" aria-labelledby="tch-act-title">
@@ -495,12 +466,12 @@ export default function TeacherHome() {
                 <li key={d.id}>
                   <span>
                     <Link href="/student/teacher/doubts">
-                      <strong>{d.student?.name || d.student?.email || "Student"}</strong>: {d.text}
+                      <strong>{d.student}</strong>: {d.text}
                     </Link>
-                    <span className="tch-class">Class {d.classLevel}{d.student?.section ? `-${d.student.section}` : ""}</span>
+                    <span className="tch-class">{className(d.classId)}</span>
                   </span>
                   <span className="sd-score">
-                    {formatTimeAgo(d.createdAt)}
+                    {d.days === 0 ? "Today" : `${d.days}d ago`}
                   </span>
                 </li>
               ))}

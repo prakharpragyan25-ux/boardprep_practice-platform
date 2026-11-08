@@ -3,8 +3,10 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
 /*
- * Shared pieces of the teacher dashboard: sample classes, the "which class" choice,
- * and helpers for teacher tools and storage.
+ * Shared pieces of the teacher dashboard: the sample classes, the "which class" choice that every teacher page follows,
+ * and a tiny helper that keeps a teacher's entries in this browser.
+ * The classes and numbers are SAMPLE data and the entries never leave this browser: the teacher tables and storage rules are not
+ * built yet (see docs/teacher-dashboard-guide.pdf, section 6). Replace this file's data and useStored with API calls later.
  */
 
 export const SUBJECT = "Mathematics";
@@ -26,8 +28,12 @@ export const ACTIVITIES: { name: string; did: Record<string, number>; score?: Re
   { name: "PYQ practice", did: { "10a": 70, "10b": 52, "12a": 79, "12c": 41 }, score: { "10a": 64, "10b": 57, "12a": 71, "12c": 50 } },
 ];
 
-/** Mock doubts have been removed; real doubts are fetched from the database */
-export const DOUBTS: { id: string; classId: string; student: string; text: string; days: number }[] = [];
+export const DOUBTS = [
+  { id: "d1", classId: "12c", student: "Aarti S.", text: "Why is the discriminant negative here?", days: 2 },
+  { id: "d2", classId: "10b", student: "Rohan K.", text: "Heights and distances, which angle do I use?", days: 1 },
+  { id: "d3", classId: "10a", student: "Nisha V.", text: "Is the HCF of 3 numbers the same trick?", days: 0 },
+  { id: "d4", classId: "12a", student: "Dev M.", text: "Integration by parts, which one is u?", days: 0 },
+];
 
 export const WEAK = [
   { classId: "12c", chapter: "Integrals", students: 14 },
@@ -49,19 +55,6 @@ export const STUDENTS = [
 export const className = (id: string) => CLASSES.find((c) => c.id === id)?.name ?? "";
 export const inSel = (sel: string, id: string) => sel === "all" || sel === id;
 export const scopeText = (sel: string) => (sel === "all" ? "all your classes" : `Class ${className(sel)}`);
-
-/** Matches a doubt's class level and student section against the teacher's selected class filter. */
-export function matchClass(sel: string, classLevel?: number, section?: string | null): boolean {
-  if (!sel || sel === "all") return true;
-  const sec = (section ?? "A").trim().toUpperCase();
-  if (sel === "10a") return classLevel === 10 && sec === "A";
-  if (sel === "10b") return classLevel === 10 && sec === "B";
-  if (sel === "12a") return classLevel === 12 && sec === "A";
-  if (sel === "12c") return classLevel === 12 && sec === "C";
-  if (sel === "10") return classLevel === 10;
-  if (sel === "12") return classLevel === 12;
-  return inSel(sel, String(classLevel));
-}
 
 /** Keeps a value in this browser. Starts with `init`, loads the saved one after the page appears, saves on every change. */
 export function useStored<T>(key: string, init: T): [T, (v: T) => void, boolean] {
