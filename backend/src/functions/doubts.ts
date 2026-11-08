@@ -10,7 +10,6 @@ export async function handleDoubts(req: BackendRequest): Promise<BackendResponse
 
     switch (req.method) {
       case "GET":
-        // Strict student isolation: only returns the student's own doubts
         return ok({ doubts: await listDoubts(user.userId) });
       case "POST": {
         const parsed = validateDoubtInput(body);
@@ -20,13 +19,10 @@ export async function handleDoubts(req: BackendRequest): Promise<BackendResponse
       case "DELETE":
         return ok({ doubts: await deleteDoubt(user.userId, body.id) });
       case "PATCH": {
-        if (user.role !== "admin" && user.role !== "teacher") {
-          throw new HttpError(403, "Only a teacher or admin can answer doubts.");
-        }
+        if (user.role !== "admin") throw new HttpError(403, "Only a teacher or admin can answer doubts.");
         const answer = validateAnswer(body.answer);
         if (!answer.ok) return fail(400, answer.error);
-        const status = body.status === "closed" ? "closed" : body.status === "answered" ? "answered" : "resolved";
-        return ok({ doubt: await answerDoubt(user.userId, body.id, answer.value, status) });
+        return ok({ doubt: await answerDoubt(user.userId, body.id, answer.value) });
       }
       default:
         return fail(405, "Method not allowed.");

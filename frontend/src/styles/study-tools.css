@@ -22,7 +22,6 @@
 .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
 .badge-open { background: color-mix(in srgb, var(--yellow) 20%, transparent); color: var(--yellow); border: 1px solid color-mix(in srgb, var(--yellow) 40%, transparent); }
 .badge-answered { background: color-mix(in srgb, var(--emerald) 20%, transparent); color: var(--emerald); border: 1px solid color-mix(in srgb, var(--emerald) 40%, transparent); }
-.badge-discarded { background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink-muted); border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); }
 
 .doubt-body-text { margin: 0.25rem 0; font-size: 1rem; line-height: 1.6; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 

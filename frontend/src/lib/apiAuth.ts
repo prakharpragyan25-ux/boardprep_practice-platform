@@ -1,20 +1,7 @@
-import { authIsLive, getSession } from "./auth";
+import { authIsLive } from "./auth";
 import { supabase } from "./supabase";
 
 export async function getAccessToken(): Promise<string | null> {
-  const session = getSession();
-  if (session?.admin && (session.userId === "admin" || session.userId === "admin-key")) {
-    try {
-      if (authIsLive) {
-        const { data } = await supabase().auth.getSession();
-        if (data.session?.access_token) return data.session.access_token;
-      }
-    } catch {
-      // fallback to dev admin
-    }
-    return "dev-admin";
-  }
-
   if (!authIsLive) return null;
   try {
     const { data } = await supabase().auth.getSession();
