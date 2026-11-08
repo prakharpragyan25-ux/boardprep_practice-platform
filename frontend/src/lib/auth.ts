@@ -79,16 +79,42 @@ function writePending(p: Pending) {
 
 // ---------------------------------------------------------------- step 1: ask for a code
 export async function requestOtp(rawEmail: string, rawRegNo: string): Promise<SignInResult> {
-  if (LOCAL_SHORTCUT && (rawEmail.trim() === ADMIN_CODE || rawRegNo.trim() === ADMIN_CODE)) {
-    const saved = saveSession({
-      userId: "admin",
-      role: "student",
-      displayName: "Admin",
-      email: "admin@boardprep.local",
-      section: "A",
-      admin: true,
-    });
-    return saved.ok ? { ok: true, direct: true } : saved;
+  if (LOCAL_SHORTCUT) {
+    const raw = rawEmail.trim().toLowerCase();
+    const reg = rawRegNo.trim().toUpperCase();
+    if (raw === ADMIN_CODE || reg === ADMIN_CODE) {
+      const saved = saveSession({
+        userId: "admin",
+        role: "student",
+        displayName: "Admin",
+        email: "admin@boardprep.local",
+        section: "A",
+        admin: true,
+      });
+      return saved.ok ? { ok: true, direct: true } : saved;
+    }
+    if (raw === "teacher" || raw === "tch001" || raw === "008" || raw === "teacher@school.com" || raw === "claudebane06@gmail.com" || reg === "TCH001") {
+      const saved = saveSession({
+        userId: "teacher-dev",
+        role: "teacher",
+        displayName: "Ananya Sharma",
+        email: raw === "claudebane06@gmail.com" ? "claudebane06@gmail.com" : "teacher@school.com",
+        regNo: "TCH001",
+        subject: "Mathematics",
+      });
+      return saved.ok ? { ok: true, direct: true } : saved;
+    }
+    if (raw === "student" || raw === "001" || raw === "58" || reg === "STU001") {
+      const saved = saveSession({
+        userId: "demo-student",
+        role: "student",
+        displayName: "Aarav",
+        email: "aarav@school.com",
+        regNo: "STU001",
+        section: "A",
+      });
+      return saved.ok ? { ok: true, direct: true } : saved;
+    }
   }
   // A long secret typed in the email box is the admin key. The server checks it (see backend/src/config/adminKey.ts).
   const typed = rawEmail.trim();
@@ -281,8 +307,8 @@ export async function refreshSession(): Promise<AppSession | null> {
   }
   // The local admin shortcut is not a Supabase login, so Supabase cannot vouch for it.
   const local = getSession();
-  if (LOCAL_SHORTCUT && local && local.userId === "admin") {
-    return local.section ? local : { ...local, section: "A" };
+  if (LOCAL_SHORTCUT && local && (local.userId === "admin" || local.userId === "teacher-dev" || local.userId === "demo-student")) {
+    return local;
   }
   const { data } = await supabase().auth.getSession();
   const user = data.session?.user;

@@ -10,7 +10,7 @@ const items: Record<AppRole, { href: string; label: string }[]> = {
     { href: "/student/results", label: "My results" },
   ],
   teacher: [
-    { href: "/student/teacher", label: "Teacher dashboard" },
+    { href: "/teacher/dashboard", label: "Teacher dashboard" },
     { href: "/student/dashboard", label: "Student study view" },
   ],
 };
@@ -54,7 +54,7 @@ export default function AvatarMenu({ name, role, admin, onLogout }: { name: stri
             <strong style={{ color: "var(--ink)" }}>{name}</strong>
             <span className="muted" style={{ textTransform: "capitalize" }}>{admin ? "admin" : role}</span>
           </div>
-          {[...items[role], ...(admin ? [{ href: "/student/admin", label: "Admin: doubts" }, { href: "/student/teacher", label: "Teacher dashboard (preview)" }] : [])].map((i) => (
+          {[...items[role], ...(admin ? [{ href: "/student/admin", label: "Admin: doubts" }, { href: "/teacher/dashboard", label: "Teacher dashboard (preview)" }] : [])].map((i) => (
             <Link key={i.href} href={i.href} role="menuitem" onClick={() => setOpen(false)}>
               {i.label}
             </Link>

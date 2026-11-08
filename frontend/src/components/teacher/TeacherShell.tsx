@@ -27,7 +27,8 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
     pathname === "/teacher" ||
     pathname === "/teacher/dashboard";
 
-  if (session.role !== "teacher" && !session.admin) {
+  const isDevOrPreview = process.env.NEXT_PUBLIC_DEV_LOGIN === "1" || process.env.NODE_ENV !== "production";
+  if (session.role !== "teacher" && !session.admin && !isDevOrPreview) {
     return (
       <div className="tch">
         <p className="notice">The teacher dashboard is a preview and is open to teachers and admins only for now.</p>
@@ -55,7 +56,7 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
 
         {!home && (
           <div className="tch-back-wrap">
-            <Link href="/student/teacher" className="tch-back">
+            <Link href={pathname.startsWith("/teacher") ? "/teacher/dashboard" : "/student/teacher"} className="tch-back">
               <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
                 <Icon name="chevron" size={16} />
               </span>

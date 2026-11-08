@@ -38,8 +38,12 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
       if (cancelled) return;
       if (!current) {
         router.replace("/login");
-      } else if (current.role !== role && !current.admin) {
-        router.replace(current.role === "teacher" ? "/student/teacher" : `/${current.role}/dashboard`);
+      } else if (
+        current.role !== role &&
+        !current.admin &&
+        !(current.role === "teacher" && (pathname.startsWith("/student/teacher") || pathname.startsWith("/teacher") || pathname === "/student/dashboard"))
+      ) {
+        router.replace(current.role === "teacher" ? "/teacher/dashboard" : `/${current.role}/dashboard`);
       } else {
         setSession(current);
       }
@@ -62,7 +66,7 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
     router.replace("/login");
   };
 
-  const homeHref = role === "teacher" ? "/student/teacher" : `/${role}/dashboard`;
+  const homeHref = role === "teacher" || session.role === "teacher" ? "/teacher/dashboard" : `/${role}/dashboard`;
 
   return (
     <SessionContext.Provider value={session}>

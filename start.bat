@@ -48,6 +48,11 @@ echo Building the API...
 pushd "%ROOT%backend"
 call npm run build
 if errorlevel 1 (
+    echo [Backend] Build failed or cache corrupted. Clearing cache and retrying...
+    if exist .next rd /s /q .next
+    call npm run build
+)
+if errorlevel 1 (
     echo Backend build failed. Try running: start.bat dev
     popd
     pause
@@ -58,6 +63,11 @@ popd
 echo Building the Frontend site...
 pushd "%ROOT%frontend"
 call npm run build
+if errorlevel 1 (
+    echo [Frontend] Build failed or Turbopack cache corrupted. Clearing cache and retrying...
+    if exist .next rd /s /q .next
+    call npm run build
+)
 if errorlevel 1 (
     echo Frontend build failed. Try running: start.bat dev
     popd

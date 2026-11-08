@@ -24,12 +24,18 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- 3. POLICIES: PROFILES
--- Students can read their own profile; admins can read all
+-- Students/teachers can read their own profile (by id or email); admins can read all
+DROP POLICY IF EXISTS "Users can read own profile" ON public.profiles;
 CREATE POLICY "Users can read own profile"
     ON public.profiles FOR SELECT
-    USING (auth.uid() = id OR public.is_admin());
+    USING (
+        auth.uid() = id
+        OR LOWER(BTRIM(COALESCE(email, ''))) = LOWER(BTRIM(COALESCE(auth.jwt()->>'email', '')))
+        OR public.is_admin()
+    );
 
 -- Students can update only their full_name and class_level (NOT role)
+DROP POLICY IF EXISTS "Users can update own basic profile" ON public.profiles;
 CREATE POLICY "Users can update own basic profile"
     ON public.profiles FOR UPDATE
     USING (auth.uid() = id)
@@ -40,31 +46,37 @@ CREATE POLICY "Users can update own basic profile"
 
 -- 4. POLICIES: SYLLABUS & CONTENT (Subjects, Chapters, Questions, Tests)
 -- All signed-in students can view curriculum items
+DROP POLICY IF EXISTS "Authenticated users can read subjects" ON public.subjects;
 CREATE POLICY "Authenticated users can read subjects"
     ON public.subjects FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS "Authenticated users can read chapters" ON public.chapters;
 CREATE POLICY "Authenticated users can read chapters"
     ON public.chapters FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS "Authenticated users can read published tests" ON public.tests;
 CREATE POLICY "Authenticated users can read published tests"
     ON public.tests FOR SELECT
     TO authenticated
     USING (is_published = true OR public.is_admin());
 
+DROP POLICY IF EXISTS "Authenticated users can read test questions" ON public.test_questions;
 CREATE POLICY "Authenticated users can read test questions"
     ON public.test_questions FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS "Authenticated users can read questions" ON public.questions;
 CREATE POLICY "Authenticated users can read questions"
     ON public.questions FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS "Authenticated users can read daily questions" ON public.daily_questions;
 CREATE POLICY "Authenticated users can read daily questions"
     ON public.daily_questions FOR SELECT
     TO authenticated
@@ -74,6 +86,7 @@ CREATE POLICY "Authenticated users can read daily questions"
 -- Note: NO select policy for regular authenticated students.
 -- Only admins can read answer keys directly over the API.
 -- Backend scoring runs as SECURITY DEFINER or service_role.
+DROP POLICY IF EXISTS "Only admins can view answer keys" ON public.question_answers;
 CREATE POLICY "Only admins can view answer keys"
     ON public.question_answers FOR ALL
     TO authenticated
@@ -81,11 +94,13 @@ CREATE POLICY "Only admins can view answer keys"
 
 -- 6. POLICIES: STUDENT ATTEMPTS & PROGRESS
 -- Students can only view their own test attempts
+DROP POLICY IF EXISTS "Students can read own test attempts" ON public.test_attempts;
 CREATE POLICY "Students can read own test attempts"
     ON public.test_attempts FOR SELECT
     TO authenticated
     USING (auth.uid() = student_id OR public.is_admin());
 
+DROP POLICY IF EXISTS "Students can read own attempt answers" ON public.attempt_answers;
 CREATE POLICY "Students can read own attempt answers"
     ON public.attempt_answers FOR SELECT
     TO authenticated
@@ -98,6 +113,7 @@ CREATE POLICY "Students can read own attempt answers"
     );
 
 -- Test progress: Students can read, save, and update their own progress
+DROP POLICY IF EXISTS "Students can manage own test progress" ON public.test_progress;
 CREATE POLICY "Students can manage own test progress"
     ON public.test_progress FOR ALL
     TO authenticated
@@ -105,6 +121,7 @@ CREATE POLICY "Students can manage own test progress"
     WITH CHECK (auth.uid() = student_id);
 
 -- Daily attempts: Students can read and insert their own daily question attempts
+DROP POLICY IF EXISTS "Students can manage own daily attempts" ON public.daily_attempts;
 CREATE POLICY "Students can manage own daily attempts"
     ON public.daily_attempts FOR ALL
     TO authenticated

@@ -1,13 +1,14 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- 1. PROFILES TABLE (Linked to Supabase Auth)
 CREATE TABLE public.profiles (
-    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid() REFERENCES auth.users(id) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     full_name TEXT NOT NULL DEFAULT '',
     email TEXT,
     reg_no TEXT,
     role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'teacher', 'admin')),
-    class_level INTEGER NOT NULL DEFAULT 10 CHECK (class_level IN (10, 12)),
+    class_level INTEGER DEFAULT 10 CHECK (class_level IS NULL OR class_level IN (10, 12)),
     section TEXT DEFAULT 'A',     -- Only used for students; ignored (NULL) for teachers
     subject TEXT DEFAULT NULL,    -- Only used for teachers; ignored (NULL) for students
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
@@ -48,6 +49,10 @@ DECLARE
     v_section TEXT;
     v_subject TEXT;
 BEGIN
+    IF COALESCE(current_setting('boardprep.syncing_profile', true), 'false') = 'true' THEN
+        RETURN NEW;
+    END IF;
+
     v_role := COALESCE(NEW.raw_user_meta_data->>'role', 'student');
     IF v_role NOT IN ('student', 'teacher', 'admin') THEN
         v_role := 'student';

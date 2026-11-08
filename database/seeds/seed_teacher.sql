@@ -48,7 +48,7 @@ DECLARE
     -- ========================================================================
     -- CONFIGURE TEACHER CREDENTIALS HERE:
     -- ========================================================================
-    v_email     TEXT := 'teacher@school.com';
+    v_email     TEXT := 'claudebane06@gmail.com';
     v_full_name TEXT := 'Ananya Sharma';
     v_reg_no    TEXT := 'TCH001';
     v_user_id   UUID;
