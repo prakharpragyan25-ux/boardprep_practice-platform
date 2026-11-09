@@ -26,7 +26,7 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
     pathname === "/student/teacher" ||
     pathname === "/teacher" ||
     pathname === "/teacher/dashboard";
-  const isUpload = pathname.endsWith("/upload");
+  const isUpload = pathname.endsWith("/mock") || pathname.endsWith("/revision") || pathname.includes("/upload");
 
   const teacherHubHref = pathname.startsWith("/teacher") ? "/teacher/dashboard" : "/student/teacher";
 

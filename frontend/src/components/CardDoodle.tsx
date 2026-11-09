@@ -37,6 +37,7 @@ const shapes = {
     </>
   ),
   wave: <path d="M4 62q11-24 22 0t22 0t22 0t22 0" />,
+  star: <polygon points="50,15 61,38 86,41 68,59 72,84 50,72 28,84 32,59 14,41 39,38" />,
 } satisfies Record<string, ReactNode>;
 
 export type DoodleName = keyof typeof shapes;

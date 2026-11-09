@@ -4,31 +4,36 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import "@/styles/folders.css";
 import { subjects as contentSubjects } from "@/data/content";
-import { REVISION_SHEETS, type ChapterRevisionSheet } from "@/data/revisionSheets";
 import { gsap, prefersReducedMotion } from "@/lib/fx";
 import type { RevisionItem } from "@/lib/revision";
-import { getRevisionPdfSignedUrl } from "@/lib/revisionClient";
+import {
+  getInitialRevisionSheets,
+  getRevisionPdfSignedUrl,
+  type RevisionSheetItem,
+} from "@/lib/revisionClient";
 
-type SectionFilter = "all" | "formulas" | "questions" | "concepts" | "table";
-
-/* Cheat sheets and short videos as a shelf: subject tabs on top, a sliding row of note cards below,
-   and an interactive chapter revision sheet viewer showing Formula Cards, Important Questions (with solutions),
-   Must-Know Concepts, and a Printable PDF link. Strictly scoped to the student's current classLevel (10 or 12). */
+/*
+ * Revision sheet shelf: subject tabs on top, a sliding row of chapter cards below,
+ * and a PDF-only revision viewer (stored in Supabase bucket REVISION_SHEETS).
+ * Students only view the PDF of the revision sheet — no text overview, formula cards, or Q&A overview.
+ */
 export default function SheetShelf({
   items,
+  revisionSheets,
   classLevel,
   kind,
   selectedChapter,
   onSelectChapter,
 }: {
   items: RevisionItem[];
+  revisionSheets?: RevisionSheetItem[];
   classLevel: 10 | 12;
   kind: "sheets" | "videos";
   selectedChapter?: string;
   onSelectChapter?: (chapterSlug: string) => void;
 }) {
-  // Strictly include ONLY revision sheets and subjects belonging to the student's current class (10 or 12)
-  const classSheets = REVISION_SHEETS.filter((s) => s.classLevel === classLevel);
+  const allSheets = revisionSheets ?? getInitialRevisionSheets({ classLevel });
+  const classSheets = allSheets.filter((s) => s.classLevel === classLevel);
   const classItems = items.filter((i) => i.classLevel === classLevel);
 
   const names = new Set<string>(
@@ -58,37 +63,15 @@ export default function SheetShelf({
       classSheets.find((s) => s.subjectName === firstWithItems)?.chapterSlug ??
       ""
   );
-  const [secFilter, setSecFilter] = useState<SectionFilter>("all");
-  const [openSolutions, setOpenSolutions] = useState<Record<string, boolean>>({});
+  const [activeId, setActiveId] = useState<string>(
+    matchedSheetForSelected?.id ??
+      classSheets.find((s) => s.subjectName === firstWithItems)?.id ??
+      ""
+  );
   const [openingPdf, setOpeningPdf] = useState(false);
+  const [pdfSignedUrl, setPdfSignedUrl] = useState<string>("");
+  const [loadingPdf, setLoadingPdf] = useState<boolean>(false);
 
-  async function handleOpenPdf(e: React.MouseEvent<HTMLAnchorElement>) {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-    if (!currentSheet) return;
-
-    e.preventDefault();
-    setOpeningPdf(true);
-
-    const redirectFallback = `/api/revision/pdf?chapter=${encodeURIComponent(
-      currentSheet.chapterSlug
-    )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
-      currentSheet.subjectSlug
-    )}`;
-
-    try {
-      const url = await getRevisionPdfSignedUrl({
-        chapterSlug: currentSheet.chapterSlug,
-        classLevel: currentSheet.classLevel,
-        subjectSlug: currentSheet.subjectSlug,
-        pdfUrl: currentSheet.pdfUrl,
-      });
-      window.open(url, "_blank", "noopener,noreferrer");
-    } catch {
-      window.open(redirectFallback, "_blank", "noopener,noreferrer");
-    } finally {
-      setOpeningPdf(false);
-    }
-  }
   const rail = useRef<HTMLUListElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
 
@@ -114,7 +97,7 @@ export default function SheetShelf({
     ) {
       setActiveSlug(firstChap.chapterSlug);
     }
-  }, [classLevel, selectedChapter, firstWithItems]);
+  }, [classLevel, selectedChapter, firstWithItems, classSheets.length]);
 
   const activeSubject = subjects.includes(subject) ? subject : firstWithItems;
 
@@ -126,8 +109,95 @@ export default function SheetShelf({
     .filter((i) => i.classLevel === classLevel && i.subject === activeSubject)
     .sort((a, b) => a.chapter.localeCompare(b.chapter));
 
-  const currentSheet: ChapterRevisionSheet | undefined =
-    subjectSheets.find((s) => s.chapterSlug === activeSlug) ?? subjectSheets[0];
+  const currentSheet: RevisionSheetItem | undefined =
+    subjectSheets.find((s) => s.id === activeId) ??
+    subjectSheets.find((s) => s.chapterSlug === activeSlug) ??
+    subjectSheets[0];
+
+  // Resolve the signed PDF URL from REVISION_SHEETS bucket whenever currentSheet changes
+  useEffect(() => {
+    let cancelled = false;
+    if (!currentSheet || kind !== "sheets") {
+      setPdfSignedUrl("");
+      setLoadingPdf(false);
+      return;
+    }
+
+    setLoadingPdf(true);
+    getRevisionPdfSignedUrl({
+      id: currentSheet.isCustom ? currentSheet.id : undefined,
+      chapterSlug: currentSheet.chapterSlug,
+      classLevel: currentSheet.classLevel,
+      subjectSlug: currentSheet.subjectSlug,
+      storagePath: currentSheet.storagePath,
+      pdfUrl: currentSheet.pdfUrl,
+    })
+      .then((url) => {
+        if (!cancelled) {
+          setPdfSignedUrl(url);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPdfSignedUrl(
+            `/api/revision/pdf?chapter=${encodeURIComponent(
+              currentSheet.chapterSlug
+            )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
+              currentSheet.subjectSlug
+            )}`
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingPdf(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    currentSheet?.id,
+    currentSheet?.chapterSlug,
+    currentSheet?.classLevel,
+    currentSheet?.subjectSlug,
+    currentSheet?.storagePath,
+    currentSheet?.pdfUrl,
+    kind,
+  ]);
+
+  async function handleOpenPdf(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (!currentSheet) return;
+
+    e.preventDefault();
+    setOpeningPdf(true);
+
+    const redirectFallback = `/api/revision/pdf?chapter=${encodeURIComponent(
+      currentSheet.chapterSlug
+    )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
+      currentSheet.subjectSlug
+    )}${currentSheet.isCustom ? `&id=${encodeURIComponent(currentSheet.id)}` : ""}`;
+
+    try {
+      const url =
+        pdfSignedUrl ||
+        (await getRevisionPdfSignedUrl({
+          id: currentSheet.isCustom ? currentSheet.id : undefined,
+          chapterSlug: currentSheet.chapterSlug,
+          classLevel: currentSheet.classLevel,
+          subjectSlug: currentSheet.subjectSlug,
+          storagePath: currentSheet.storagePath,
+          pdfUrl: currentSheet.pdfUrl,
+        }));
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      window.open(redirectFallback, "_blank", "noopener,noreferrer");
+    } finally {
+      setOpeningPdf(false);
+    }
+  }
 
   useEffect(() => {
     const list = rail.current;
@@ -164,20 +234,8 @@ export default function SheetShelf({
     }, 60);
   }
 
-  function toggleSolution(key: string) {
-    setOpenSolutions((prev) => ({ ...prev, [key]: !prev[key] }));
-  }
-
-  function toggleAllSolutions(sheet: ChapterRevisionSheet, show: boolean) {
-    const next: Record<string, boolean> = { ...openSolutions };
-    sheet.importantQuestions.forEach((_, idx) => {
-      next[`${sheet.chapterSlug}-${idx}`] = show;
-    });
-    setOpenSolutions(next);
-  }
-
   if (subjects.length === 0) return null;
-  const noun = kind === "sheets" ? "cheat sheets" : "short videos";
+  const noun = kind === "sheets" ? "revision sheets" : "short videos";
 
   return (
     <section aria-label={`Class ${classLevel} ${noun}`} className="stack" style={{ gap: "1.1rem" }}>
@@ -217,24 +275,26 @@ export default function SheetShelf({
             </li>
           ) : (
             subjectSheets.map((s) => {
-              const isSelected = currentSheet?.chapterSlug === s.chapterSlug;
+              const isSelected = currentSheet?.id === s.id;
               return (
-                <li key={s.chapterSlug}>
+                <li key={`${s.chapterSlug}-${s.id}`}>
                   <button
                     type="button"
                     aria-pressed={isSelected}
                     className={`note-card${isSelected ? " active" : ""}`}
-                    onClick={() => handlePickChapter(s.chapterSlug)}
+                    onClick={() => {
+                      setActiveId(s.id);
+                      handlePickChapter(s.chapterSlug);
+                    }}
                   >
                     <span>
-                      <strong>{s.chapterName}</strong>
+                      <strong>{s.title || s.chapterName}</strong>
                       <br />
                       <small>
-                        Class {s.classLevel} • {s.formulas.length} formulas •{" "}
-                        {s.importantQuestions.length} imp. Qs
+                        Class {s.classLevel} • {s.chapterName} • PDF
                       </small>
                     </span>
-                    <span className="note-go">{isSelected ? "Viewing ↓" : "Revise →"}</span>
+                    <span className="note-go">{isSelected ? "Viewing PDF ↓" : "View PDF →"}</span>
                   </button>
                 </li>
               );
@@ -273,27 +333,23 @@ export default function SheetShelf({
         </ul>
       )}
 
-      {/* Interactive Revision Sheet View (Strictly verified to match classLevel) */}
+      {/* PDF-Only Revision Sheet Viewer (No text overview, formula cards, or Q&A overview) */}
       {kind === "sheets" && currentSheet && currentSheet.classLevel === classLevel && (
         <article
           ref={sheetRef}
           className="card tinted a-sand rev-sheet"
-          aria-label={`Class ${currentSheet.classLevel} ${currentSheet.chapterName} revision sheet`}
+          aria-label={`Class ${currentSheet.classLevel} ${currentSheet.chapterName} revision sheet PDF`}
         >
-          <header className="rev-head">
+          <header className="rev-head" style={{ borderBottom: "none", paddingBottom: "0.25rem" }}>
             <div style={{ flex: "1 1 320px" }}>
               <div className="rev-badges">
                 <span className="rev-badge">Class {currentSheet.classLevel}</span>
                 <span className="rev-badge sage">{currentSheet.subjectName}</span>
-                <span className="rev-badge">
-                  {currentSheet.formulas.length} Formulas &amp; Rules
-                </span>
-                <span className="rev-badge">
-                  {currentSheet.importantQuestions.length} Important Questions
-                </span>
+                <span className="rev-badge">PDF Revision Sheet</span>
               </div>
-              <h2 className="rev-title">{currentSheet.chapterName}</h2>
-              <p className="rev-sub">{currentSheet.subtitle}</p>
+              <h2 className="rev-title" style={{ marginBottom: 0 }}>
+                {currentSheet.title || currentSheet.chapterName}
+              </h2>
             </div>
 
             <div className="rev-head-actions">
@@ -302,217 +358,82 @@ export default function SheetShelf({
                   currentSheet.chapterSlug
                 )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
                   currentSheet.subjectSlug
-                )}`}
+                )}${currentSheet.isCustom ? `&id=${encodeURIComponent(currentSheet.id)}` : ""}`}
                 onClick={handleOpenPdf}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-primary"
                 aria-label={`Open Class ${currentSheet.classLevel} ${currentSheet.chapterName} PDF`}
               >
-                {openingPdf ? "Opening PDF..." : "Open PDF ↗"}
+                {openingPdf ? "Opening PDF..." : "Open PDF in New Tab ↗"}
               </a>
               <Link
                 href={`/student/revision/view?chapter=${encodeURIComponent(
                   currentSheet.chapterSlug
                 )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
                   currentSheet.subjectSlug
-                )}`}
+                )}${currentSheet.isCustom ? `&id=${encodeURIComponent(currentSheet.id)}` : ""}${
+                  currentSheet.storagePath ? `&path=${encodeURIComponent(currentSheet.storagePath)}` : ""
+                }`}
                 className="btn btn-ghost"
               >
-                View on screen
-              </Link>
-              <Link
-                href={`/student/ai-chat?q=${encodeURIComponent(
-                  `Give me a quick revision quiz on Class ${currentSheet.classLevel} ${currentSheet.subjectName} chapter ${currentSheet.chapterName}`
-                )}`}
-                className="btn btn-ghost"
-              >
-                Quiz me with AI
+                Full Screen PDF Viewer
               </Link>
             </div>
           </header>
 
-          <p className="rev-overview">{currentSheet.overview}</p>
-
-          {/* Section Filter Pills */}
-          <div className="rev-nav" role="group" aria-label="Sheet sections">
-            {(
-              [
-                ["all", "All sections"],
-                ["formulas", `Formulas & Laws (${currentSheet.formulas.length})`],
-                ["questions", `Important Questions (${currentSheet.importantQuestions.length})`],
-                ["concepts", `Key Concepts (${currentSheet.keyPoints.length})`],
-                ["table", "Quick-Reference Table"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                className={`rev-tab${secFilter === key ? " on" : ""}`}
-                aria-pressed={secFilter === key}
-                onClick={() => setSecFilter(key)}
+          {/* Embedded PDF Document Viewer */}
+          <div
+            style={{
+              width: "100%",
+              height: "680px",
+              borderRadius: "12px",
+              overflow: "hidden",
+              border: "1px solid var(--line)",
+              backgroundColor: "#1e1e1e",
+              position: "relative",
+            }}
+          >
+            {loadingPdf ? (
+              <div
+                style={{
+                  display: "flex",
+                  height: "100%",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "var(--ink-muted)",
+                }}
               >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {/* 1. Formula & Law Bank */}
-          {(secFilter === "all" || secFilter === "formulas") && (
-            <section aria-label="Formulas and key equations">
-              <h3 className="rev-sec-title">
-                <span className="rev-sec-dot" aria-hidden="true" />
-                Formulas, Identities &amp; Core Rules
-              </h3>
-              <ul className="rev-formula-grid">
-                {currentSheet.formulas.map((f, idx) => (
-                  <li key={idx} className="rev-formula-card">
-                    <div className="rev-formula-top">
-                      <span className="rev-formula-label">{f.label}</span>
-                    </div>
-                    <div className="rev-formula-expr">{f.expr}</div>
-                    <p className="rev-formula-note">{f.note}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* 2. Important Board Questions & Step-by-Step Solutions */}
-          {(secFilter === "all" || secFilter === "questions") && (
-            <section aria-label="Important board questions">
-              <div className="row-between" style={{ marginBottom: "0.4rem" }}>
-                <h3 className="rev-sec-title" style={{ margin: 0 }}>
-                  <span className="rev-sec-dot" aria-hidden="true" />
-                  Important Board Questions &amp; Solved PYQs
-                </h3>
-                <div style={{ display: "flex", gap: "0.4rem" }}>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    style={{ minHeight: 34, padding: "0 0.75rem", fontSize: "0.78rem" }}
-                    onClick={() => toggleAllSolutions(currentSheet, true)}
-                  >
-                    Show all solutions
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    style={{ minHeight: 34, padding: "0 0.75rem", fontSize: "0.78rem" }}
-                    onClick={() => toggleAllSolutions(currentSheet, false)}
-                  >
-                    Hide all
-                  </button>
-                </div>
+                Loading revision sheet PDF from REVISION_SHEETS storage...
               </div>
-
-              <ul className="rev-q-list">
-                {currentSheet.importantQuestions.map((iq, idx) => {
-                  const qKey = `${currentSheet.chapterSlug}-${idx}`;
-                  const isOpen = openSolutions[qKey] ?? idx === 0;
-                  return (
-                    <li key={qKey} className="rev-q-card">
-                      <div className="rev-q-top">
-                        <div className="rev-q-meta">
-                          <span className="rev-q-num">Q{idx + 1}</span>
-                          <span className="rev-q-tag">{iq.tag}</span>
-                        </div>
-                        <span className="rev-q-marks">
-                          {iq.marks} {iq.marks === 1 ? "Mark" : "Marks"}
-                        </span>
-                      </div>
-
-                      <p className="rev-q-text">{iq.question}</p>
-
-                      {isOpen && (
-                        <div className="rev-q-sol">
-                          <strong>Step-by-Step Solution: </strong>
-                          {iq.solution}
-                        </div>
-                      )}
-
-                      <div className="rev-q-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost"
-                          style={{ minHeight: 36, padding: "0 0.85rem", fontSize: "0.82rem" }}
-                          onClick={() => toggleSolution(qKey)}
-                        >
-                          {isOpen ? "Hide solution" : "Show step-by-step solution"}
-                        </button>
-                        <Link
-                          href={`/student/ai-chat?q=${encodeURIComponent(
-                            `/steps ${iq.question}`
-                          )}`}
-                          className="btn btn-ghost"
-                          style={{ minHeight: 36, padding: "0 0.85rem", fontSize: "0.82rem" }}
-                        >
-                          Ask AI Tutor →
-                        </Link>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-
-          {/* 3. Must-Know Concepts & Exam Notes */}
-          {(secFilter === "all" || secFilter === "concepts") && (
-            <section aria-label="Must-know concepts">
-              <h3 className="rev-sec-title">
-                <span className="rev-sec-dot" aria-hidden="true" />
-                Must-Know Concepts &amp; Revision Points
-              </h3>
-              <ul className="rev-concepts">
-                {currentSheet.keyPoints.map((kp, idx) => (
-                  <li key={idx} className="rev-concept-card">
-                    <strong>
-                      {idx + 1}. {kp.title}
-                    </strong>
-                    <p>{kp.detail}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* 4. Quick-Reference Comparison Table */}
-          {(secFilter === "all" || secFilter === "table") && (
-            <section aria-label="Quick reference summary table">
-              <h3 className="rev-sec-title">
-                <span className="rev-sec-dot" aria-hidden="true" />
-                {currentSheet.tableTitle}
-              </h3>
-              <div className="rev-table-wrap">
-                <table className="rev-table">
-                  <thead>
-                    <tr>
-                      {currentSheet.tableHeaders.map((h, i) => (
-                        <th key={i}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {currentSheet.tableRows.map((row, rIdx) => (
-                      <tr key={rIdx}>
-                        {row.map((cell, cIdx) => (
-                          <td key={cIdx}>
-                            {cIdx === 0 ? <strong>{cell}</strong> : cell}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            ) : pdfSignedUrl ? (
+              <iframe
+                src={
+                  pdfSignedUrl.startsWith("data:")
+                    ? pdfSignedUrl
+                    : `${pdfSignedUrl}#view=FitH`
+                }
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  border: "none",
+                  display: "block",
+                }}
+                title={`${currentSheet.chapterName} Revision Sheet PDF`}
+              />
+            ) : (
+              <div
+                style={{
+                  display: "flex",
+                  height: "100%",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "var(--ink-muted)",
+                }}
+              >
+                Select a revision sheet above to view its PDF.
               </div>
-            </section>
-          )}
-
-          {/* 5. Exam Watch-Out Banner */}
-          <div className="rev-watchout" role="note">
-            <strong>Exam Watch-Out:</strong>
-            {currentSheet.examWatchOut}
+            )}
           </div>
         </article>
       )}
