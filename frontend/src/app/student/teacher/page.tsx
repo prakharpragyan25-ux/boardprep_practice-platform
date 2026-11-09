@@ -93,14 +93,6 @@ export default function TeacherHomePage() {
       doodle: "bulb",
     },
     {
-      href: `${basePrefix}/goals`,
-      title: "Weekly Goals",
-      note: "Set target weekly questions for your students",
-      icon: "target",
-      tone: "blue",
-      doodle: "target",
-    },
-    {
       href: `${basePrefix}/praise`,
       title: "Send Praise",
       note: "One-tap encouragement messages for students",
