@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import CardDoodle from "@/components/CardDoodle";
@@ -19,6 +19,14 @@ import {
   MIN_MOCK_DURATION_MINUTES,
   MIN_MOCK_QUESTIONS,
 } from "@/lib/mocks";
+import {
+  deleteRevisionSheet,
+  fetchRevisionSheets,
+  loadLocalCustomRevisionSheets,
+  REVISION_BUCKET_NAME,
+  uploadRevisionSheet,
+  type RevisionSheetItem,
+} from "@/lib/revisionClient";
 import type { Test } from "@/lib/types";
 
 type DraftQuestion = {
@@ -121,7 +129,49 @@ export default function UploadPage() {
   const [uploadedMocks, setUploadedMocks] = useState<Test[]>(() =>
     getInitialMocks({ type: "mock" })
   );
+
+  // Revision Sheet PDF Upload State
+  const [revTitle, setRevTitle] = useState("");
+  const [revSubjectId, setRevSubjectId] = useState<string>(
+    () => defaultSubjectForClass?.id ?? "maths-10"
+  );
+  const currentRevSubject = useMemo(
+    () => classSubjects.find((s) => s.id === revSubjectId) ?? classSubjects[0],
+    [classSubjects, revSubjectId]
+  );
+  const [revChapterSlug, setRevChapterSlug] = useState<string>(
+    () => currentRevSubject?.chapters?.[0]?.id ?? "linear-equations"
+  );
+  const [revPdfFile, setRevPdfFile] = useState<File | null>(null);
+  const [revSubmitting, setRevSubmitting] = useState(false);
+  const [revError, setRevError] = useState<string | null>(null);
+  const [revSuccess, setRevSuccess] = useState<string | null>(null);
+  const [lastUploadedSheet, setLastUploadedSheet] = useState<RevisionSheetItem | null>(null);
+  const [uploadedSheets, setUploadedSheets] = useState<RevisionSheetItem[]>(() =>
+    loadLocalCustomRevisionSheets()
+  );
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [video, setVideo] = useState<File | null>(null);
+
+  // Sync Revision Sheet Subject & Chapter when classLevel changes
+  useEffect(() => {
+    const validSubj = classSubjects.find((s) => s.id === revSubjectId);
+    const nextSubj = validSubj ?? defaultSubjectForClass ?? classSubjects[0];
+    if (nextSubj && nextSubj.id !== revSubjectId) {
+      setRevSubjectId(nextSubj.id);
+      setRevChapterSlug(nextSubj.chapters?.[0]?.id ?? "");
+    }
+  }, [classLevel, classSubjects, defaultSubjectForClass, revSubjectId]);
+
+  useEffect(() => {
+    if (currentRevSubject) {
+      const hasChap = currentRevSubject.chapters.some((c) => c.id === revChapterSlug);
+      if (!hasChap && currentRevSubject.chapters[0]) {
+        setRevChapterSlug(currentRevSubject.chapters[0].id);
+      }
+    }
+  }, [currentRevSubject, revChapterSlug]);
 
   const loadMocks = async () => {
     setUploadedMocks(getInitialMocks({ type: "mock" }));
@@ -135,8 +185,19 @@ export default function UploadPage() {
     }
   };
 
+  const loadRevisionSheetsList = async () => {
+    setUploadedSheets(loadLocalCustomRevisionSheets());
+    try {
+      const customSheets = await fetchRevisionSheets({ onlyCustom: true });
+      setUploadedSheets(customSheets);
+    } catch {
+      // Local custom sheets are already displayed
+    }
+  };
+
   useEffect(() => {
     void loadMocks();
+    void loadRevisionSheetsList();
   }, []);
 
   const totalMarks = questions.reduce((sum, q) => sum + (Number(q.marks) || 1), 0);
@@ -320,10 +381,300 @@ export default function UploadPage() {
     }
   }
 
+  async function handleUploadRevisionSheet(e: React.FormEvent) {
+    e.preventDefault();
+    setRevError(null);
+    setRevSuccess(null);
+
+    const matchedChap = currentRevSubject?.chapters.find((c) => c.id === revChapterSlug);
+    const defaultTitle = matchedChap
+      ? `${matchedChap.name} Revision Sheet`
+      : "Revision Sheet";
+    const finalTitle = revTitle.trim() || defaultTitle;
+
+    if (!revPdfFile) {
+      setRevError("Please select a PDF file (.pdf) to upload.");
+      return;
+    }
+
+    setRevSubmitting(true);
+    try {
+      const created = await uploadRevisionSheet({
+        title: finalTitle,
+        classLevel,
+        subjectId: currentRevSubject?.id ?? revSubjectId,
+        chapterSlug: revChapterSlug,
+        chapterName: matchedChap?.name ?? finalTitle,
+        file: revPdfFile,
+      });
+
+      setLastUploadedSheet(created);
+      setRevSuccess(
+        `Revision sheet "${created.title}" uploaded to Supabase bucket ${REVISION_BUCKET_NAME} (${created.storagePath}) for Class ${created.classLevel}!`
+      );
+      setRevTitle("");
+      setRevPdfFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      await loadRevisionSheetsList();
+    } catch (err: any) {
+      setRevError(err?.message || "Could not upload revision sheet PDF.");
+    } finally {
+      setRevSubmitting(false);
+    }
+  }
+
+  async function handleDeleteRevisionSheet(id: string) {
+    await deleteRevisionSheet(id);
+    setUploadedSheets((prev) => prev.filter((s) => s.id !== id));
+    if (lastUploadedSheet?.id === id) {
+      setLastUploadedSheet(null);
+    }
+  }
+
   const classMocks = uploadedMocks.filter((t) => t.classLevel === classLevel);
+  const classRevisionSheets = uploadedSheets.filter((s) => s.classLevel === classLevel);
 
   return (
     <div className="tch-sub-stack">
+      {/* 1. Upload Revision Sheet PDF to Supabase Bucket REVISION_SHEETS */}
+      <section className="card tinted a-sand has-doodle tch-block">
+        <CardDoodle name="book" />
+        <div className="tch-block-head">
+          <span className="offer-ico">
+            <Icon name="revision" size={22} />
+          </span>
+          <div>
+            <h2>Add Revision Sheet (PDF)</h2>
+            <p className="muted tch-lead">
+              Upload a chapter revision sheet PDF to Supabase Storage bucket{" "}
+              <strong>{REVISION_BUCKET_NAME}</strong> for{" "}
+              <strong>all students of Class {classLevel}</strong>. Students will view the PDF directly.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleUploadRevisionSheet} className="stack" style={{ gap: "1rem" }}>
+          <div className="tch-slot">
+            <label className="tch-label" style={{ marginTop: 0 }}>
+              1. Select Class (Assigned to all students of Class {classLevel})
+            </label>
+            <div
+              className="row"
+              role="radiogroup"
+              aria-label="Revision Sheet Target Class"
+              style={{ gap: "0.65rem", flexWrap: "wrap", marginTop: "0.4rem" }}
+            >
+              {([10, 12] as const).map((cls) => (
+                <button
+                  key={cls}
+                  type="button"
+                  className="tch-chip"
+                  aria-pressed={classLevel === cls}
+                  onClick={() => setClassLevel(cls)}
+                >
+                  <span>Class {cls}</span>
+                  <small className="tch-chip-count">All students</small>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="tch-slot">
+            <label className="tch-label" style={{ marginTop: 0 }}>
+              2. Subject, Chapter &amp; Title
+            </label>
+
+            <div className="tch-up" style={{ marginTop: "0.4rem" }}>
+              <div>
+                <label className="tch-label" htmlFor="rev-subject">
+                  Subject
+                </label>
+                <select
+                  id="rev-subject"
+                  className="tch-input"
+                  value={currentRevSubject?.id ?? revSubjectId}
+                  onChange={(e) => setRevSubjectId(e.target.value)}
+                >
+                  {classSubjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} (Class {s.classLevel})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="tch-label" htmlFor="rev-chapter">
+                  Chapter
+                </label>
+                <select
+                  id="rev-chapter"
+                  className="tch-input"
+                  value={revChapterSlug}
+                  onChange={(e) => setRevChapterSlug(e.target.value)}
+                >
+                  {(currentRevSubject?.chapters ?? []).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div style={{ marginTop: "0.5rem" }}>
+              <label className="tch-label" htmlFor="rev-title">
+                Revision Sheet Title (optional — defaults to chapter name)
+              </label>
+              <input
+                id="rev-title"
+                type="text"
+                className="tch-input"
+                maxLength={140}
+                placeholder={`e.g., Class ${classLevel} ${
+                  currentRevSubject?.chapters.find((c) => c.id === revChapterSlug)?.name ??
+                  "Chapter"
+                } Revision Sheet`}
+                value={revTitle}
+                onChange={(e) => setRevTitle(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="tch-upload-box">
+            <label className="tch-label" htmlFor="up-revision-pdf" style={{ marginTop: 0 }}>
+              3. Select Revision Sheet PDF (Uploaded to Supabase bucket: <code>{REVISION_BUCKET_NAME}</code>)
+            </label>
+            <input
+              ref={fileInputRef}
+              id="up-revision-pdf"
+              className="tch-file"
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={(e) => {
+                setRevPdfFile(e.target.files?.[0] ?? null);
+                setRevError(null);
+              }}
+            />
+            {revPdfFile && (
+              <small className="tch-tag ok">
+                Selected PDF: {revPdfFile.name} ({Math.max(1, Math.round(revPdfFile.size / 1024))} KB)
+              </small>
+            )}
+          </div>
+
+          {revError && (
+            <div
+              className="card"
+              role="alert"
+              style={{
+                borderColor: "var(--copper)",
+                background: "rgba(239, 68, 68, 0.08)",
+                padding: "0.85rem 1rem",
+              }}
+            >
+              <strong style={{ color: "var(--copper)" }}>{revError}</strong>
+            </div>
+          )}
+
+          {revSuccess && (
+            <div className="tch-answer" role="status">
+              <strong>{revSuccess}</strong>
+              {lastUploadedSheet && (
+                <div className="row" style={{ marginTop: "0.5rem", gap: "0.5rem", flexWrap: "wrap" }}>
+                  <Link
+                    href={`/student/revision?chapter=${encodeURIComponent(
+                      lastUploadedSheet.chapterSlug
+                    )}`}
+                    className="btn btn-ghost"
+                    style={{ minHeight: "36px", padding: "0.25rem 0.85rem" }}
+                  >
+                    Preview in Student Revision →
+                  </Link>
+                  <Link
+                    href={`/student/revision/view?chapter=${encodeURIComponent(
+                      lastUploadedSheet.chapterSlug
+                    )}&class=${lastUploadedSheet.classLevel}&subject=${encodeURIComponent(
+                      lastUploadedSheet.subjectSlug
+                    )}&id=${encodeURIComponent(lastUploadedSheet.id)}&path=${encodeURIComponent(
+                      lastUploadedSheet.storagePath
+                    )}`}
+                    className="btn btn-ghost"
+                    style={{ minHeight: "36px", padding: "0.25rem 0.85rem" }}
+                  >
+                    Open Full-Screen PDF →
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="row-between" style={{ flexWrap: "wrap", gap: "0.75rem" }}>
+            <span className="muted" style={{ fontSize: "0.9rem" }}>
+              Bucket: <strong>{REVISION_BUCKET_NAME}</strong> · Target:{" "}
+              <strong>Class {classLevel}</strong> ·{" "}
+              <strong>{currentRevSubject?.name ?? "Subject"}</strong>
+            </span>
+            <button
+              type="submit"
+              className="btn btn-primary tch-send"
+              style={{ marginTop: 0 }}
+              disabled={revSubmitting}
+            >
+              {revSubmitting
+                ? "Uploading to REVISION_SHEETS..."
+                : `Upload Revision Sheet for Class ${classLevel}`}
+            </button>
+          </div>
+        </form>
+
+        {/* List of Uploaded Revision Sheets for Selected Class */}
+        {classRevisionSheets.length > 0 && (
+          <div style={{ marginTop: "1.25rem", paddingTop: "1rem", borderTop: "1px solid var(--line)" }}>
+            <h3 style={{ margin: "0 0 0.65rem", fontSize: "1.05rem" }}>
+              Uploaded Revision Sheets for Class {classLevel} ({REVISION_BUCKET_NAME})
+            </h3>
+            <ul className="tch-list">
+              {classRevisionSheets.map((s) => (
+                <li key={s.id} className="tch-item">
+                  <div>
+                    <strong>{s.title}</strong>
+                    <span className="tch-class">Class {s.classLevel} · {s.subjectName}</span>
+                    <small>
+                      Chapter: {s.chapterName} · Bucket: <code>{s.storageBucket}</code> · Path:{" "}
+                      <code>{s.storagePath}</code>
+                    </small>
+                  </div>
+                  <div className="tch-actions">
+                    <Link
+                      href={`/student/revision/view?chapter=${encodeURIComponent(
+                        s.chapterSlug
+                      )}&class=${s.classLevel}&subject=${encodeURIComponent(
+                        s.subjectSlug
+                      )}&id=${encodeURIComponent(s.id)}&path=${encodeURIComponent(s.storagePath)}`}
+                      className="btn btn-ghost"
+                    >
+                      View PDF
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ color: "var(--copper)" }}
+                      onClick={() => handleDeleteRevisionSheet(s.id)}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      {/* 2. Upload Mock Test for Students */}
       <section className="card tinted a-blue has-doodle tch-block">
         <CardDoodle name="clip" />
         <div className="tch-block-head">

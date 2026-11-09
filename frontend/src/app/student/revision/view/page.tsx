@@ -7,9 +7,11 @@ import { getRevisionPdfSignedUrl } from "@/lib/revisionClient";
 function RevisionViewerContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const id = searchParams?.get("id") || "";
   const chapterSlug = searchParams?.get("chapter") || "";
-  const classLevel = (Number(searchParams?.get("class") || 10) as 10 | 12) || 10;
+  const classLevel = (Number(searchParams?.get("class") || 10) === 12 ? 12 : 10) as 10 | 12;
   const subjectSlug = searchParams?.get("subject") || "";
+  const storagePath = searchParams?.get("path") || "";
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
@@ -17,8 +19,8 @@ function RevisionViewerContent() {
   const [signedUrl, setSignedUrl] = useState("");
 
   useEffect(() => {
-    if (!chapterSlug) {
-      setErrorMsg("No chapter specified.");
+    if (!chapterSlug && !id && !storagePath) {
+      setErrorMsg("No revision sheet specified.");
       setLoading(false);
       return;
     }
@@ -26,12 +28,14 @@ function RevisionViewerContent() {
     async function loadPdf() {
       try {
         const url = await getRevisionPdfSignedUrl({
+          id: id || undefined,
           chapterSlug,
           classLevel,
           subjectSlug,
+          storagePath: storagePath || undefined,
         });
 
-        const formattedTitle = chapterSlug
+        const formattedTitle = (chapterSlug || "Revision")
           .replace(/[-_]+/g, " ")
           .replace(/\b\w/g, (c) => c.toUpperCase());
         setTitle(`Class ${classLevel} ${formattedTitle} Revision Sheet`);
@@ -44,7 +48,7 @@ function RevisionViewerContent() {
     }
 
     loadPdf();
-  }, [chapterSlug, classLevel, subjectSlug]);
+  }, [id, chapterSlug, classLevel, subjectSlug, storagePath]);
 
   return (
     <div
@@ -116,7 +120,7 @@ function RevisionViewerContent() {
               color: "var(--ink-muted)",
             }}
           >
-            Loading revision sheet PDF from storage...
+            Loading revision sheet PDF from REVISION_SHEETS storage...
           </div>
         )}
 
@@ -144,7 +148,7 @@ function RevisionViewerContent() {
 
         {!loading && signedUrl && (
           <iframe
-            src={`${signedUrl}#view=FitH`}
+            src={signedUrl.startsWith("data:") ? signedUrl : `${signedUrl}#view=FitH`}
             style={{
               width: "100%",
               height: "100%",
