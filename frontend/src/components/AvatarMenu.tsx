@@ -14,8 +14,8 @@ const items: Record<AppRole, { href: string; label: string }[]> = {
     { href: "/student/dashboard", label: "Student study view" },
   ],
   admin: [
-    { href: "/student/admin", label: "Admin: doubts" },
-    { href: "/student/teacher", label: "Teacher dashboard" },
+    { href: "/admin", label: "Admin: doubts" },
+    { href: "/teacher/dashboard", label: "Teacher dashboard" },
     { href: "/student/dashboard", label: "Student study view" },
   ],
 };
@@ -63,8 +63,8 @@ export default function AvatarMenu({ name, role, admin, onLogout }: { name: stri
             ...(items[role] ?? items.student),
             ...(admin && role !== "admin"
               ? [
-                  { href: "/student/admin", label: "Admin: doubts" },
-                  { href: "/student/teacher", label: "Teacher dashboard (preview)" },
+                  { href: "/admin", label: "Admin: doubts" },
+                  { href: "/teacher/dashboard", label: "Teacher dashboard (preview)" },
                 ]
               : []),
           ].map((i) => (

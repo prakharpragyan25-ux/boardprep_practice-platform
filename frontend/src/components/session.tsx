@@ -27,10 +27,9 @@ function canAccessRoute(user: AppSession, layoutRole: AppRole, pathname: string)
   // Students cannot access teacher-only or admin screens
   if (
     layoutRole === "teacher" ||
+    layoutRole === "admin" ||
     pathname.startsWith("/teacher") ||
-    pathname.startsWith("/student/teacher") ||
-    pathname.startsWith("/admin") ||
-    pathname.startsWith("/student/admin")
+    pathname.startsWith("/admin")
   ) {
     return false;
   }
@@ -44,10 +43,8 @@ function canAccessRoute(user: AppSession, layoutRole: AppRole, pathname: string)
 export default function AppShell({ role, children }: { role: AppRole; children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
-  const isTeacherRoute =
-    pathname.startsWith("/teacher") || pathname.startsWith("/student/teacher");
-  const isAdminRoute =
-    pathname.startsWith("/admin") || pathname.startsWith("/student/admin");
+  const isTeacherRoute = pathname.startsWith("/teacher");
+  const isAdminRoute = pathname.startsWith("/admin");
   const isTeacherView = isTeacherRoute;
 
   const [session, setSession] = useState<AppSession | null>(() => {
@@ -118,12 +115,12 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
                     Go to Student View →
                   </Link>
                 ) : (
-                  <Link href={pathname.startsWith("/teacher") ? "/teacher/dashboard" : "/student/teacher"} className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
+                  <Link href="/teacher/dashboard" className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
                     Teacher Dashboard →
                   </Link>
                 )}
-                {session.admin && !pathname.startsWith("/student/admin") && !pathname.startsWith("/admin") && (
-                  <Link href="/student/admin" className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
+                {session.admin && !pathname.startsWith("/admin") && (
+                  <Link href="/admin" className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
                     Admin Doubts
                   </Link>
                 )}
