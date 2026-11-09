@@ -10,6 +10,7 @@ import GsapNumber from "@/components/GsapNumber";
 import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
 import AnimatedContent from "@/components/reactbits/AnimatedContent/AnimatedContent";
 import StarBorder from "@/components/reactbits/StarBorder/StarBorder";
+import { gsap, prefersReducedMotion } from "@/lib/fx";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
 import { loadAllDoubts, type Doubt } from "@/lib/doubts";
 import {
@@ -89,9 +90,14 @@ function TeacherOfferGrid({ items }: { items: ToolCard[] }) {
                 <Icon name={c.icon} size={22} />
               </span>
               <span className="tch-offer-body">
+                {c.isNew && (
+                  <span className="tch-new" aria-label="New feature">
+                    <span className="tch-new-dot" aria-hidden="true" />
+                    New
+                  </span>
+                )}
                 <strong className="tch-offer-title">
-                  <span>{c.title}</span>
-                  {c.isNew && <span className="tch-new">New</span>}
+                  <span className="tch-offer-title-text">{c.title}</span>
                 </strong>
                 <small>{c.line}</small>
               </span>
@@ -110,6 +116,7 @@ function TeacherOfferGrid({ items }: { items: ToolCard[] }) {
 /* Teacher home: cheerful mascot spotlight ribbon, centered stat boxes, centered glare-hover tool cards,
    and animated classroom insight panels. */
 export default function TeacherHome() {
+  const containerRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname() ?? "";
   const doubtsHref = pathname.startsWith("/teacher") ? "/teacher/doubts" : "/student/teacher/doubts";
   const { sel } = useClassChoice();
@@ -301,9 +308,84 @@ export default function TeacherHome() {
       doodle: "bulb",
     },
   ];
+  // GSAP entrance and micro-interactions for the teacher dashboard
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const root = containerRef.current;
+    if (!root) return;
+
+    const ctx = gsap.context(() => {
+      // 1. Stat cards entrance stagger with back ease
+      gsap.from(".tch-stat", {
+        opacity: 0,
+        y: 18,
+        scale: 0.94,
+        duration: 0.55,
+        stagger: 0.08,
+        ease: "back.out(1.5)",
+        clearProps: "opacity,transform",
+      });
+
+      // 2. Offer cards entrance stagger
+      gsap.from(".tch-offers .offer-frame", {
+        opacity: 0,
+        y: 16,
+        scale: 0.95,
+        duration: 0.5,
+        stagger: 0.06,
+        ease: "power2.out",
+        clearProps: "opacity,transform",
+      });
+
+      // 3. Lively pop-in for the 'New' tags placed in front of titles
+      gsap.fromTo(
+        ".tch-new",
+        { scale: 0.35, opacity: 0, rotate: -8 },
+        {
+          scale: 1,
+          opacity: 1,
+          rotate: 0,
+          duration: 0.55,
+          delay: 0.25,
+          stagger: 0.1,
+          ease: "back.out(2.2)",
+          clearProps: "opacity,transform",
+        }
+      );
+
+      // 4. Gentle breathing pulse on the new tag live-indicator dot
+      gsap.to(".tch-new-dot", {
+        scale: 1.5,
+        opacity: 0.45,
+        duration: 1.1,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut",
+      });
+    }, root);
+
+    return () => ctx.revert();
+  }, []);
+
+  // Soft recount pulse when class filter changes
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const root = containerRef.current;
+    if (!root) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        ".tch-stat-num",
+        { scale: 0.92, opacity: 0.7 },
+        { scale: 1, opacity: 1, duration: 0.35, ease: "back.out(2)", clearProps: "opacity,transform" }
+      );
+    }, root);
+
+    return () => ctx.revert();
+  }, [sel]);
 
   return (
-    <>
+    <div ref={containerRef} className="tch-content">
       {/* Cheerful Mascot Spotlight Ribbon */}
       <div ref={ribbonRef} className={`ribbon-wrap tch-ribbon-wrap ${pulseOpen ? "open" : ""}`}>
         <div className="ribbon" role="group" aria-label={`Classroom spotlight for ${scopeText(sel)}`}>
@@ -511,6 +593,6 @@ export default function TeacherHome() {
           </section>
         </AnimatedContent>
       )}
-    </>
+    </div>
   );
 }
