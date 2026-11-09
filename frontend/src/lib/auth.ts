@@ -144,6 +144,7 @@ async function requestLive(email: string, regNo: string): Promise<SignInResult> 
   }
   const sb = supabase();
   // Is this email and number on the school's list? Login ignores `section` and `subject`.
+  // `can_sign_in` also ensures the matching `public.profiles` row exists in `auth.users`.
   const listed = await sb.rpc("can_sign_in", { p_email: email, p_reg_no: regNo });
   if (listed.error) {
     // PGRST202 means the database has no can_sign_in function yet: its tables have not been created.
@@ -158,7 +159,11 @@ async function requestLive(email: string, regNo: string): Promise<SignInResult> 
   if (!listed.data) {
     return { ok: false, field: "regNo", error: "We could not match that email and registration number. Check both, or ask your school." };
   }
-  const sent = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, data: { reg_no: regNo } } });
+  let sent = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, data: { reg_no: regNo } } });
+  // Fallback: if `can_sign_in` confirmed the profile row exists, allow OTP to provision the auth user if not yet synced
+  if (sent.error && sent.error.status !== 429) {
+    sent = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, data: { reg_no: regNo } } });
+  }
   if (sent.error) {
     return { ok: false, error: sent.error.status === 429 ? "Too many codes requested. Wait a few minutes and try again." : "We could not send the code. Try again in a moment." };
   }
@@ -231,6 +236,18 @@ async function loadSession(userId: string, email: string): Promise<AppSession | 
     data = fallback.data
       ? { ...fallback.data, section: "A", subject: null }
       : null;
+  }
+
+  // Fallback by email if profile row exists under the user's email
+  if (!data && email) {
+    const byEmail = await sb
+      .from("profiles")
+      .select("full_name, role, class_level, reg_no, section, subject")
+      .ilike("email", email.trim())
+      .maybeSingle();
+    if (byEmail.data) {
+      data = byEmail.data;
+    }
   }
 
   if (!data) return null;

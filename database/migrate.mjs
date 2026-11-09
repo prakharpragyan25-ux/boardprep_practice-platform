@@ -9,8 +9,10 @@ await runSqlFiles({
     'questions_and_tests.sql',
     'attempts_and_progress.sql',
     'doubts_and_tutor.sql',
+    'doubts_status_workflow.sql',
     'scoring_rpc.sql',
     'pyq.sql',
     'section_and_subject.sql',
+    'sync_profiles_to_auth_users.sql',
   ],
 });

@@ -14,7 +14,7 @@ import { useDashboardIntro } from "@/components/useDashboardIntro";
 import { CLASSES, ClassChoiceProvider, SUBJECT, inSel, scopeText, useStored } from "@/components/teacher/teacher";
 
 /* Shared frame for every teacher page: supports both /student/teacher and /teacher routes,
-   with cheerful student-dashboard header, StatOrbs, and centered class chips. */
+    with cheerful student-dashboard header, StatOrbs, and centered class chips. */
 export default function TeacherShell({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const pathname = usePathname() ?? "";
@@ -22,12 +22,13 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   const rootRef = useRef<HTMLDivElement>(null);
   useDashboardIntro(rootRef);
 
-  const basePath = pathname.startsWith("/teacher") ? "/teacher" : "/student/teacher";
   const home =
     pathname === "/student/teacher" ||
     pathname === "/teacher" ||
     pathname === "/teacher/dashboard";
   const isUpload = pathname.endsWith("/upload");
+
+  const teacherHubHref = pathname.startsWith("/teacher") ? "/teacher/dashboard" : "/student/teacher";
 
   if (session.role !== "teacher" && !session.admin) {
     return (
@@ -48,16 +49,25 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   return (
     <ClassChoiceProvider value={{ sel, setSel }}>
       <div className="stack sd tch" ref={rootRef}>
-        <div className="tch-banner-note" role="status">
-          <span className="tch-banner-dot" aria-hidden="true" />
-          <span>
-            <strong>Teacher Mode</strong> · Manage classroom practice, upload class-wide mock tests, and track student progress.
-          </span>
+        <div 
+          className="tch-banner-note" 
+          role="status" 
+          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+            <span className="tch-banner-dot" aria-hidden="true" />
+            <span>
+              <strong>Teacher Dashboard</strong> · Active session for {session.displayName}
+            </span>
+          </div>
+          <Link href="/student/dashboard" className="tch-switch-btn" style={{ fontSize: "0.82rem", color: "var(--ink-muted)", textDecoration: "underline" }}>
+            Switch to Student View →
+          </Link>
         </div>
 
         {!home && (
           <div className="tch-back-wrap">
-            <Link href={basePath} className="tch-back">
+            <Link href={teacherHubHref} className="tch-back">
               <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
                 <Icon name="chevron" size={16} />
               </span>

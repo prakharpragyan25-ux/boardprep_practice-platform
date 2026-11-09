@@ -65,6 +65,14 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
       } else {
         setSession(active);
       }
+
+      // 3. Regular students can access student views, but not teacher or admin tools
+      if (isTeacherRoute || isAdminRoute) {
+        router.replace("/student/dashboard");
+        return;
+      }
+
+      setSession(current);
     })();
 
     return () => {
@@ -103,6 +111,24 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
             <Logo />
           </Link>
           <div className="top-right">
+            {(session.role === "teacher" || session.admin) && (
+              <nav className="tch-nav-switcher" aria-label="Dashboard Switcher" style={{ display: "inline-flex", gap: "0.4rem", alignItems: "center", marginRight: "0.5rem" }}>
+                {isTeacherView ? (
+                  <Link href="/student/dashboard" className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
+                    Go to Student View →
+                  </Link>
+                ) : (
+                  <Link href={pathname.startsWith("/teacher") ? "/teacher/dashboard" : "/student/teacher"} className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
+                    Teacher Dashboard →
+                  </Link>
+                )}
+                {session.admin && !pathname.startsWith("/student/admin") && !pathname.startsWith("/admin") && (
+                  <Link href="/student/admin" className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
+                    Admin Doubts
+                  </Link>
+                )}
+              </nav>
+            )}
             <span className="hi">Hi, {session.displayName}</span>
             <ThemeToggle />
             <AvatarMenu

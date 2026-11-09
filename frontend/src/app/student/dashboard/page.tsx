@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
 import QuestionRibbon from "@/components/QuestionRibbon";
+import StudentAnnouncements from "@/components/StudentAnnouncements";
 import Icon, { type IconName } from "@/components/Icon";
 import StatOrb from "@/components/StatOrb";
 import SplitText from "@/components/reactbits/SplitText/SplitText";
@@ -142,6 +143,8 @@ export default function StudyPage() {
       </header>
 
       <QuestionRibbon userId={session.userId} classLevel={classLevel} />
+
+      <StudentAnnouncements classLevel={classLevel} />
 
       <section aria-labelledby="practice-title">
         <h2 id="practice-title">Practice</h2>

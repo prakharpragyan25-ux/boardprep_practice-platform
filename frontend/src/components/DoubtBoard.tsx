@@ -12,7 +12,6 @@ import {
   addDoubt,
   DOUBT_MAX,
   DOUBT_MIN,
-  loadCachedDoubts,
   loadDoubts,
   removeDoubt,
   type Doubt,
@@ -32,16 +31,22 @@ export default function DoubtBoard() {
 
   useEffect(() => {
     let cancelled = false;
-    setList(loadCachedDoubts(session.userId));
-    loadDoubts(session.userId)
-      .then((data) => {
-        if (!cancelled) setList(data);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load doubts.");
-      });
+    const fetchDoubts = () => {
+      loadDoubts(session.userId)
+        .then((data) => {
+          if (!cancelled) setList(data);
+        })
+        .catch((err) => {
+          if (!cancelled) setError(err instanceof Error ? err.message : "Could not load doubts.");
+        });
+    };
+
+    fetchDoubts();
+
+    const interval = setInterval(fetchDoubts, 4000);
     return () => {
       cancelled = true;
+      clearInterval(interval);
     };
   }, [session.userId]);
 
@@ -204,7 +209,7 @@ export default function DoubtBoard() {
           </h2>
           {doubtCount > 0 && (
             <span className="muted" style={{ fontSize: "0.85rem" }}>
-              {visibleDoubts?.filter((d) => d.status === "answered").length} answered
+              {visibleDoubts?.filter((d) => d.status === "answered" || d.status === "resolved").length} answered
             </span>
           )}
         </div>
@@ -221,7 +226,8 @@ export default function DoubtBoard() {
           <ul className="doubt-list">
             {visibleDoubts.map((d) => {
               const subj = subjectById(d.subjectId);
-              const isAnswered = d.status === "answered" && Boolean(d.answer);
+              const isAnswered = (d.status === "answered" || d.status === "resolved") && Boolean(d.answer);
+              const isDiscarded = d.status === "discarded";
               const formattedDate = new Date(d.createdAt).toLocaleDateString([], {
                 month: "short",
                 day: "numeric",
@@ -235,8 +241,8 @@ export default function DoubtBoard() {
                   <div className="doubt-header-row">
                     <div className="doubt-badges">
                       <span className="chip">{subj?.name ?? "Subject"}</span>
-                      <span className={`badge ${isAnswered ? "badge-answered" : "badge-open"}`}>
-                        {isAnswered ? "Answered" : "Open"}
+                      <span className={`badge ${isAnswered ? "badge-answered" : isDiscarded ? "badge-discarded" : "badge-open"}`}>
+                        {isAnswered ? "Answered" : isDiscarded ? "Discarded" : "Open"}
                       </span>
                     </div>
                     <span className="muted" style={{ fontSize: "0.82rem" }}>
@@ -261,6 +267,18 @@ export default function DoubtBoard() {
                         )}
                       </div>
                       <p className="teacher-response-text">{d.answer}</p>
+                    </div>
+                  )}
+
+                  {/* Discarded Notice */}
+                  {isDiscarded && (
+                    <div className="teacher-response-box" style={{ background: "var(--surface-sunken)", opacity: 0.85 }}>
+                      <div className="teacher-response-header">
+                        <span style={{ color: "var(--ink-muted)" }}>Teacher Notice (Discarded)</span>
+                      </div>
+                      <p className="teacher-response-text" style={{ fontStyle: "italic", color: "var(--ink-muted)" }}>
+                        {d.answer || "This doubt was discarded as invalid or spam."}
+                      </p>
                     </div>
                   )}
 

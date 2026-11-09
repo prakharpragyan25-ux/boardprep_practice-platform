@@ -10,6 +10,13 @@
   margin: 0 auto;
 }
 
+.tch-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+}
+
 /* Preview mode pill centered at the top */
 .tch-banner-note {
   display: inline-flex;
@@ -171,18 +178,25 @@
 /* Section wrappers with centered headings */
 .tch-sec {
   width: 100%;
-  margin: 0 auto;
+  margin: 1.35rem auto 0;
 }
 .tch-sec-head {
   text-align: center;
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.95rem;
 }
 .tch-sec-head h2 {
   margin: 0;
-  font-size: clamp(1.3rem, 2.8vw, 1.55rem);
+  font-size: clamp(1.35rem, 2.6vw, 1.6rem);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--ink);
 }
 .tch-sec-head p {
-  margin: 0.2rem 0 0;
+  margin: 0.28rem auto 0;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+  max-width: 52ch;
+  line-height: 1.4;
 }
 
 /* Centered 4-column stat boxes */
@@ -213,11 +227,18 @@
   gap: 0.25rem;
   padding: 1.2rem 1rem;
   min-height: 142px;
+  border-radius: 14px;
+  position: relative;
   transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s, box-shadow 0.25s;
 }
 .tch-stat:hover {
   transform: translateY(-4px);
   border-color: var(--accent, var(--yellow));
+  box-shadow: 0 12px 24px -10px color-mix(in srgb, var(--accent, var(--yellow)) 32%, transparent);
+}
+.tch-stat:hover .doodle {
+  transform: scale(1.08) rotate(4deg);
+  opacity: 0.32;
 }
 .tch-stat-ico {
   width: 40px;
@@ -277,97 +298,208 @@
   align-items: center;
   justify-content: space-between;
   text-align: center;
-  gap: 0.65rem;
-  padding: 1.3rem 1.1rem 1.15rem;
-  min-height: 176px;
+  gap: 0.7rem;
+  padding: 1.35rem 1.15rem 1.2rem;
+  min-height: 184px;
   border-radius: 14px;
+  position: relative;
+  box-shadow: 0 4px 16px -8px color-mix(in srgb, var(--navy-deep) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--cream) 12%, transparent);
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.22s, box-shadow 0.28s;
+}
+.offer.tch-offer:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--accent, var(--yellow)) 65%, transparent);
+  box-shadow: 0 16px 32px -12px color-mix(in srgb, var(--accent, var(--yellow)) 35%, transparent), inset 0 1px 0 color-mix(in srgb, var(--cream) 20%, transparent);
 }
 .tch-offer-ico {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
   margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent, var(--yellow));
+  background: color-mix(in srgb, var(--accent, var(--yellow)) 14%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--accent, var(--yellow)) 26%, transparent);
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s, background 0.25s;
+}
+.offer.tch-offer:hover .tch-offer-ico {
+  transform: translateY(-2px) scale(1.08);
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent, var(--yellow)) 55%, transparent);
+  background: color-mix(in srgb, var(--accent, var(--yellow)) 22%, var(--bg));
+}
+.offer.tch-offer:hover .doodle {
+  transform: scale(1.08) rotate(3deg);
+  opacity: 0.32;
 }
 .tch-offer-body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
+  justify-content: center;
+  gap: 0.32rem;
   width: 100%;
 }
 .tch-offer-title {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: 0.32rem;
   font-size: 1.04rem;
   font-weight: 800;
   line-height: 1.25;
   color: var(--ink);
+  text-align: center;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.tch-offer-title-text {
+  display: inline-block;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
 }
 .offer.tch-offer small {
-  font-size: 0.83rem;
+  font-size: 0.82rem;
   line-height: 1.35;
   color: var(--ink-muted);
-  max-width: 24ch;
-  margin: 0 auto;
+  max-width: 23ch;
+  margin: 0.15rem auto 0;
 }
 .tch-card-go {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
-  margin-top: 0.2rem;
-  padding: 0.28rem 0.75rem;
+  gap: 0.3rem;
+  margin-top: 0.25rem;
+  padding: 0.28rem 0.85rem;
   border-radius: 999px;
   font-weight: 800;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--yellow);
   background: color-mix(in srgb, var(--yellow) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--yellow) 35%, transparent);
-  transition: transform 0.2s, background 0.2s;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.2s, color 0.2s, box-shadow 0.22s;
+}
+.tch-card-go svg {
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .offer.tch-offer:hover .tch-card-go {
   background: var(--yellow);
   color: var(--on-emerald);
+  transform: translateX(2px) scale(1.02);
+  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--yellow) 60%, transparent);
+}
+.offer.tch-offer:hover .tch-card-go svg {
+  transform: translateX(2px);
 }
 .tch-new {
-  font-size: 0.66rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.63rem;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 2px 8px;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  padding: 0.2rem 0.65rem;
   border-radius: 999px;
-  background: var(--yellow);
+  background: linear-gradient(135deg, var(--yellow), color-mix(in srgb, var(--yellow) 82%, var(--orange)));
   color: var(--on-emerald);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--yellow) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cream) 28%, transparent);
+  vertical-align: middle;
+  flex: none;
+  margin-bottom: 0.15rem;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s, border-color 0.22s;
+}
+.offer.tch-offer:hover .tch-new {
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--yellow) 55%, transparent);
+  border-color: color-mix(in srgb, var(--cream) 55%, transparent);
+}
+.tch-new-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 4px currentColor;
+  display: inline-block;
+  flex: none;
 }
 
 /* Bottom insight panels */
 .tch-grid {
   width: 100%;
-  margin: 0 auto;
+  margin: 1.5rem auto 0;
 }
 .tch-panel {
   height: 100%;
+  padding: 1.35rem 1.4rem 1.25rem;
+  border-radius: 14px;
+  position: relative;
+  box-shadow: 0 4px 16px -8px color-mix(in srgb, var(--navy-deep) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--cream) 12%, transparent);
+  transition: border-color 0.22s, box-shadow 0.25s;
+}
+.tch-panel:hover {
+  border-color: color-mix(in srgb, var(--accent, var(--yellow)) 50%, transparent);
+  box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--accent, var(--yellow)) 25%, transparent), inset 0 1px 0 color-mix(in srgb, var(--cream) 18%, transparent);
 }
 .tch-card-head {
-  margin-bottom: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.05rem;
 }
 .tch-mini-link {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--yellow);
   text-decoration: none;
-  padding: 2px 9px;
+  padding: 3px 11px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--yellow) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--yellow) 32%, transparent);
+  border: 1px solid color-mix(in srgb, var(--yellow) 35%, transparent);
+  transition: transform 0.2s, background 0.2s, color 0.2s;
 }
 .tch-mini-link:hover {
   text-decoration: none;
   background: var(--yellow);
   color: var(--on-emerald);
+  transform: translateY(-1px);
+}
+.tch-panel .sd-topics .bar {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cream) 10%, transparent);
+  overflow: hidden;
+  margin-top: 0.45rem;
+}
+.tch-panel .sd-topics .bar > div {
+  border-radius: 999px;
+}
+.tch-panel .sd-list li {
+  padding: 0.55rem 0.5rem;
+  border-radius: 10px;
+  margin-bottom: 0.2rem;
+  transition: background 0.2s, transform 0.2s;
+}
+.tch-panel .sd-list li:hover {
+  background: color-mix(in srgb, var(--cream) 6%, transparent);
+}
+.tch-panel .sd-flag {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: var(--navy-deep, #000);
+  margin-left: 0.5rem;
+  vertical-align: middle;
 }
 
 /* Sub-page blocks (centered and cheerful) */
@@ -490,6 +622,8 @@
   padding: 3px 10px;
   border-radius: 999px;
   border: 1px solid var(--line);
+  vertical-align: middle;
+  line-height: 1.2;
 }
 .tch-tag.ok {
   background: color-mix(in srgb, var(--sage) 32%, transparent);
