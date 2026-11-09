@@ -1,11 +1,11 @@
-import { authIsLive } from "./auth";
+import { authIsLive, getSession } from "./auth";
 import { supabase } from "./supabase";
 // If getSession is imported from a session module, ensure it's included:
 // import { getSession } from "./session";
 
 export async function getAccessToken(): Promise<string | null> {
   // 1. Check for mock/dev/admin/teacher session roles first (from main)
-  const session = typeof getSession === "function" ? getSession() : null;
+  const session = getSession();
   if (session?.admin || session?.userId === "admin" || session?.userId === "admin-key") {
     return "admin";
   }

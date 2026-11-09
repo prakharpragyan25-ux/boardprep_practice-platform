@@ -8,7 +8,7 @@ export type Doubt = {
   subjectId: string;
   text: string;
   createdAt: number;
-  status: "open" | "answered";
+  status: DoubtStatus;
   answer?: string | null;
   answeredAt?: number | null;
   answeredBy?: string | null;

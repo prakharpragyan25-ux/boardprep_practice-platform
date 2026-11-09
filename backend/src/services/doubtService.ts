@@ -3,12 +3,14 @@ import { getSupabaseAdmin, HttpError, backendSupabaseConfigured } from "../confi
 export const DOUBT_MIN = 10;
 export const DOUBT_MAX = 600;
 
+export type DoubtStatus = "open" | "pending" | "answered" | "closed" | "resolved" | "discarded";
+
 export type DoubtRecord = {
   id: string;
   classLevel: 10 | 12;
   subjectId: string;
   text: string;
-  status: "open" | "answered";
+  status: DoubtStatus;
   answer: string | null;
   answeredBy: string | null;
   createdAt: number;
@@ -38,10 +40,11 @@ export function validateAnswer(raw: unknown): { ok: true; value: string } | { ok
 
 type Row = {
   id: string;
+  student_id?: string | null;
   class_level: 10 | 12;
   subject_id: string;
   text: string;
-  status: "open" | "answered";
+  status: DoubtStatus;
   answer: string | null;
   answered_by: string | null;
   created_at: string;
@@ -62,7 +65,7 @@ export function toDoubtRecord(r: Row): DoubtRecord {
   };
 }
 
-const COLUMNS = "id, class_level, subject_id, text, status, answer, answered_by, created_at, answered_at";
+const COLUMNS = "id, student_id, class_level, subject_id, text, status, answer, answered_by, created_at, answered_at";
 const isIdValid = (s: unknown): s is string => typeof s === "string" && s.trim().length > 0;
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

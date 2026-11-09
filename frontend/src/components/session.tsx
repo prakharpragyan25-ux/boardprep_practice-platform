@@ -24,11 +24,13 @@ export function useSession(): AppSession {
 function canAccessRoute(user: AppSession, layoutRole: AppRole, pathname: string): boolean {
   // Teachers and admins can access all teacher and student views (including mocks, test runner, and preview screens)
   if (user.role === "teacher" || user.admin) return true;
-  // Students cannot access teacher-only screens
+  // Students cannot access teacher-only or admin screens
   if (
     layoutRole === "teacher" ||
     pathname.startsWith("/teacher") ||
-    pathname.startsWith("/student/teacher")
+    pathname.startsWith("/student/teacher") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/student/admin")
   ) {
     return false;
   }
@@ -42,6 +44,12 @@ function canAccessRoute(user: AppSession, layoutRole: AppRole, pathname: string)
 export default function AppShell({ role, children }: { role: AppRole; children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
+  const isTeacherRoute =
+    pathname.startsWith("/teacher") || pathname.startsWith("/student/teacher");
+  const isAdminRoute =
+    pathname.startsWith("/admin") || pathname.startsWith("/student/admin");
+  const isTeacherView = isTeacherRoute;
+
   const [session, setSession] = useState<AppSession | null>(() => {
     const cached = getSession();
     return cached && canAccessRoute(cached, role, pathname) ? cached : null;
@@ -62,23 +70,17 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
         router.replace("/login");
       } else if (!canAccessRoute(active, role, pathname)) {
         router.replace("/student/dashboard");
+      } else if (active.role === "student" && !active.admin && (isTeacherRoute || isAdminRoute)) {
+        router.replace("/student/dashboard");
       } else {
         setSession(active);
       }
-
-      // 3. Regular students can access student views, but not teacher or admin tools
-      if (isTeacherRoute || isAdminRoute) {
-        router.replace("/student/dashboard");
-        return;
-      }
-
-      setSession(current);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [role, pathname, router]);
+  }, [role, pathname, router, isTeacherRoute, isAdminRoute]);
 
   if (!session) {
     return (
@@ -95,8 +97,6 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
 
   const isTeacherUser = session.role === "teacher";
   const homeHref = isTeacherUser ? "/teacher/dashboard" : `/${session.role}/dashboard`;
-  const isTeacherRoute =
-    pathname.startsWith("/teacher") || pathname.startsWith("/student/teacher");
   const isDashboardHome =
     pathname === `/${role}/dashboard` ||
     pathname === "/student/dashboard" ||

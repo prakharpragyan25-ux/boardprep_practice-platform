@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Icon from "@/components/Icon";
 import CardDoodle from "@/components/CardDoodle";
 import { className, inSel, scopeText, useClassChoice } from "@/components/teacher/teacher";
