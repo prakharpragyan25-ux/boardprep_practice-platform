@@ -62,7 +62,7 @@ export default function FxLayer() {
     // #9 the question popup springs open
     stops.push(
       onAppear(".ribbon-pop", (el) => {
-        gsap.from(el, { y: -16, scale: 0.92, opacity: 0, duration: 0.4, ease: "back.out(1.7)", transformOrigin: "18% 0", clearProps: "opacity,transform" });
+        gsap.from(el, { y: -12, opacity: 0, duration: 0.28, ease: "power2.out", clearProps: "all" });
       }),
     );
 
