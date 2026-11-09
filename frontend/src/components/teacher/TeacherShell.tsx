@@ -13,7 +13,7 @@ import TextType from "@/components/reactbits/TextType/TextType";
 import { useDashboardIntro } from "@/components/useDashboardIntro";
 import { CLASSES, ClassChoiceProvider, SUBJECT, inSel, scopeText, useStored } from "@/components/teacher/teacher";
 
-/* Shared frame for every teacher page: supports both /student/teacher and /teacher routes,
+/* Shared frame for every teacher page (/teacher routes),
     with cheerful student-dashboard header, StatOrbs, and centered class chips. */
 export default function TeacherShell({ children }: { children: React.ReactNode }) {
   const session = useSession();
@@ -23,12 +23,11 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   useDashboardIntro(rootRef);
 
   const home =
-    pathname === "/student/teacher" ||
     pathname === "/teacher" ||
     pathname === "/teacher/dashboard";
   const isUpload = pathname.endsWith("/mock") || pathname.endsWith("/revision") || pathname.includes("/upload");
 
-  const teacherHubHref = pathname.startsWith("/teacher") ? "/teacher/dashboard" : "/student/teacher";
+  const teacherHubHref = "/teacher/dashboard";
 
   if (session.role !== "teacher" && !session.admin) {
     return (
