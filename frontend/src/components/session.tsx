@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { refreshSession, signOut } from "@/lib/auth";
+import { getSession, refreshSession, signOut } from "@/lib/auth";
 import type { AppRole, AppSession } from "@/lib/types";
 import Icon from "@/components/Icon";
 import ResumeBar from "@/components/ResumeBar";
@@ -21,6 +21,20 @@ export function useSession(): AppSession {
   return session;
 }
 
+function canAccessRoute(user: AppSession, layoutRole: AppRole, pathname: string): boolean {
+  // Teachers and admins can access all teacher and student views (including mocks, test runner, and preview screens)
+  if (user.role === "teacher" || user.admin) return true;
+  // Students cannot access teacher-only screens
+  if (
+    layoutRole === "teacher" ||
+    pathname.startsWith("/teacher") ||
+    pathname.startsWith("/student/teacher")
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /*
  * Wraps signed-in pages. The redirects here are for a smooth experience only.
  * Real protection comes from Supabase RLS. See docs/security.md.
@@ -28,26 +42,35 @@ export function useSession(): AppSession {
 export default function AppShell({ role, children }: { role: AppRole; children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
-  const [session, setSession] = useState<AppSession | null>(null);
+  const [session, setSession] = useState<AppSession | null>(() => {
+    const cached = getSession();
+    return cached && canAccessRoute(cached, role, pathname) ? cached : null;
+  });
 
   useEffect(() => {
     let cancelled = false;
+    const cached = getSession();
+    if (cached && canAccessRoute(cached, role, pathname)) {
+      setSession(cached);
+    }
+
     (async () => {
-      // With Supabase connected this checks the login is still valid; without it the saved session is read.
       const current = await refreshSession();
       if (cancelled) return;
-      if (!current) {
+      const active = current ?? getSession();
+      if (!active) {
         router.replace("/login");
-      } else if (current.role !== role && !current.admin) {
-        router.replace(current.role === "teacher" ? "/student/teacher" : `/${current.role}/dashboard`);
+      } else if (!canAccessRoute(active, role, pathname)) {
+        router.replace("/student/dashboard");
       } else {
-        setSession(current);
+        setSession(active);
       }
     })();
+
     return () => {
       cancelled = true;
     };
-  }, [role, router]);
+  }, [role, pathname, router]);
 
   if (!session) {
     return (
@@ -62,13 +85,21 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
     router.replace("/login");
   };
 
-  const homeHref = role === "teacher" ? "/student/teacher" : `/${role}/dashboard`;
+  const isTeacherUser = session.role === "teacher";
+  const homeHref = isTeacherUser ? "/teacher/dashboard" : `/${session.role}/dashboard`;
+  const isTeacherRoute =
+    pathname.startsWith("/teacher") || pathname.startsWith("/student/teacher");
+  const isDashboardHome =
+    pathname === `/${role}/dashboard` ||
+    pathname === "/student/dashboard" ||
+    pathname === "/teacher" ||
+    pathname === "/teacher/dashboard";
 
   return (
     <SessionContext.Provider value={session}>
       <div className="app">
         <header className="topbar">
-          <Link href={homeHref} className="logo-link" aria-label="BoardPrep, back to Study">
+          <Link href={homeHref} className="logo-link" aria-label="BoardPrep, back to Home">
             <Logo />
           </Link>
           <div className="top-right">
@@ -85,12 +116,12 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
 
         <div className="app-body">
           <main className="main">
-            {pathname !== `/${role}/dashboard` && pathname !== "/teacher" && pathname !== "/teacher/dashboard" && (
-              <Link href="/student/dashboard" className="back">
+            {!isDashboardHome && !isTeacherRoute && (
+              <Link href={isTeacherUser ? "/teacher/dashboard" : "/student/dashboard"} className="back">
                 <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
                   <Icon name="chevron" size={16} />
                 </span>
-                Back to {role === "student" ? "Study" : "Dashboard"}
+                Back to {isTeacherUser ? "Teacher Hub" : "Study"}
               </Link>
             )}
             {children}
@@ -98,7 +129,7 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
           <AskAiDock />
         </div>
 
-        {role === "student" && <ResumeBar userId={session.userId} />}
+        {session.role === "student" && !isTeacherRoute && <ResumeBar userId={session.userId} />}
       </div>
     </SessionContext.Provider>
   );

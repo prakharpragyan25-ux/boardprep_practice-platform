@@ -3,11 +3,11 @@ import { ADMIN_KEY_USER, hasAdminSession } from "../config/adminKey";
 import { validateAnswer, toDoubtRecord } from "../services/doubtService";
 import { asObject, fail, ok, toResponse, type BackendRequest, type BackendResponse } from "./http";
 
-/** Admin access: a valid admin-key session cookie, or a signed-in person whose profile role is admin. */
+/** Admin/teacher access: a valid admin-key session cookie, or a signed-in person whose profile role is admin or teacher. */
 async function requireAdmin(req: BackendRequest): Promise<{ adminId: string | null }> {
   if (hasAdminSession(req.headers["cookie"])) return { adminId: null };
   const user = await verifyStudentToken(bearerToken(req.headers["authorization"]));
-  if (user.role !== "admin") throw new HttpError(403, "Admin access only.");
+  if (user.role !== "admin" && user.role !== "teacher") throw new HttpError(403, "Admin access only.");
   return { adminId: user.userId };
 }
 

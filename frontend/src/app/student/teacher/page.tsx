@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
 import CardDoodle, { type DoodleName } from "@/components/CardDoodle";
 import OfferFrame from "@/components/OfferFrame";
@@ -62,7 +63,7 @@ function RibbonTitle({ text }: { text: string }) {
 }
 
 /* Centered row of teacher tool boxes. Each box uses OfferFrame + GlareHover + CardDoodle + Icon. */
-function TeacherOfferGrid({ items }: { items: ToolCard[] }) {
+function TeacherOfferGrid({ items, basePath }: { items: ToolCard[]; basePath: string }) {
   return (
     <div className="sd-offers tch-offers">
       {items.map((c) => (
@@ -78,7 +79,7 @@ function TeacherOfferGrid({ items }: { items: ToolCard[] }) {
             glareOpacity={0.22}
           >
             <Link
-              href={`/student/teacher/${c.href}`}
+              href={`${basePath}/${c.href}`}
               className={`offer tinted a-${c.tone} has-doodle tch-offer`}
               style={{ width: "100%", height: "100%" }}
             >
@@ -108,6 +109,8 @@ function TeacherOfferGrid({ items }: { items: ToolCard[] }) {
 /* Teacher home: cheerful mascot spotlight ribbon, centered stat boxes, centered glare-hover tool cards,
    and animated classroom insight panels. */
 export default function TeacherHome() {
+  const pathname = usePathname() ?? "";
+  const basePath = pathname.startsWith("/teacher") ? "/teacher" : "/student/teacher";
   const { sel } = useClassChoice();
   const [qotd] = useStored<Record<string, Slot[]>>("boardprep.teacher.qotd", {});
   const [notes] = useStored<Record<string, Item[]>>("boardprep.teacher.announce", {});
@@ -344,10 +347,10 @@ export default function TeacherHome() {
               </div>
             )}
             <div className="tch-pop-actions">
-              <Link href="/student/teacher/doubts" className="pop-btn tch-pop-link" onClick={() => setPulseOpen(false)}>
+              <Link href={`${basePath}/doubts`} className="pop-btn tch-pop-link" onClick={() => setPulseOpen(false)}>
                 Answer doubts ({doubts})
               </Link>
-              <Link href="/student/teacher/reports" className="pop-btn ghost tch-pop-link" onClick={() => setPulseOpen(false)}>
+              <Link href={`${basePath}/reports`} className="pop-btn ghost tch-pop-link" onClick={() => setPulseOpen(false)}>
                 Review weak chapters
               </Link>
             </div>
@@ -381,7 +384,7 @@ export default function TeacherHome() {
           <h2 id="tch-daily-title">Daily classroom</h2>
           <p className="muted">Quick actions for today&apos;s lessons, questions, and student doubts</p>
         </div>
-        <TeacherOfferGrid items={dailyTools} />
+        <TeacherOfferGrid items={dailyTools} basePath={basePath} />
       </section>
 
       {/* Section 2: Engage and manage (4 centered GlareHover + StarBorder cards) */}
@@ -390,7 +393,7 @@ export default function TeacherHome() {
           <h2 id="tch-engage-title">Engage and build</h2>
           <p className="muted">Motivate students with weekly goals, praise, and fresh study material</p>
         </div>
-        <TeacherOfferGrid items={engageTools} />
+        <TeacherOfferGrid items={engageTools} basePath={basePath} />
       </section>
 
       {/* Bottom Insight Panels (matching Student Dashboard Topic Performance & Recommended Revision) */}
@@ -400,7 +403,7 @@ export default function TeacherHome() {
             <CardDoodle name="atom" />
             <div className="sd-card-head tch-card-head">
               <p className="label" id="tch-act-title">Class activity completion</p>
-              <Link href="/student/teacher/reports" className="tch-mini-link">Full report</Link>
+              <Link href={`${basePath}/reports`} className="tch-mini-link">Full report</Link>
             </div>
             <ul className="sd-topics">
               {activityRows.map((a) => (
@@ -427,7 +430,7 @@ export default function TeacherHome() {
             <CardDoodle name="target" />
             <div className="sd-card-head tch-card-head">
               <p className="label" id="tch-weak-title">Chapters needing revision</p>
-              <Link href="/student/teacher/goals" className="tch-mini-link">Set weekly goal</Link>
+              <Link href={`${basePath}/goals`} className="tch-mini-link">Set weekly goal</Link>
             </div>
             {weakChapters.length === 0 ? (
               <p className="muted">No chapters under {REVISION_THRESHOLD}% for this class.</p>
@@ -436,7 +439,7 @@ export default function TeacherHome() {
                 {weakChapters.map((w) => (
                   <li key={w.classId + w.chapter}>
                     <span>
-                      <Link href="/student/teacher/reports">
+                      <Link href={`${basePath}/reports`}>
                         <strong>{w.chapter}</strong>
                       </Link>
                       <span className="tch-class">{className(w.classId)}</span>
@@ -459,13 +462,13 @@ export default function TeacherHome() {
             <CardDoodle name="wave" />
             <div className="sd-card-head tch-card-head">
               <p className="label" id="tch-recent-doubts">Student doubts waiting for you</p>
-              <Link href="/student/teacher/doubts" className="tch-mini-link">Answer all ({filteredDoubts.length})</Link>
+              <Link href={`${basePath}/doubts`} className="tch-mini-link">Answer all ({filteredDoubts.length})</Link>
             </div>
             <ul className="sd-list">
               {filteredDoubts.map((d) => (
                 <li key={d.id}>
                   <span>
-                    <Link href="/student/teacher/doubts">
+                    <Link href={`${basePath}/doubts`}>
                       <strong>{d.student}</strong>: {d.text}
                     </Link>
                     <span className="tch-class">{className(d.classId)}</span>

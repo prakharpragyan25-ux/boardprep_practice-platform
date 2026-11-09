@@ -5,8 +5,6 @@ import { createContext, useContext, useEffect, useState } from "react";
 /*
  * Shared pieces of the teacher dashboard: the sample classes, the "which class" choice that every teacher page follows,
  * and a tiny helper that keeps a teacher's entries in this browser.
- * The classes and numbers are SAMPLE data and the entries never leave this browser: the teacher tables and storage rules are not
- * built yet (see docs/teacher-dashboard-guide.pdf, section 6). Replace this file's data and useStored with API calls later.
  */
 
 export const SUBJECT = "Mathematics";
@@ -56,10 +54,18 @@ export const className = (id: string) => CLASSES.find((c) => c.id === id)?.name 
 export const inSel = (sel: string, id: string) => sel === "all" || sel === id;
 export const scopeText = (sel: string) => (sel === "all" ? "all your classes" : `Class ${className(sel)}`);
 
-/** Keeps a value in this browser. Starts with `init`, loads the saved one after the page appears, saves on every change. */
+/** Keeps a value in this browser. Loads immediately on client and saves on every change. */
 export function useStored<T>(key: string, init: T): [T, (v: T) => void, boolean] {
-  const [value, setValue] = useState<T>(init);
-  const [ready, setReady] = useState(false);
+  const [value, setValue] = useState<T>(() => {
+    if (typeof window === "undefined") return init;
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? (JSON.parse(raw) as T) : init;
+    } catch {
+      return init;
+    }
+  });
+  const [ready] = useState(true);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(key);
@@ -67,7 +73,6 @@ export function useStored<T>(key: string, init: T): [T, (v: T) => void, boolean]
     } catch {
       /* storage can be blocked: start with the default */
     }
-    setReady(true);
   }, [key]);
   const set = (v: T) => {
     setValue(v);

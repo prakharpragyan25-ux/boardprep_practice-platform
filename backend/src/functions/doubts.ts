@@ -19,7 +19,9 @@ export async function handleDoubts(req: BackendRequest): Promise<BackendResponse
       case "DELETE":
         return ok({ doubts: await deleteDoubt(user.userId, body.id) });
       case "PATCH": {
-        if (user.role !== "admin") throw new HttpError(403, "Only a teacher or admin can answer doubts.");
+        if (user.role !== "admin" && user.role !== "teacher") {
+          throw new HttpError(403, "Only a teacher or admin can answer doubts.");
+        }
         const answer = validateAnswer(body.answer);
         if (!answer.ok) return fail(400, answer.error);
         return ok({ doubt: await answerDoubt(user.userId, body.id, answer.value) });

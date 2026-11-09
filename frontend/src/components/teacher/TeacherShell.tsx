@@ -22,10 +22,12 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   const rootRef = useRef<HTMLDivElement>(null);
   useDashboardIntro(rootRef);
 
+  const basePath = pathname.startsWith("/teacher") ? "/teacher" : "/student/teacher";
   const home =
     pathname === "/student/teacher" ||
     pathname === "/teacher" ||
     pathname === "/teacher/dashboard";
+  const isUpload = pathname.endsWith("/upload");
 
   if (session.role !== "teacher" && !session.admin) {
     return (
@@ -49,13 +51,13 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
         <div className="tch-banner-note" role="status">
           <span className="tch-banner-dot" aria-hidden="true" />
           <span>
-            <strong>Preview mode</strong> · Sample class numbers for design preview; changes stay in this browser.
+            <strong>Teacher Mode</strong> · Manage classroom practice, upload class-wide mock tests, and track student progress.
           </span>
         </div>
 
         {!home && (
           <div className="tch-back-wrap">
-            <Link href="/student/teacher" className="tch-back">
+            <Link href={basePath} className="tch-back">
               <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
                 <Icon name="chevron" size={16} />
               </span>
@@ -104,23 +106,25 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
           </div>
         </header>
 
-        <div className="tch-chips" role="group" aria-label="Choose a class">
-          {[
-            { id: "all", name: "All classes", count: allCount },
-            ...CLASSES.map((c) => ({ id: c.id, name: `Class ${c.name}`, count: c.students })),
-          ].map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className="tch-chip"
-              aria-pressed={sel === c.id}
-              onClick={() => setSel(c.id)}
-            >
-              <span>{c.name}</span>
-              <small className="tch-chip-count">{c.count}</small>
-            </button>
-          ))}
-        </div>
+        {!isUpload && (
+          <div className="tch-chips" role="group" aria-label="Choose a class">
+            {[
+              { id: "all", name: "All classes", count: allCount },
+              ...CLASSES.map((c) => ({ id: c.id, name: `Class ${c.name}`, count: c.students })),
+            ].map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className="tch-chip"
+                aria-pressed={sel === c.id}
+                onClick={() => setSel(c.id)}
+              >
+                <span>{c.name}</span>
+                <small className="tch-chip-count">{c.count}</small>
+              </button>
+            ))}
+          </div>
+        )}
 
         {children}
       </div>

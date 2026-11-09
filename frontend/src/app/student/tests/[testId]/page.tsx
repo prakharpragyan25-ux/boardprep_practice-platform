@@ -4,24 +4,42 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import TestRunner from "@/components/TestRunner";
-import { testById as sampleTestById } from "@/data/content";
-import { fetchMockById } from "@/lib/mocks";
+import { fetchMockById, getInitialMockById } from "@/lib/mocks";
 import type { Test } from "@/lib/types";
 
 export default function TestPage() {
   const testId = useParams<{ testId: string }>()?.testId ?? "";
-  const [test, setTest] = useState<Test | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [test, setTest] = useState<Test | null>(() =>
+    testId ? getInitialMockById(testId) : null
+  );
+  const [loading, setLoading] = useState<boolean>(() =>
+    testId ? getInitialMockById(testId) === null : false
+  );
 
   useEffect(() => {
-    if (!testId) return;
+    if (!testId) {
+      setLoading(false);
+      return;
+    }
+    const initial = getInitialMockById(testId);
+    if (initial) {
+      setTest(initial);
+      setLoading(false);
+    }
+    let active = true;
     fetchMockById(testId)
-      .then((t) => setTest(t))
-      .catch(() => {
-        const sample = sampleTestById(testId);
-        setTest(sample ?? null);
+      .then((t) => {
+        if (active) setTest(t);
       })
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (active && !initial) setTest(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [testId]);
 
   if (loading) {

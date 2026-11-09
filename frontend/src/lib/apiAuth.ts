@@ -4,8 +4,12 @@ import { supabase } from "./supabase";
 export async function getAccessToken(): Promise<string | null> {
   if (!authIsLive) return null;
   try {
-    const { data } = await supabase().auth.getSession();
-    return data.session?.access_token ?? null;
+    const result = await Promise.race([
+      supabase().auth.getSession(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+    ]);
+    if (!result) return null;
+    return result.data.session?.access_token ?? null;
   } catch {
     return null;
   }
@@ -24,6 +28,8 @@ export async function apiCall<T>(
 ): Promise<T | null> {
   let res: Response;
   try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
     res = await fetch(path, {
       method: init.method ?? "GET",
       headers: {
@@ -31,7 +37,9 @@ export async function apiCall<T>(
         ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      signal: controller.signal,
     });
+    clearTimeout(timer);
   } catch {
     return null; // Offline or unreachable
   }

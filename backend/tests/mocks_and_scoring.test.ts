@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  evaluateSubjectiveHeuristic,
   matchesKeywords,
   scoreAttemptPure,
   scoreQuestionPure,
+  validateCreateMockInput,
   validateSubmissionInput,
   type AnswerKeyRecord,
 } from "../src/services/mockService";
@@ -109,6 +111,125 @@ test("Short-answer keyword matching and full attempt topic breakdown", () => {
   assert.equal(result.incorrect, 0);
   assert.equal(result.unanswered, 0);
   assert.equal(result.topics.length, 2);
+});
+
+test("Subjective evaluation awards partial marks for partially correct answers", () => {
+  const reference =
+    "Light must travel from a denser medium to a rarer medium and the angle of incidence must be greater than the critical angle.";
+  const keywords = ["denser medium", "rarer medium", "critical angle"];
+
+  const full = evaluateSubjectiveHeuristic(
+    "Light travels from a denser medium to a rarer medium with angle of incidence greater than the critical angle.",
+    reference,
+    keywords,
+    2
+  );
+  assert.equal(full.earnedMarks, 2);
+  assert.equal(full.correct, true);
+
+  const partial = evaluateSubjectiveHeuristic(
+    "Light travels from a denser medium to a rarer medium.",
+    reference,
+    keywords,
+    2
+  );
+  assert.equal(partial.earnedMarks > 0 && partial.earnedMarks < 2, true);
+  assert.equal(partial.partial, true);
+
+  const wrong = evaluateSubjectiveHeuristic(
+    "Sound waves require a medium to travel.",
+    reference,
+    keywords,
+    2
+  );
+  assert.equal(wrong.earnedMarks, 0);
+});
+
+test("validateCreateMockInput enforces class without section, 1-30 mins, 1-15 questions, and 2-4 MCQ options", () => {
+  // Reject section option
+  assert.equal(
+    validateCreateMockInput({
+      title: "Test 1",
+      classLevel: 10,
+      section: "A",
+      durationMinutes: 15,
+      questions: [{ type: "mcq", text: "Q1?", options: ["A", "B"], correctOptionIndex: 0 }],
+    }).ok,
+    false
+  );
+
+  // Reject duration > 30 mins
+  assert.equal(
+    validateCreateMockInput({
+      title: "Test 1",
+      classLevel: 10,
+      durationMinutes: 35,
+      questions: [{ type: "mcq", text: "Q1?", options: ["A", "B"], correctOptionIndex: 0 }],
+    }).ok,
+    false
+  );
+
+  // Reject MCQ with < 2 or > 4 options
+  assert.equal(
+    validateCreateMockInput({
+      title: "Test 1",
+      classLevel: 10,
+      durationMinutes: 20,
+      questions: [{ type: "mcq", text: "Q1?", options: ["Only 1"], correctOptionIndex: 0 }],
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateCreateMockInput({
+      title: "Test 1",
+      classLevel: 10,
+      durationMinutes: 20,
+      questions: [
+        { type: "mcq", text: "Q1?", options: ["1", "2", "3", "4", "5"], correctOptionIndex: 0 },
+      ],
+    }).ok,
+    false
+  );
+
+  // Reject > 15 questions
+  const sixteenQuestions = Array.from({ length: 16 }, (_, i) => ({
+    type: "mcq",
+    text: `Question ${i + 1}?`,
+    options: ["Yes", "No"],
+    correctOptionIndex: 0,
+  }));
+  assert.equal(
+    validateCreateMockInput({
+      title: "Too many questions",
+      classLevel: 12,
+      durationMinutes: 30,
+      questions: sixteenQuestions,
+    }).ok,
+    false
+  );
+
+  // Accept valid mixed MCQ (2-4 options) and Subjective mock test
+  const valid = validateCreateMockInput({
+    title: "Class 10 Mixed Mock",
+    classLevel: 10,
+    durationMinutes: 30,
+    questions: [
+      {
+        type: "mcq",
+        text: "Is 2 prime?",
+        marks: 1,
+        options: ["Yes", "No"],
+        correctOptionIndex: 0,
+      },
+      {
+        type: "subjective",
+        text: "Define Ohm's law.",
+        marks: 2,
+        sampleAnswer: "Potential difference is directly proportional to current at constant temperature.",
+      },
+    ],
+  });
+  assert.equal(valid.ok, true);
 });
 
 test("validateSubmissionInput validates test UUID and answers map", () => {

@@ -58,9 +58,11 @@ BEGIN
             v_unanswered_count := v_unanswered_count + 1;
         ELSE
             IF v_q.type = 'mcq' THEN
-                -- Check if student's selected option index matches the answer key
-                IF v_ans.correct_option_index IS NOT NULL 
-                   AND v_student_ans = (v_q.options->>v_ans.correct_option_index) THEN
+                -- Check if student's selected option index or option text matches the answer key
+                IF v_ans.correct_option_index IS NOT NULL AND (
+                    v_student_ans = v_ans.correct_option_index::text
+                    OR v_student_ans = (v_q.options->>v_ans.correct_option_index)
+                ) THEN
                     v_is_correct := true;
                     v_earned_marks := v_q.marks;
                     v_correct_count := v_correct_count + 1;
@@ -68,25 +70,36 @@ BEGIN
                     v_incorrect_count := v_incorrect_count + 1;
                 END IF;
             ELSIF v_q.type = 'short-answer' THEN
-                -- Keyword matching logic: checks if student answer includes required keywords
+                -- Proportional keyword & reference answer matching
                 DECLARE
                     v_kw TEXT;
-                    v_all_matched BOOLEAN := true;
+                    v_kw_total INTEGER := 0;
+                    v_kw_hits INTEGER := 0;
+                    v_ratio NUMERIC(5, 2) := 0;
                 BEGIN
-                    IF jsonb_array_length(COALESCE(v_ans.keywords, '[]'::jsonb)) > 0 THEN
+                    IF LOWER(TRIM(COALESCE(v_ans.sample_answer, ''))) <> ''
+                       AND POSITION(LOWER(TRIM(v_ans.sample_answer)) IN LOWER(v_student_ans)) > 0 THEN
+                        v_ratio := 1.0;
+                    ELSIF jsonb_array_length(COALESCE(v_ans.keywords, '[]'::jsonb)) > 0 THEN
+                        v_kw_total := jsonb_array_length(v_ans.keywords);
                         FOR v_kw IN SELECT jsonb_array_elements_text(v_ans.keywords) LOOP
-                            IF POSITION(LOWER(TRIM(v_kw)) IN LOWER(v_student_ans)) = 0 THEN
-                                v_all_matched := false;
-                                EXIT;
+                            IF POSITION(LOWER(TRIM(v_kw)) IN LOWER(v_student_ans)) > 0 THEN
+                                v_kw_hits := v_kw_hits + 1;
                             END IF;
                         END LOOP;
-                    ELSE
-                        v_all_matched := false;
+                        v_ratio := v_kw_hits::numeric / GREATEST(v_kw_total, 1);
                     END IF;
 
-                    IF v_all_matched THEN
+                    IF v_ratio >= 0.8 THEN
                         v_is_correct := true;
                         v_earned_marks := v_q.marks;
+                        v_correct_count := v_correct_count + 1;
+                    ELSIF v_ratio >= 0.25 THEN
+                        v_is_correct := true;
+                        v_earned_marks := ROUND((v_ratio * v_q.marks) * 2) / 2.0;
+                        IF v_earned_marks <= 0 THEN
+                            v_earned_marks := 0.5;
+                        END IF;
                         v_correct_count := v_correct_count + 1;
                     ELSE
                         v_incorrect_count := v_incorrect_count + 1;

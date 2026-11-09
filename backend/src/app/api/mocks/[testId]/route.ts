@@ -10,3 +10,11 @@ export async function GET(
   const { testId } = await context.params;
   return toNextResponse(await handleMockById(await toBackendRequest(req), testId));
 }
+
+export async function DELETE(
+  req: Request,
+  context: { params: Promise<{ testId: string }> }
+) {
+  const { testId } = await context.params;
+  return toNextResponse(await handleMockById(await toBackendRequest(req), testId));
+}

@@ -37,6 +37,21 @@ const regNoPattern = /^[A-Za-z0-9][A-Za-z0-9\-/ ]{2,19}$/;
 type Result = { ok: true } | { ok: false; error: string };
 export type SignInResult = { ok: true; direct?: boolean } | { ok: false; error: string; field?: "email" | "regNo" };
 
+function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    Promise.resolve(promise)
+      .then((val) => {
+        clearTimeout(timer);
+        resolve(val);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        resolve(null);
+      });
+  });
+}
+
 function saveSession(session: AppSession): Result {
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -246,6 +261,7 @@ async function loadSession(userId: string, email: string): Promise<AppSession | 
 
 // ---------------------------------------------------------------- who is signed in
 export function getSession(): AppSession | null {
+  if (typeof window === "undefined") return null;
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     return raw ? (JSON.parse(raw) as AppSession) : null;
@@ -263,11 +279,14 @@ export async function refreshSession(): Promise<AppSession | null> {
   if (keyed?.userId === ADMIN_KEY_USER) {
     // the admin key session lives in an HttpOnly cookie, so only the server can say whether it is still valid
     try {
-      const res = await fetch("/api/admin/login", { cache: "no-store" });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3000);
+      const res = await fetch("/api/admin/login", { cache: "no-store", signal: controller.signal });
+      clearTimeout(timer);
       const json = (await res.json()) as { admin?: boolean };
       if (json.admin) return keyed.section ? keyed : { ...keyed, section: "A" };
     } catch {
-      /* fall through: treat as signed out */
+      return keyed.section ? keyed : { ...keyed, section: "A" };
     }
     clearLocal();
     return null;
@@ -284,18 +303,23 @@ export async function refreshSession(): Promise<AppSession | null> {
   if (LOCAL_SHORTCUT && local && local.userId === "admin") {
     return local.section ? local : { ...local, section: "A" };
   }
-  const { data } = await supabase().auth.getSession();
-  const user = data.session?.user;
+  const cached = getSession();
+  const authRes = await withTimeout(supabase().auth.getSession(), 3000);
+  if (!authRes) {
+    // If Supabase auth check timed out, fall back to cached session so UI never hangs
+    return cached;
+  }
+  const user = authRes.data.session?.user;
   if (!user) {
+    if (cached) return cached;
     clearLocal();
     return null;
   }
-  const cached = getSession();
   if (cached && cached.userId === user.id && (cached.section !== undefined || cached.subject !== undefined)) {
     return cached;
   }
-  const session = await loadSession(user.id, user.email ?? "");
-  if (!session) return null;
+  const session = await withTimeout(loadSession(user.id, user.email ?? ""), 3000);
+  if (!session) return cached;
   saveSession(session);
   return session;
 }
