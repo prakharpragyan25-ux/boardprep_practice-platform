@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSession } from "@/components/session";
 import { loadAttempts } from "@/lib/store";
 import { testById } from "@/data/content";
+import { findTestTitleById } from "@/lib/mocks";
 import type { Attempt } from "@/lib/types";
 
 export default function ResultsListPage() {
@@ -34,24 +35,27 @@ export default function ResultsListPage() {
         </div>
       ) : (
         <ul className="card">
-          {attempts.map((a) => (
-            <li key={a.id} className="list-row" style={{ alignItems: "center" }}>
-              <span>
-                <Link href={`/student/results/${a.id}`} style={{ fontWeight: 600 }}>
-                  {testById(a.testId)?.title ?? a.testId}
-                </Link>
-                <br />
-                <span className="muted">{new Date(a.submittedAt).toLocaleString()}</span>
-              </span>
-              <span style={{ textAlign: "right" }}>
-                <strong style={{ color: "var(--ink)" }}>
-                  {a.result.earned} of {a.result.total}
-                </strong>
-                <br />
-                <span className="muted">{a.result.percentage} percent</span>
-              </span>
-            </li>
-          ))}
+          {attempts.map((a) => {
+            const title = a.testTitle ?? findTestTitleById(a.testId) ?? testById(a.testId)?.title ?? a.testId;
+            return (
+              <li key={a.id} className="list-row" style={{ alignItems: "center" }}>
+                <span>
+                  <Link href={`/student/results/${a.id}`} style={{ fontWeight: 600 }}>
+                    {title}
+                  </Link>
+                  <br />
+                  <span className="muted">{new Date(a.submittedAt).toLocaleString()}</span>
+                </span>
+                <span style={{ textAlign: "right" }}>
+                  <strong style={{ color: "var(--ink)" }}>
+                    {a.result.earned} of {a.result.total}
+                  </strong>
+                  <br />
+                  <span className="muted">{a.result.percentage} percent</span>
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

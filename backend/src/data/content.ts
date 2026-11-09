@@ -389,5 +389,10 @@ export const testById = (id: string) => tests.find((t) => t.id === id);
 export const subjectById = (id: string) => subjects.find((s) => s.id === id);
 export const chapterName = (chapterId: string) =>
   subjects.flatMap((s) => s.chapters).find((c) => c.id === chapterId)?.name ?? chapterId;
-export const testMarks = (test: Test) =>
-  test.questionIds.reduce((sum, id) => sum + (questionById(id)?.marks ?? 0), 0);
+export const testMarks = (test: Test) => {
+  if (typeof test.totalMarks === "number" && test.totalMarks > 0) return test.totalMarks;
+  if (test.questions && test.questions.length > 0) {
+    return test.questions.reduce((sum, q) => sum + (q.marks ?? 0), 0);
+  }
+  return test.questionIds.reduce((sum, id) => sum + (questionById(id)?.marks ?? 0), 0);
+};

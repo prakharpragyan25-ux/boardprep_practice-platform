@@ -7,7 +7,7 @@ import { questionById, subjectById, testMarks } from "@/data/content";
 import { scoreAttempt } from "@/lib/scoring";
 import { saveAttempt } from "@/lib/store";
 import { clearProgress, loadProgress, saveProgress } from "@/lib/progress";
-import { submitMockTest } from "@/lib/mocks";
+import { getLocalCustomMockById, submitMockTest } from "@/lib/mocks";
 import type { Question, Test } from "@/lib/types";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -16,11 +16,14 @@ const clock = (s: number) => `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
 export default function TestRunner({ test }: { test: Test }) {
   const router = useRouter();
   const session = useSession();
-  const qs = (test.questions && test.questions.length > 0)
-    ? test.questions
-    : test.questionIds.map(questionById).filter((q): q is Question => Boolean(q));
+  const localCustom = getLocalCustomMockById(test.id);
+  const qs =
+    test.questions && test.questions.length > 0
+      ? test.questions
+      : localCustom?.fullQuestions ??
+        test.questionIds.map(questionById).filter((q): q is Question => Boolean(q));
 
-  const [phase, setPhase] = useState<"loading" | "intro" | "running">("loading");
+  const [phase, setPhase] = useState<"intro" | "running">("intro");
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [review, setReview] = useState<Set<string>>(new Set());
@@ -36,17 +39,17 @@ export default function TestRunner({ test }: { test: Test }) {
 
   useEffect(() => {
     const saved = loadProgress(session.userId);
-    if (saved && saved.testId === test.id) {
+    if (saved && saved.testId === test.id && saved.endsAt > Date.now()) {
       setAnswers(saved.answers);
       setReview(new Set(saved.review));
-      setIndex(Math.min(saved.index, test.questionIds.length - 1));
+      setIndex(Math.max(0, Math.min(saved.index, Math.max(0, qs.length - 1))));
       setEndsAt(saved.endsAt);
       setNow(Date.now());
       setPhase("running");
     } else {
       setPhase("intro");
     }
-  }, [session.userId, test.id, test.questionIds.length]);
+  }, [session.userId, test.id, qs.length]);
 
   const submit = useCallback(async () => {
     if (done.current || submitting) return;
@@ -56,15 +59,19 @@ export default function TestRunner({ test }: { test: Test }) {
     try {
       const attempt = await submitMockTest(test.id, answersRef.current);
       done.current = true;
-      saveAttempt(session.userId, attempt);
+      saveAttempt(session.userId, {
+        ...attempt,
+        testTitle: attempt.testTitle ?? test.title,
+        classLevel: attempt.classLevel ?? test.classLevel,
+      });
       clearProgress(session.userId);
       router.replace(`/student/results/${attempt.id}`);
     } catch (err: any) {
       console.error("Submission failed:", err);
       setSubmitting(false);
-      setSubmitError(err.message || "Failed to submit test to the database.");
+      setSubmitError(err.message || "Failed to submit test to the server.");
     }
-  }, [router, session.userId, test.id, submitting]);
+  }, [router, session.userId, test.id, test.title, test.classLevel, submitting]);
 
   useEffect(() => {
     if (phase !== "running") return;
@@ -88,22 +95,30 @@ export default function TestRunner({ test }: { test: Test }) {
   }
 
   const subject = test.subjectName ?? subjectById(test.subjectId)?.name;
-
-  if (phase === "loading") {
-    return <div className="skeleton" style={{ height: 240 }} aria-busy="true" />;
-  }
+  const mcqCount = qs.filter((q) => q.type === "mcq").length;
+  const subjCount = qs.filter((q) => q.type === "short-answer").length;
 
   if (phase === "intro") {
     return (
       <div className="card" style={{ maxWidth: 560 }}>
         <p className="label">
-          Class {test.classLevel}, {subject}
+          Class {test.classLevel} (All sections), {subject}
         </p>
         <h1 style={{ fontSize: "1.8rem" }}>{test.title}</h1>
         <ul style={{ margin: "1rem 0" }}>
-          <li>{qs.length} questions</li>
+          <li>
+            {qs.length} {qs.length === 1 ? "question" : "questions"}
+            {mcqCount > 0 && subjCount > 0
+              ? ` (${mcqCount} MCQ, ${subjCount} Subjective)`
+              : subjCount > 0
+              ? ` (${subjCount} Subjective)`
+              : ` (${mcqCount} MCQ)`}
+          </li>
           <li>{test.totalMarks ?? testMarks(test)} marks total</li>
           <li>{test.durationMinutes} minutes timer</li>
+          {subjCount > 0 && (
+            <li>Subjective answers are analyzed by AI and awarded marks based on accuracy</li>
+          )}
         </ul>
         <button className="btn btn-primary" onClick={start}>
           Start test
@@ -128,11 +143,14 @@ export default function TestRunner({ test }: { test: Test }) {
             <button
               className="btn btn-ghost"
               onClick={() => {
-                const result = scoreAttempt(qs, answersRef.current);
+                const scoringQs = localCustom?.fullQuestions ?? qs;
+                const result = scoreAttempt(scoringQs, answersRef.current);
                 const id = `a${Date.now()}`;
                 saveAttempt(session.userId, {
                   id,
                   testId: test.id,
+                  testTitle: test.title,
+                  classLevel: test.classLevel,
                   answers: answersRef.current,
                   result,
                   submittedAt: new Date().toISOString(),
@@ -141,21 +159,31 @@ export default function TestRunner({ test }: { test: Test }) {
                 router.replace(`/student/results/${id}`);
               }}
             >
-              Save locally instead
+              Evaluate &amp; save locally
             </button>
           </div>
         </div>
       )}
 
       <div className="row-between card" style={{ padding: "0.75rem 1rem" }}>
-        <span>Question {index + 1} of {qs.length}</span>
+        <span>
+          Question {index + 1} of {qs.length}
+        </span>
         <strong>{clock(remaining)}</strong>
       </div>
 
       {q && (
         <div className="card">
+          <div className="row-between" style={{ marginBottom: "0.5rem", fontSize: "0.85rem" }}>
+            <span className="muted">
+              {q.type === "short-answer" ? "Subjective Question (AI Evaluated)" : "Multiple Choice (MCQ)"}
+            </span>
+            <strong>
+              {q.marks} {q.marks === 1 ? "mark" : "marks"}
+            </strong>
+          </div>
           <p style={{ fontSize: "1.1rem", fontWeight: 500 }}>{q.text}</p>
-          {q.options && q.options.length > 0 && (
+          {q.type === "mcq" && q.options && q.options.length > 0 && (
             <div className="stack" style={{ gap: "0.5rem", marginTop: "1rem" }}>
               {q.options.map((opt: string, optIdx: number) => (
                 <label key={optIdx} className="row" style={{ gap: "0.5rem", cursor: "pointer" }}>
@@ -171,14 +199,19 @@ export default function TestRunner({ test }: { test: Test }) {
             </div>
           )}
           {q.type === "short-answer" && (
-            <textarea
-              className="input"
-              rows={4}
-              style={{ width: "100%", marginTop: "1rem" }}
-              placeholder="Type your answer here..."
-              value={answers[q.id] ?? ""}
-              onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}
-            />
+            <div style={{ marginTop: "1rem" }}>
+              <textarea
+                className="input"
+                rows={4}
+                style={{ width: "100%" }}
+                placeholder="Type your subjective answer here..."
+                value={answers[q.id] ?? ""}
+                onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}
+              />
+              <small className="muted" style={{ display: "block", marginTop: "0.35rem" }}>
+                AI will analyze how much of your answer is correct compared to the teacher&apos;s answer and award marks out of {q.marks}.
+              </small>
+            </div>
           )}
         </div>
       )}
@@ -204,7 +237,7 @@ export default function TestRunner({ test }: { test: Test }) {
             disabled={submitting}
             onClick={() => setConfirming(true)}
           >
-            {submitting ? "Submitting..." : "Submit test"}
+            {submitting ? "Evaluating & Submitting..." : "Submit test"}
           </button>
         )}
       </div>
@@ -213,10 +246,12 @@ export default function TestRunner({ test }: { test: Test }) {
         <div className="modal-wrap" role="dialog" aria-modal="true">
           <div className="card" style={{ maxWidth: 440 }}>
             <h2>Submit this test?</h2>
-            <p className="muted">You have answered {Object.keys(answers).length} of {qs.length} questions.</p>
+            <p className="muted">
+              You have answered {Object.values(answers).filter((v) => v && v.trim() !== "").length} of {qs.length} questions.
+            </p>
             <div className="row" style={{ gap: "0.5rem", marginTop: "1rem" }}>
               <button className="btn btn-primary" onClick={submit} disabled={submitting}>
-                {submitting ? "Submitting..." : "Yes, submit"}
+                {submitting ? "Evaluating with AI..." : "Yes, submit"}
               </button>
               <button className="btn btn-ghost" onClick={() => setConfirming(false)} disabled={submitting}>
                 Cancel

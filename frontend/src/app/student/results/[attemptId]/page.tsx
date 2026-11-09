@@ -8,6 +8,7 @@ import MissionBanner from "@/components/MissionBanner";
 import { getAttempt } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
 import { questionById, testById } from "@/data/content";
+import { findTestTitleById } from "@/lib/mocks";
 import type { Attempt } from "@/lib/types";
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
@@ -38,6 +39,7 @@ export default function ResultPage() {
 
   const { result } = attempt;
   const test = testById(attempt.testId);
+  const title = attempt.testTitle ?? findTestTitleById(attempt.testId) ?? test?.title ?? "Mock Test";
   const weak = result.topics.filter((t) => t.percentage < REVISION_THRESHOLD);
   const hasShort = result.items.some((i) => i.simulated);
 
@@ -45,7 +47,7 @@ export default function ResultPage() {
     <div className="stack">
       <div>
         <p className="label">Result</p>
-        <h1 style={{ fontSize: "1.8rem" }}>{test?.title ?? "Test"}</h1>
+        <h1 style={{ fontSize: "1.8rem" }}>{title}</h1>
       </div>
 
       <MissionBanner percentage={result.percentage} />
@@ -62,7 +64,7 @@ export default function ResultPage() {
           <h2 style={{ marginBottom: 0 }}>{result.percentage} percent</h2>
         </div>
         <div>
-          <p className="label">Correct</p>
+          <p className="label">Correct / Partial</p>
           <h2 style={{ marginBottom: 0 }}>{result.correct}</h2>
         </div>
         <div>
@@ -116,33 +118,64 @@ export default function ResultPage() {
         <p className="label">Question review</p>
         {hasShort && (
           <p className="notice" style={{ marginBottom: "0.75rem" }}>
-            Simulated evaluation. Short answers are checked by a keyword match. This is not real AI assessment and may
-            not judge the quality of your answer.
+            AI Subjective Evaluation: Subjective answers are analyzed against the teacher&apos;s reference answer and awarded marks according to how much of your answer is correct.
           </p>
         )}
         <ul className="stack">
           {result.items.map((item, i) => {
             const q = questionById(item.questionId);
+            const qText = item.text ?? q?.text ?? `Question ${i + 1}`;
+            const explanation = item.explanation ?? q?.explanation;
+            const isPartial = Boolean(item.partial || (item.earned > 0 && item.earned < item.marks));
+            const isFull = item.earned >= item.marks && item.marks > 0;
+
             return (
-              <li key={item.questionId} style={{ borderTop: i ? "1px solid var(--line)" : 0, paddingTop: i ? "1rem" : 0 }}>
+              <li
+                key={item.questionId}
+                style={{ borderTop: i ? "1px solid var(--line)" : 0, paddingTop: i ? "1rem" : 0 }}
+              >
                 <div className="row-between">
                   <span className="muted">
-                    Question {i + 1}, {item.marks} {item.marks === 1 ? "mark" : "marks"}
+                    Question {i + 1} ({item.simulated ? "Subjective" : "MCQ"}), {item.marks}{" "}
+                    {item.marks === 1 ? "mark" : "marks"}
                   </span>
                   <strong
-                    style={{ color: !item.answered ? "var(--ink-muted)" : item.correct ? "var(--emerald)" : "var(--copper)" }}
+                    style={{
+                      color: !item.answered
+                        ? "var(--ink-muted)"
+                        : isFull
+                        ? "var(--emerald)"
+                        : isPartial
+                        ? "var(--yellow)"
+                        : "var(--copper)",
+                    }}
                   >
-                    {!item.answered ? "Not answered" : item.correct ? `Correct, +${item.earned}` : "Wrong, 0"}
+                    {!item.answered
+                      ? "Not answered (0)"
+                      : isFull
+                      ? `Correct, +${item.earned} / ${item.marks}`
+                      : isPartial
+                      ? `Partially correct, +${item.earned} / ${item.marks}`
+                      : `Wrong, 0 / ${item.marks}`}
                   </strong>
                 </div>
-                <p style={{ color: "var(--ink)", margin: "0.3rem 0" }}>{q?.text}</p>
-                {item.answered && !item.correct && (
-                  <p style={{ margin: 0 }}>Your answer: {item.given}</p>
+                <p style={{ color: "var(--ink)", margin: "0.3rem 0" }}>{qText}</p>
+                {item.answered && (
+                  <p style={{ margin: "0.2rem 0" }}>
+                    <strong style={{ color: "var(--ink)" }}>Your answer:</strong> {item.given}
+                  </p>
                 )}
-                <p style={{ margin: 0 }}>
-                  <strong style={{ color: "var(--ink)" }}>Correct answer:</strong> {item.expected}
+                <p style={{ margin: "0.2rem 0" }}>
+                  <strong style={{ color: "var(--ink)" }}>
+                    {item.simulated ? "Teacher's reference answer:" : "Correct answer:"}
+                  </strong>{" "}
+                  {item.expected}
                 </p>
-                {q?.explanation && <p className="muted" style={{ margin: "0.2rem 0 0" }}>{q.explanation}</p>}
+                {explanation && (
+                  <p className="muted" style={{ margin: "0.25rem 0 0" }}>
+                    {explanation}
+                  </p>
+                )}
               </li>
             );
           })}

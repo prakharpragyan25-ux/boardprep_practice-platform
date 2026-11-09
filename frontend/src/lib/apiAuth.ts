@@ -1,25 +1,31 @@
 import { authIsLive } from "./auth";
 import { supabase } from "./supabase";
+// If getSession is imported from a session module, ensure it's included:
+// import { getSession } from "./session";
 
 export async function getAccessToken(): Promise<string | null> {
-  const session = getSession();
+  // 1. Check for mock/dev/admin/teacher session roles first (from main)
+  const session = typeof getSession === "function" ? getSession() : null;
   if (session?.admin || session?.userId === "admin" || session?.userId === "admin-key") {
     return "admin";
   }
   if (session?.role === "teacher") {
     return "teacher";
   }
-  if (authIsLive) {
-    try {
-      const { data } = await supabase().auth.getSession();
-      if (data.session?.access_token) {
-        return data.session.access_token;
-      }
-    } catch {
-      // ignore
-    }
+
+  // 2. Fall back to live Supabase session with timeout safety (from teacher/mock)
+  if (!authIsLive) return null;
+  
+  try {
+    const result = await Promise.race([
+      supabase().auth.getSession(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+    ]);
+    if (!result) return null;
+    return result.data.session?.access_token ?? null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 export class ApiError extends Error {
@@ -36,6 +42,8 @@ export async function apiCall<T>(
   const effectiveToken = token ?? (await getAccessToken());
   let res: Response;
   try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
     res = await fetch(path, {
       method: init.method ?? "GET",
       credentials: "same-origin",
@@ -44,7 +52,9 @@ export async function apiCall<T>(
         ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      signal: controller.signal,
     });
+    clearTimeout(timer);
   } catch {
     return null; // Offline or unreachable
   }

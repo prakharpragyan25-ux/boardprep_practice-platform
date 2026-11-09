@@ -28,7 +28,12 @@ export const backendSupabaseConfigured: boolean = Boolean(
   process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-export type VerifiedUser = { userId: string; classLevel?: number; role: "student" | "admin" };
+export type VerifiedUser = {
+  userId: string;
+  classLevel?: number;
+  role: "student" | "teacher" | "admin";
+  subject?: string;
+};
 
 /** Pulls the token out of an `Authorization: Bearer <token>` header. */
 export function bearerToken(header: string | null | undefined): string | null {
@@ -36,7 +41,7 @@ export function bearerToken(header: string | null | undefined): string | null {
   return match ? match[1] : null;
 }
 
-/** Verifies a JWT from a student, teacher or admin, and looks up their profile row. Throws HttpError(401) on invalid tokens. */
+/** Verifies a JWT from a student, teacher, or admin, and looks up their profile row. Throws HttpError(401) on invalid tokens. */
 export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUser> {
   if (!jwt) throw new HttpError(401, "Sign in to use this feature.");
 
@@ -61,16 +66,31 @@ export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUs
   if (authError || !authUser.user) {
     throw new HttpError(401, "Your sign-in has expired. Please sign in again.");
   }
-  const { data: profile, error: profileError } = await client
+  let { data: profile, error: profileError } = await client
     .from("profiles")
-    .select("role, class_level")
+    .select("role, class_level, subject")
     .eq("id", authUser.user.id)
     .maybeSingle();
-  if (profileError) throw profileError;
+
+  if (profileError) {
+    const fallback = await client
+      .from("profiles")
+      .select("role, class_level")
+      .eq("id", authUser.user.id)
+      .maybeSingle();
+    if (fallback.error) throw fallback.error;
+    profile = fallback.data ? { ...fallback.data, subject: null } : null;
+  }
+
+  const rawRole = profile?.role;
+  const role: "student" | "teacher" | "admin" =
+    rawRole === "teacher" || rawRole === "admin" ? rawRole : "student";
+
   return {
     userId: authUser.user.id,
     classLevel: profile?.class_level ?? undefined,
-    role: (profile?.role as "student" | "teacher" | "admin") ?? "student",
+    role,
+    subject: profile?.subject ? String(profile.subject) : undefined,
   };
 }
 

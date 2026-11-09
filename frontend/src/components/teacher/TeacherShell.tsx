@@ -14,7 +14,7 @@ import { useDashboardIntro } from "@/components/useDashboardIntro";
 import { CLASSES, ClassChoiceProvider, SUBJECT, inSel, scopeText, useStored } from "@/components/teacher/teacher";
 
 /* Shared frame for every teacher page: supports both /student/teacher and /teacher routes,
-   with cheerful student-dashboard header, StatOrbs, and centered class chips. */
+    with cheerful student-dashboard header, StatOrbs, and centered class chips. */
 export default function TeacherShell({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const pathname = usePathname() ?? "";
@@ -26,6 +26,7 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
     pathname === "/student/teacher" ||
     pathname === "/teacher" ||
     pathname === "/teacher/dashboard";
+  const isUpload = pathname.endsWith("/upload");
 
   const teacherHubHref = pathname.startsWith("/teacher") ? "/teacher/dashboard" : "/student/teacher";
 
@@ -48,7 +49,11 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   return (
     <ClassChoiceProvider value={{ sel, setSel }}>
       <div className="stack sd tch" ref={rootRef}>
-        <div className="tch-banner-note" role="status" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+        <div 
+          className="tch-banner-note" 
+          role="status" 
+          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}
+        >
           <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
             <span className="tch-banner-dot" aria-hidden="true" />
             <span>
@@ -111,23 +116,25 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
           </div>
         </header>
 
-        <div className="tch-chips" role="group" aria-label="Choose a class">
-          {[
-            { id: "all", name: "All classes", count: allCount },
-            ...CLASSES.map((c) => ({ id: c.id, name: `Class ${c.name}`, count: c.students })),
-          ].map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className="tch-chip"
-              aria-pressed={sel === c.id}
-              onClick={() => setSel(c.id)}
-            >
-              <span>{c.name}</span>
-              <small className="tch-chip-count">{c.count}</small>
-            </button>
-          ))}
-        </div>
+        {!isUpload && (
+          <div className="tch-chips" role="group" aria-label="Choose a class">
+            {[
+              { id: "all", name: "All classes", count: allCount },
+              ...CLASSES.map((c) => ({ id: c.id, name: `Class ${c.name}`, count: c.students })),
+            ].map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className="tch-chip"
+                aria-pressed={sel === c.id}
+                onClick={() => setSel(c.id)}
+              >
+                <span>{c.name}</span>
+                <small className="tch-chip-count">{c.count}</small>
+              </button>
+            ))}
+          </div>
+        )}
 
         {children}
       </div>

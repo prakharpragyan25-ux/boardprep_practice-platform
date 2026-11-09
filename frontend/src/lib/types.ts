@@ -28,7 +28,7 @@ export type Question = {
   marks: number;
   options?: string[];
   correctOptionIndex?: number;
-  /** Short answers: all of these words or phrases must appear (simulated check). */
+  /** Short answers: key words or phrases extracted from the reference answer. */
   keywords?: string[];
   sampleAnswer?: string;
   explanation?: string;
@@ -56,6 +56,8 @@ export type Test = {
   questionIds: string[];
   totalMarks?: number;
   questions?: Question[];
+  isCustom?: boolean;
+  createdAt?: string;
 };
 
 export type QuestionResult = {
@@ -65,11 +67,13 @@ export type QuestionResult = {
   chapterName?: string;
   answered: boolean;
   correct: boolean;
+  partial?: boolean;
   earned: number;
   marks: number;
   given: string;
   expected: string;
   explanation?: string;
+  aiFeedback?: string;
   simulated: boolean;
 };
 
@@ -95,6 +99,8 @@ export type ScoreResult = {
 export type Attempt = {
   id: string;
   testId: string;
+  testTitle?: string;
+  classLevel?: 10 | 12;
   answers: Record<string, string>;
   result: ScoreResult;
   submittedAt: string;
