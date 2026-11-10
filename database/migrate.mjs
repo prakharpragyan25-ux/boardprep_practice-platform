@@ -15,5 +15,6 @@ await runSqlFiles({
     'section_and_subject.sql',
     'sync_profiles_to_auth_users.sql',
     'revision_sheets.sql',
+    'announcements_and_qotd.sql',
   ],
 });

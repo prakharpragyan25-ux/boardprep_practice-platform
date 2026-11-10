@@ -9,6 +9,8 @@ import {
   createAnnouncementAction,
   deleteAnnouncementAction,
   loadAllAnnouncements,
+  loadLocalAnnouncements,
+  matchesClassFilter,
   updateAnnouncementAction,
   type Announcement,
   type AnnouncementPriority,
@@ -19,7 +21,7 @@ export default function AnnouncementsPage() {
   const { sel } = useClassChoice();
   const session = useSession();
 
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>(() => loadLocalAnnouncements());
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
@@ -191,14 +193,7 @@ export default function AnnouncementsPage() {
   };
 
   // Filter existing announcements by active class selector
-  const filteredList = announcements.filter((a) => {
-    if (!sel || sel === "all") return true;
-    const targetClasses = a.targetClasses || [];
-    if (targetClasses.includes("all")) return true;
-    if (sel.startsWith("10") && targetClasses.includes("10")) return true;
-    if (sel.startsWith("12") && targetClasses.includes("12")) return true;
-    return false;
-  });
+  const filteredList = announcements.filter((a) => matchesClassFilter(a.targetClasses, sel));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
@@ -513,7 +508,7 @@ export default function AnnouncementsPage() {
                           fontWeight: 600,
                         }}
                       >
-                        {item.targetClasses.includes("all")
+                        {item.targetClasses.includes("all") || (item.targetClasses.includes("10") && item.targetClasses.includes("12"))
                           ? "All Classes"
                           : `Class ${item.targetClasses.join(", ")}`}
                       </span>

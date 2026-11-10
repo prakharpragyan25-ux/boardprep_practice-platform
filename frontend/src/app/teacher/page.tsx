@@ -54,7 +54,7 @@ export default function TeacherHomePage() {
     {
       href: `${basePrefix}/revision`,
       title: "Upload Revision Sheets",
-      note: "Add chapter revision PDFs to Supabase bucket & attach videos",
+      note: "Add chapter revision PDFs & attach videos",
       icon: "revision",
       tone: "sand",
       doodle: "book",
@@ -162,7 +162,7 @@ export default function TeacherHomePage() {
         <div className="tch-sec-head">
           <h2 id="tch-tools-heading">Classroom Tools</h2>
           <p>
-            Upload revision sheet PDFs to Supabase (<code>REVISION_SHEETS</code>), publish mock tests, and guide{" "}
+            Upload revision sheet PDFs, publish mock tests, and guide{" "}
             {scopeText(sel)}.
           </p>
         </div>
