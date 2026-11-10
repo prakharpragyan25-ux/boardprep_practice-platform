@@ -195,6 +195,37 @@ export async function runSqlFiles({ label, folder, files }) {
         applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )`);
     await client.query('ALTER TABLE public.applied_sql_files ENABLE ROW LEVEL SECURITY');
+    await client.query(`
+      DO $do$
+      BEGIN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.tables
+          WHERE table_schema = 'public' AND table_name = 'profiles'
+        ) THEN
+          CREATE OR REPLACE FUNCTION public.is_admin()
+          RETURNS BOOLEAN AS $fn$
+          BEGIN
+            RETURN EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin');
+          END;
+          $fn$ LANGUAGE plpgsql SECURITY DEFINER;
+
+          CREATE OR REPLACE FUNCTION public.is_teacher()
+          RETURNS BOOLEAN AS $fn$
+          BEGIN
+            RETURN EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'teacher');
+          END;
+          $fn$ LANGUAGE plpgsql SECURITY DEFINER;
+
+          CREATE OR REPLACE FUNCTION public.is_teacher_or_admin()
+          RETURNS BOOLEAN AS $fn$
+          BEGIN
+            RETURN EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role IN ('teacher', 'admin'));
+          END;
+          $fn$ LANGUAGE plpgsql SECURITY DEFINER;
+        END IF;
+      END
+      $do$;
+    `);
 
     let ran = 0;
     for (const file of files) {

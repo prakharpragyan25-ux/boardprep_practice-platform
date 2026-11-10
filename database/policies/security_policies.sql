@@ -45,6 +45,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- 3. POLICIES: PROFILES
 -- Students can read their own profile; teachers and admins can read all
+DROP POLICY IF EXISTS "Users can read own profile" ON public.profiles;
 CREATE POLICY "Users can read own profile"
     ON public.profiles FOR SELECT
     USING (auth.uid() = id OR public.is_teacher_or_admin());
@@ -79,6 +80,7 @@ CREATE POLICY "Authenticated users can read published tests"
     TO authenticated
     USING (is_published = true OR public.is_teacher_or_admin());
 
+DROP POLICY IF EXISTS "Teachers and admins can manage tests" ON public.tests;
 CREATE POLICY "Teachers and admins can manage tests"
     ON public.tests FOR ALL
     TO authenticated
@@ -91,23 +93,27 @@ CREATE POLICY "Authenticated users can read test questions"
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS "Teachers and admins can manage test questions" ON public.test_questions;
 CREATE POLICY "Teachers and admins can manage test questions"
     ON public.test_questions FOR ALL
     TO authenticated
     USING (public.is_teacher_or_admin())
     WITH CHECK (public.is_teacher_or_admin());
 
+DROP POLICY IF EXISTS "Authenticated users can read questions" ON public.questions;
 CREATE POLICY "Authenticated users can read questions"
     ON public.questions FOR SELECT
     TO authenticated
     USING (true);
 
+DROP POLICY IF EXISTS "Teachers and admins can manage questions" ON public.questions;
 CREATE POLICY "Teachers and admins can manage questions"
     ON public.questions FOR ALL
     TO authenticated
     USING (public.is_teacher_or_admin())
     WITH CHECK (public.is_teacher_or_admin());
 
+DROP POLICY IF EXISTS "Authenticated users can read daily questions" ON public.daily_questions;
 CREATE POLICY "Authenticated users can read daily questions"
     ON public.daily_questions FOR SELECT
     TO authenticated
