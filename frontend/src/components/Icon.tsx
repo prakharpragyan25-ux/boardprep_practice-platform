@@ -21,6 +21,7 @@ const paths = {
   send: (<><path d="M21 4L3 11l7 3 3 7 8-17z" /><path d="M10 14L21 4" /></>),
   users: (<><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="16.5" cy="9.5" r="2.3" /><path d="M15 19a4.5 4.5 0 0 1 5.5-4.3" /></>),
   check: (<path d="M5 12.5l4.5 4.5L19 7.5" />),
+  plus: (<path d="M12 5v14M5 12h14" />),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;

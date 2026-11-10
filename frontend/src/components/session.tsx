@@ -21,9 +21,17 @@ export function useSession(): AppSession {
   return session;
 }
 
-function canAccessRoute(user: AppSession, layoutRole: AppRole, pathname: string): boolean {
-  // Teachers and admins can access all teacher and student views (including mocks, test runner, and preview screens)
-  if (user.role === "teacher" || user.admin) return true;
+function canAccessRoute(
+  user: AppSession,
+  layoutRole: AppRole,
+  pathname: string
+): boolean {
+  // Admins can access all admin, teacher, and student routes
+  if (user.role === "admin" || user.admin) return true;
+  // Teachers can access teacher and student views
+  if (user.role === "teacher") {
+    return layoutRole !== "admin" && !pathname.startsWith("/admin");
+  }
   // Students cannot access teacher-only or admin screens
   if (
     layoutRole === "teacher" ||
@@ -38,9 +46,15 @@ function canAccessRoute(user: AppSession, layoutRole: AppRole, pathname: string)
 
 /*
  * Wraps signed-in pages. The redirects here are for a smooth experience only.
- * Real protection comes from Supabase RLS. See docs/security.md.
+ * Real protection comes from Supabase RLS and backend token checks.
  */
-export default function AppShell({ role, children }: { role: AppRole; children: React.ReactNode }) {
+export default function AppShell({
+  role,
+  children,
+}: {
+  role: AppRole;
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
   const isTeacherRoute = pathname.startsWith("/teacher");
@@ -66,9 +80,9 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
       if (!active) {
         router.replace("/login");
       } else if (!canAccessRoute(active, role, pathname)) {
-        router.replace("/student/dashboard");
-      } else if (active.role === "student" && !active.admin && (isTeacherRoute || isAdminRoute)) {
-        router.replace("/student/dashboard");
+        router.replace(
+          active.role === "teacher" ? "/teacher/dashboard" : "/student/dashboard"
+        );
       } else {
         setSession(active);
       }
@@ -77,7 +91,7 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
     return () => {
       cancelled = true;
     };
-  }, [role, pathname, router, isTeacherRoute, isAdminRoute]);
+  }, [role, pathname, router]);
 
   if (!session) {
     return (
@@ -92,36 +106,80 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
     router.replace("/login");
   };
 
+  const isAdminUser = session.role === "admin" || Boolean(session.admin);
   const isTeacherUser = session.role === "teacher";
-  const homeHref = isTeacherUser ? "/teacher/dashboard" : `/${session.role}/dashboard`;
+  const homeHref = isAdminUser
+    ? "/admin"
+    : isTeacherUser
+    ? "/teacher/dashboard"
+    : "/student/dashboard";
+
   const isDashboardHome =
     pathname === `/${role}/dashboard` ||
     pathname === "/student/dashboard" ||
     pathname === "/teacher" ||
-    pathname === "/teacher/dashboard";
+    pathname === "/teacher/dashboard" ||
+    pathname === "/admin";
 
   return (
     <SessionContext.Provider value={session}>
       <div className="app">
         <header className="topbar">
-          <Link href={homeHref} className="logo-link" aria-label="BoardPrep, back to Home">
+          <Link
+            href={homeHref}
+            className="logo-link"
+            aria-label="BoardPrep, back to Home"
+          >
             <Logo />
           </Link>
           <div className="top-right">
-            {(session.role === "teacher" || session.admin) && (
-              <nav className="tch-nav-switcher" aria-label="Dashboard Switcher" style={{ display: "inline-flex", gap: "0.4rem", alignItems: "center", marginRight: "0.5rem" }}>
+            {(isTeacherUser || isAdminUser) && (
+              <nav
+                className="tch-nav-switcher"
+                aria-label="Dashboard Switcher"
+                style={{
+                  display: "inline-flex",
+                  gap: "0.4rem",
+                  alignItems: "center",
+                  marginRight: "0.5rem",
+                }}
+              >
                 {isTeacherView ? (
-                  <Link href="/student/dashboard" className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
-                    Go to Student View →
+                  <Link
+                    href="/student/dashboard"
+                    className="btn btn-ghost small"
+                    style={{
+                      fontSize: "0.82rem",
+                      padding: "0.25rem 0.6rem",
+                      textDecoration: "none",
+                    }}
+                  >
+                    Student View →
                   </Link>
                 ) : (
-                  <Link href="/teacher/dashboard" className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
-                    Teacher Dashboard →
+                  <Link
+                    href="/teacher"
+                    className="btn btn-ghost small"
+                    style={{
+                      fontSize: "0.82rem",
+                      padding: "0.25rem 0.6rem",
+                      textDecoration: "none",
+                    }}
+                  >
+                    Teacher View →
                   </Link>
                 )}
-                {session.admin && !pathname.startsWith("/admin") && (
-                  <Link href="/admin" className="btn btn-ghost small" style={{ fontSize: "0.82rem", padding: "0.25rem 0.6rem", textDecoration: "none" }}>
-                    Admin Doubts
+                {isAdminUser && !isAdminRoute && (
+                  <Link
+                    href="/admin"
+                    className="btn btn-ghost small"
+                    style={{
+                      fontSize: "0.82rem",
+                      padding: "0.25rem 0.6rem",
+                      textDecoration: "none",
+                    }}
+                  >
+                    Admin Panel →
                   </Link>
                 )}
               </nav>
@@ -139,9 +197,14 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
 
         <div className="app-body">
           <main className="main">
-            {!isDashboardHome && !isTeacherRoute && (
-              <Link href={isTeacherUser ? "/teacher/dashboard" : "/student/dashboard"} className="back">
-                <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
+            {!isDashboardHome && !isTeacherRoute && !isAdminRoute && (
+              <Link
+                href={isTeacherUser ? "/teacher/dashboard" : "/student/dashboard"}
+                className="back"
+              >
+                <span
+                  style={{ display: "inline-flex", transform: "rotate(180deg)" }}
+                >
                   <Icon name="chevron" size={16} />
                 </span>
                 Back to {isTeacherUser ? "Teacher Hub" : "Study"}
@@ -152,7 +215,9 @@ export default function AppShell({ role, children }: { role: AppRole; children: 
           <AskAiDock />
         </div>
 
-        {session.role === "student" && !isTeacherRoute && <ResumeBar userId={session.userId} />}
+        {session.role === "student" && !isTeacherRoute && !isAdminRoute && (
+          <ResumeBar userId={session.userId} />
+        )}
       </div>
     </SessionContext.Provider>
   );

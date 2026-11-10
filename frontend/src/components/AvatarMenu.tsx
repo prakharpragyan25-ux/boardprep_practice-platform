@@ -14,14 +14,27 @@ const items: Record<AppRole, { href: string; label: string }[]> = {
     { href: "/student/dashboard", label: "Student study view" },
   ],
   admin: [
-    { href: "/admin", label: "Admin: doubts" },
-    { href: "/teacher/dashboard", label: "Teacher dashboard" },
-    { href: "/student/dashboard", label: "Student study view" },
+    { href: "/admin", label: "Admin: Overview & Doubts" },
+    { href: "/admin/users", label: "Admin: Users & Roles" },
+    { href: "/admin/curriculum", label: "Admin: Curriculum" },
+    { href: "/admin/storage", label: "Admin: Storage Hub" },
+    { href: "/teacher", label: "Teacher View" },
+    { href: "/student/dashboard", label: "Student View" },
   ],
 };
 
 /* Opens on hover, and on click or keyboard for touch screens. Closes on Escape or a click outside. */
-export default function AvatarMenu({ name, role, admin, onLogout }: { name: string; role: AppRole; admin?: boolean; onLogout: () => void }) {
+export default function AvatarMenu({
+  name,
+  role,
+  admin,
+  onLogout,
+}: {
+  name: string;
+  role: AppRole;
+  admin?: boolean;
+  onLogout: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -41,8 +54,16 @@ export default function AvatarMenu({ name, role, admin, onLogout }: { name: stri
     };
   }, [open]);
 
+  const menuLinks =
+    admin && role !== "admin" ? items.admin : items[role] ?? items.student;
+
   return (
-    <div ref={ref} className="avatar-wrap" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+    <div
+      ref={ref}
+      className="avatar-wrap"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
       <button
         type="button"
         className="avatar"
@@ -51,24 +72,23 @@ export default function AvatarMenu({ name, role, admin, onLogout }: { name: stri
         aria-label={`Account menu for ${name}`}
         onClick={() => setOpen(true)}
       >
-        {name.charAt(0).toUpperCase()}
+        {(name || "U").charAt(0).toUpperCase()}
       </button>
       {open && (
         <div className="menu" role="menu">
           <div className="menu-head">
             <strong style={{ color: "var(--ink)" }}>{name}</strong>
-            <span className="muted" style={{ textTransform: "capitalize" }}>{admin ? "admin" : role}</span>
+            <span className="muted" style={{ textTransform: "capitalize" }}>
+              {admin ? "admin" : role}
+            </span>
           </div>
-          {[
-            ...(items[role] ?? items.student),
-            ...(admin && role !== "admin"
-              ? [
-                  { href: "/admin", label: "Admin: doubts" },
-                  { href: "/teacher/dashboard", label: "Teacher dashboard (preview)" },
-                ]
-              : []),
-          ].map((i) => (
-            <Link key={i.href} href={i.href} role="menuitem" onClick={() => setOpen(false)}>
+          {menuLinks.map((i) => (
+            <Link
+              key={i.href}
+              href={i.href}
+              role="menuitem"
+              onClick={() => setOpen(false)}
+            >
               {i.label}
             </Link>
           ))}

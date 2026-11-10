@@ -10,3 +10,11 @@ export async function GET(req: Request) {
 export async function PATCH(req: Request) {
   return toNextResponse(await handleAdminDoubts(await toBackendRequest(req)));
 }
+
+export async function PUT(req: Request) {
+  return toNextResponse(await handleAdminDoubts(await toBackendRequest(req)));
+}
+
+export async function DELETE(req: Request) {
+  return toNextResponse(await handleAdminDoubts(await toBackendRequest(req)));
+}
