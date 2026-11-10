@@ -187,7 +187,7 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
           <img className="ribbon-mascot bulb" src="/mascot-idea.webp" width={263} height={520} alt="" />
           <span className="ribbon-main">
             <Title />
-            <span>Loading questions of the day...</span>
+            <span className="ribbon-sub">Loading questions of the day...</span>
           </span>
         </div>
       </div>
@@ -201,7 +201,7 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
           <img className="ribbon-mascot bulb" src="/mascot-idea.webp" width={263} height={520} alt="" />
           <span className="ribbon-main">
             <Title />
-            <span>No questions scheduled for Class {classLevel} today. Check back tomorrow!</span>
+            <span className="ribbon-sub">No questions scheduled for Class {classLevel} today. Check back tomorrow!</span>
           </span>
         </div>
       </div>
@@ -461,12 +461,12 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
                       >
                         {letter}
                       </span>
-                      <span style={{ flex: 1 }}>{opt}</span>
+                      <span style={{ flex: "1 1 auto", minWidth: 0, wordBreak: "break-word" }}>{opt}</span>
                       {isCorrectChoice && (
-                        <span style={{ fontSize: "0.8rem", fontWeight: 800, color: "#4ade80" }}>✓ Correct</span>
+                        <span style={{ fontSize: "0.8rem", fontWeight: 800, color: "#4ade80", flexShrink: 0 }}>✓ Correct</span>
                       )}
                       {isAnswered && isSelected && !currentSaved.isCorrect && (
-                        <span style={{ fontSize: "0.8rem", fontWeight: 800, color: "#f87171" }}>✕ Your Pick</span>
+                        <span style={{ fontSize: "0.8rem", fontWeight: 800, color: "#f87171", flexShrink: 0 }}>✕ Your Pick</span>
                       )}
                     </button>
                   );
@@ -612,6 +612,7 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
             >
               <button
                 type="button"
+                className="pop-nav-btn"
                 style={{
                   background: "none",
                   border: "none",
@@ -619,17 +620,22 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
                   cursor: selectedIdx > 0 ? "pointer" : "default",
                   opacity: selectedIdx > 0 ? 0.9 : 0.4,
                   fontWeight: 700,
+                  fontSize: "inherit",
+                  padding: "4px 2px",
                 }}
                 disabled={selectedIdx === 0}
                 onClick={() => setSelectedIdx((i) => Math.max(0, i - 1))}
               >
-                ← Previous Subject
+                <span className="nav-long">← Previous Subject</span>
+                <span className="nav-short">← Prev</span>
               </button>
-              <span className="muted">
-                Question {selectedIdx + 1} of {questions.length}
+              <span className="muted pop-nav-indicator">
+                <span className="nav-long">Question {selectedIdx + 1} of {questions.length}</span>
+                <span className="nav-short">{selectedIdx + 1} / {questions.length}</span>
               </span>
               <button
                 type="button"
+                className="pop-nav-btn"
                 style={{
                   background: "none",
                   border: "none",
@@ -637,11 +643,14 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
                   cursor: selectedIdx < questions.length - 1 ? "pointer" : "default",
                   opacity: selectedIdx < questions.length - 1 ? 0.9 : 0.4,
                   fontWeight: 700,
+                  fontSize: "inherit",
+                  padding: "4px 2px",
                 }}
                 disabled={selectedIdx === questions.length - 1}
                 onClick={() => setSelectedIdx((i) => Math.min(questions.length - 1, i + 1))}
               >
-                Next Subject →
+                <span className="nav-long">Next Subject →</span>
+                <span className="nav-short">Next →</span>
               </button>
             </div>
           )}
