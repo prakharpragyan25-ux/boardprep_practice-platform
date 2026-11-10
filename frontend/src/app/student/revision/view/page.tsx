@@ -120,7 +120,7 @@ function RevisionViewerContent() {
               color: "var(--ink-muted)",
             }}
           >
-            Loading revision sheet PDF from REVISION_SHEETS storage...
+            Loading revision sheet PDF...
           </div>
         )}
 

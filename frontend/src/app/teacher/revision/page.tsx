@@ -12,7 +12,6 @@ import {
   deleteRevisionSheet,
   fetchRevisionSheets,
   loadLocalCustomRevisionSheets,
-  REVISION_BUCKET_NAME,
   uploadRevisionSheet,
   type RevisionSheetItem,
 } from "@/lib/revisionClient";
@@ -186,8 +185,7 @@ export default function RevisionUploadPage() {
           <div>
             <h2>Add Revision Sheet (PDF)</h2>
             <p className="muted tch-lead">
-              Upload a chapter revision sheet PDF to Supabase Storage bucket{" "}
-              <strong>{REVISION_BUCKET_NAME}</strong> for{" "}
+              Upload a chapter revision sheet PDF for{" "}
               <strong>all students of Class {classLevel}</strong>. Students will view the PDF directly.
             </p>
           </div>
@@ -283,7 +281,7 @@ export default function RevisionUploadPage() {
 
           <div className="tch-upload-box">
             <label className="tch-label" htmlFor="up-revision-pdf" style={{ marginTop: 0 }}>
-              3. Select Revision Sheet PDF (Uploaded to Supabase bucket: <code>{REVISION_BUCKET_NAME}</code>)
+              3. Select Revision Sheet PDF
             </label>
             <input
               ref={fileInputRef}
@@ -325,7 +323,7 @@ export default function RevisionUploadPage() {
 
           <div className="row-between" style={{ flexWrap: "wrap", gap: "0.75rem" }}>
             <span className="muted" style={{ fontSize: "0.9rem" }}>
-              Bucket: <strong>{REVISION_BUCKET_NAME}</strong> · Target:{" "}
+              Target:{" "}
               <strong>Class {classLevel}</strong> ·{" "}
               <strong>{currentRevSubject?.name ?? "Subject"}</strong>
             </span>
@@ -336,7 +334,7 @@ export default function RevisionUploadPage() {
               disabled={revSubmitting}
             >
               {revSubmitting
-                ? "Uploading to REVISION_SHEETS..."
+                ? "Uploading Revision Sheet..."
                 : `Upload Revision Sheet for Class ${classLevel}`}
             </button>
           </div>
@@ -346,7 +344,7 @@ export default function RevisionUploadPage() {
         {classRevisionSheets.length > 0 && (
           <div style={{ marginTop: "1.25rem", paddingTop: "1rem", borderTop: "1px solid var(--line)" }}>
             <h3 style={{ margin: "0 0 0.65rem", fontSize: "1.05rem" }}>
-              Uploaded Revision Sheets for Class {classLevel} ({REVISION_BUCKET_NAME})
+              Uploaded Revision Sheets for Class {classLevel}
             </h3>
             <ul className="tch-list">
               {classRevisionSheets.map((s) => (
