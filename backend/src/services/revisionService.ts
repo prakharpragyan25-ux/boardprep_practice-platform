@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getSupabaseAdmin, backendSupabaseConfigured, HttpError } from "../config/supabaseAdmin";
+import { serverCache } from "../lib/serverCache";
 import { chapterName as sampleChapterName, subjectById as sampleSubjectById, subjects as sampleSubjects } from "../data/content";
 
 export const REVISION_BUCKET_NAME = "REVISION_SHEETS";
@@ -228,6 +229,28 @@ export class RevisionService {
    * merged with local custom revision sheets.
    */
   static async listRevisionSheets(filters?: {
+    classLevel?: 10 | 12;
+    subjectId?: string;
+    subjectSlug?: string;
+    chapterSlug?: string;
+  }): Promise<RevisionSheetRecord[]> {
+    // Load the entire revision sheets list once into Server RAM and filter in Node.js CPU
+    const allSheets = await serverCache.getOrFetch<RevisionSheetRecord[]>(
+      "revision:dataset:all",
+      async () => RevisionService.listRevisionSheetsUncached(),
+      { ttlMs: 180_000, staleWhileRevalidateMs: 600_000, tags: ["revision", "storage"] }
+    );
+
+    return allSheets.filter((item) => {
+      if (filters?.classLevel && item.classLevel !== filters.classLevel) return false;
+      if (filters?.subjectId && item.subjectId !== filters.subjectId) return false;
+      if (filters?.subjectSlug && item.subjectSlug.toLowerCase() !== filters.subjectSlug.toLowerCase()) return false;
+      if (filters?.chapterSlug && item.chapterSlug !== filters.chapterSlug) return false;
+      return true;
+    });
+  }
+
+  private static async listRevisionSheetsUncached(filters?: {
     classLevel?: 10 | 12;
     subjectId?: string;
     subjectSlug?: string;
@@ -529,6 +552,7 @@ export class RevisionService {
       (i) => i.id !== record.id && i.storagePath !== record.storagePath
     );
     saveLocalRevisionStore([record, ...existing]);
+    serverCache.invalidateByTags("revision", "storage");
 
     return record;
   }
@@ -586,6 +610,7 @@ export class RevisionService {
       }
     }
 
+    serverCache.invalidateByTags("revision", "storage");
     return { ok: true };
   }
 
@@ -632,6 +657,15 @@ export class RevisionService {
    * with service-role key, and falls back to local static files.
    */
   static async getSignedRevisionPdfUrl(input: RevisionPdfRequest): Promise<RevisionPdfResult> {
+    const cacheKey = `revision:signed:${input.id ?? ""}:${input.classLevel ?? 10}:${input.subjectSlug ?? ""}:${input.chapterSlug ?? ""}:${input.storagePath ?? ""}:${input.pdfUrl ?? ""}`;
+    return serverCache.getOrFetch<RevisionPdfResult>(
+      cacheKey,
+      async () => RevisionService.getSignedRevisionPdfUrlUncached(input),
+      { ttlMs: 10 * 60_000, staleWhileRevalidateMs: 10 * 60_000, tags: ["revision", "storage"] }
+    );
+  }
+
+  private static async getSignedRevisionPdfUrlUncached(input: RevisionPdfRequest): Promise<RevisionPdfResult> {
     const sheetId = (input.id ?? "").trim();
     const chapterSlug = (input.chapterSlug ?? "").trim();
     const classLevel = (Number(input.classLevel ?? 10) === 12 ? 12 : 10) as 10 | 12;

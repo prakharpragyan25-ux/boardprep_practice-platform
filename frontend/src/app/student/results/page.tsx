@@ -5,24 +5,38 @@ import Link from "next/link";
 import { useSession } from "@/components/session";
 import { loadAttempts } from "@/lib/store";
 import { testById } from "@/data/content";
-import { fetchResults, findTestTitleById } from "@/lib/mocks";
+import { fetchResults, findTestTitleById, getCachedResults } from "@/lib/mocks";
 import type { Attempt } from "@/lib/types";
+
+function mergeAttempts(remote: Attempt[], local: Attempt[]): Attempt[] {
+  const seen = new Set(remote.map((r) => r.id));
+  return [...remote, ...local.filter((l) => !seen.has(l.id))];
+}
 
 export default function ResultsListPage() {
   const session = useSession();
-  const [attempts, setAttempts] = useState<Attempt[] | null>(null);
+  const [attempts, setAttempts] = useState<Attempt[] | null>(() => {
+    if (typeof window === "undefined") return null;
+    return mergeAttempts(getCachedResults(), loadAttempts(session.userId));
+  });
 
   useEffect(() => {
     const local = loadAttempts(session.userId);
-    setAttempts(local);
+    const cachedRemote = getCachedResults();
+    setAttempts(mergeAttempts(cachedRemote, local));
     let active = true;
-    fetchResults()
+
+    fetchResults((syncedRemote) => {
+      if (active && Array.isArray(syncedRemote)) {
+        setAttempts(mergeAttempts(syncedRemote, loadAttempts(session.userId)));
+      }
+    })
       .then((remote) => {
         if (!active || !Array.isArray(remote) || remote.length === 0) return;
-        const seen = new Set(remote.map((r) => r.id));
-        setAttempts([...remote, ...local.filter((l) => !seen.has(l.id))]);
+        setAttempts(mergeAttempts(remote, local));
       })
       .catch(() => {});
+
     return () => {
       active = false;
     };

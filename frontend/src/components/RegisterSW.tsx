@@ -1,22 +1,41 @@
 "use client";
 
 import { useEffect } from "react";
+import { CACHE_SYNC_EVENT } from "@/lib/clientCache";
 
 /*
- * Registers the small service worker (public/sw.js) that shows the offline page when a page cannot be fetched.
- * Only in the real build. In development it removes any old worker, so it cannot serve stale files.
+ * Registers the service worker (public/sw.js) that provides Stale-While-Revalidate
+ * page & API caching and offline fallback, and forwards background sync events to the UI.
  */
 export default function RegisterSW() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    if (process.env.NODE_ENV === "production") {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        /* no offline page, the app still works */
+
+    navigator.serviceWorker
+      .register("/sw.js")
+      .catch(() => {
+        /* service worker unavailable, client-side SWR cache still works */
       });
-    } else {
-      navigator.serviceWorker.getRegistrations().then((list) => list.forEach((r) => r.unregister()));
-      if ("caches" in window) caches.keys().then((keys) => keys.filter((k) => k.startsWith("boardprep-")).forEach((k) => caches.delete(k)));
-    }
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === "BOARDPREP_SWR_SYNCED") {
+        window.dispatchEvent(
+          new CustomEvent(CACHE_SYNC_EVENT, {
+            detail: {
+              key: "sw:sync",
+              url: event.data.url,
+              kind: event.data.kind,
+              updatedAt: event.data.timestamp ?? Date.now(),
+            },
+          })
+        );
+      }
+    };
+
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", onMessage);
+    };
   }, []);
   return null;
 }

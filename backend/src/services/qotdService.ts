@@ -1,4 +1,5 @@
 import { getSupabaseAdmin, HttpError } from "../config/supabaseAdmin";
+import { serverCache } from "../lib/serverCache";
 
 export type QotdRecord = {
   id: string;
@@ -45,9 +46,8 @@ export function getTodayDateString(d = new Date()): string {
 }
 
 const CANDIDATE_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.0-flash",
-  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
   "gemini-flash-lite-latest",
   "gemini-flash-latest",
 ];
@@ -78,44 +78,64 @@ async function resolveTeacherId(candidate: string | null | undefined): Promise<s
 /**
  * List active questions from Supabase for students for a specific date and class.
  * Hides correct_answer and explanation for student security until submission.
+ * Cached on the server (3 min fresh + 5 min SWR) to offload the database.
+ */
+/**
+ * Loads the entire QOTD table into Server RAM once (3 min fresh + 10 min SWR)
+ * so all date, class, subject, and teacher filtering is computed by the Server CPU.
+ */
+async function loadAllQotdDataset(): Promise<QotdRecord[]> {
+  return serverCache.getOrFetch<QotdRecord[]>(
+    "qotd:dataset:all",
+    async () => {
+      const admin = getSupabaseAdmin();
+      const { data, error } = await admin
+        .from("qotd")
+        .select("*")
+        .order("scheduled_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(500);
+
+      if (error) {
+        console.error("loadAllQotdDataset error:", error.message);
+        throw new HttpError(500, `Failed to load questions from database: ${error.message}`);
+      }
+      return (data || []).map(normalizeRecord);
+    },
+    {
+      ttlMs: 3 * 60 * 1000,
+      staleWhileRevalidateMs: 10 * 60 * 1000,
+      tags: ["qotd"],
+    }
+  );
+}
+
+/**
+ * List active questions for students for a specific date and class, filtered in Server RAM.
  */
 export async function listActiveQotd(filter: {
   classLevel?: string | number;
   date?: string;
   subject?: string;
 }): Promise<Array<Omit<QotdRecord, "correct_answer" | "explanation"> & { hasExplanation: boolean }>> {
-  const admin = getSupabaseAdmin();
   const date = filter.date || getTodayDateString();
+  const classNum =
+    filter.classLevel !== undefined && filter.classLevel !== null && filter.classLevel !== ""
+      ? Number(filter.classLevel)
+      : null;
+  const subjLower = filter.subject ? filter.subject.trim().toLowerCase() : null;
 
-  let query = admin
-    .from("qotd")
-    .select("*")
-    .eq("is_active", true)
-    .eq("scheduled_date", date)
-    .order("subject", { ascending: true })
-    .order("created_at", { ascending: true });
-
-  if (filter.classLevel !== undefined && filter.classLevel !== null && filter.classLevel !== "") {
-    const num = Number(filter.classLevel);
-    if (!Number.isNaN(num)) {
-      query = query.eq("class_level", num);
-    }
-  }
-  if (filter.subject) {
-    query = query.ilike("subject", filter.subject);
-  }
-
-  const { data, error } = await query;
-  if (error) {
-    console.error("listActiveQotd error:", error.message);
-    throw new HttpError(500, `Failed to load questions from database: ${error.message}`);
-  }
-
-  return (data || []).map((r: any) => sanitizeForStudent(normalizeRecord(r)));
+  const all = await loadAllQotdDataset();
+  return all
+    .filter((r) => r.is_active && r.scheduled_date === date)
+    .filter((r) => (classNum && !Number.isNaN(classNum) ? Number(r.class_level) === classNum : true))
+    .filter((r) => (subjLower ? r.subject.toLowerCase() === subjLower : true))
+    .sort((a, b) => a.subject.localeCompare(b.subject) || a.created_at.localeCompare(b.created_at))
+    .map(sanitizeForStudent);
 }
 
 /**
- * List all questions from Supabase for teachers/admins, with full answers & explanations.
+ * List all questions for teachers/admins, filtered in Server RAM.
  */
 export async function listAllQotd(filter: {
   teacherId?: string;
@@ -123,46 +143,42 @@ export async function listAllQotd(filter: {
   subject?: string;
   classLevel?: string | number;
 } = {}): Promise<QotdRecord[]> {
-  const admin = getSupabaseAdmin();
-  let query = admin
-    .from("qotd")
-    .select("*")
-    .order("scheduled_date", { ascending: false })
-    .order("created_at", { ascending: false });
+  const all = await loadAllQotdDataset();
+  const classNum =
+    filter.classLevel !== undefined && filter.classLevel !== null && filter.classLevel !== ""
+      ? Number(filter.classLevel)
+      : null;
+  const subjLower = filter.subject ? filter.subject.trim().toLowerCase() : null;
 
-  if (filter.date) {
-    query = query.eq("scheduled_date", filter.date);
-  }
-  if (filter.subject) {
-    query = query.ilike("subject", filter.subject);
-  }
-  if (filter.classLevel !== undefined && filter.classLevel !== null && filter.classLevel !== "") {
-    const num = Number(filter.classLevel);
-    if (!Number.isNaN(num)) {
-      query = query.eq("class_level", num);
-    }
-  }
-  if (filter.teacherId && isUuid(filter.teacherId)) {
-    query = query.eq("teacher_id", filter.teacherId);
-  }
-
-  const { data, error } = await query;
-  if (error) {
-    console.error("listAllQotd error:", error.message);
-    throw new HttpError(500, `Failed to load questions from database: ${error.message}`);
-  }
-
-  return (data || []).map(normalizeRecord);
+  return all
+    .filter((r) => (filter.date ? r.scheduled_date === filter.date : true))
+    .filter((r) => (subjLower ? r.subject.toLowerCase() === subjLower : true))
+    .filter((r) => (classNum && !Number.isNaN(classNum) ? Number(r.class_level) === classNum : true))
+    .filter((r) => (filter.teacherId && isUuid(filter.teacherId) ? r.teacher_id === filter.teacherId : true));
 }
 
 export async function getQotdById(id: string): Promise<QotdRecord | null> {
-  const admin = getSupabaseAdmin();
-  const { data, error } = await admin.from("qotd").select("*").eq("id", id).maybeSingle();
-  if (error) {
-    console.error("getQotdById error:", error.message);
-    throw new HttpError(500, `Database error fetching question: ${error.message}`);
-  }
-  return data ? normalizeRecord(data) : null;
+  const all = await loadAllQotdDataset().catch(() => []);
+  const hit = all.find((q) => q.id === id);
+  if (hit) return hit;
+
+  return serverCache.getOrFetch<QotdRecord | null>(
+    `qotd:id:${id}`,
+    async () => {
+      const admin = getSupabaseAdmin();
+      const { data, error } = await admin.from("qotd").select("*").eq("id", id).maybeSingle();
+      if (error) {
+        console.error("getQotdById error:", error.message);
+        throw new HttpError(500, `Database error fetching question: ${error.message}`);
+      }
+      return data ? normalizeRecord(data) : null;
+    },
+    {
+      ttlMs: 3 * 60 * 1000,
+      staleWhileRevalidateMs: 10 * 60 * 1000,
+      tags: ["qotd"],
+    }
+  );
 }
 
 export async function createQotd(teacherId: string | null, input: QotdInput): Promise<QotdRecord> {
@@ -191,6 +207,7 @@ export async function createQotd(teacherId: string | null, input: QotdInput): Pr
     throw new HttpError(400, `Failed to create Question of the Day in database: ${error.message}`);
   }
 
+  serverCache.invalidateByTags("qotd");
   return normalizeRecord(data);
 }
 
@@ -218,6 +235,7 @@ export async function updateQotd(id: string, input: Partial<QotdInput>): Promise
   }
   if (!data) throw new HttpError(404, "Question not found in database.");
 
+  serverCache.invalidateByTags("qotd");
   return normalizeRecord(data);
 }
 
@@ -228,6 +246,7 @@ export async function deleteQotd(id: string): Promise<boolean> {
     console.error("deleteQotd error:", error.message);
     throw new HttpError(400, `Failed to delete question from database: ${error.message}`);
   }
+  serverCache.invalidateByTags("qotd");
   return true;
 }
 

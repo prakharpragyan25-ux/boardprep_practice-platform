@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "@/lib/apiAuth";
+import { getCached, invalidateClientCache, swrFetch } from "@/lib/clientCache";
 import { useAdminClass } from "@/components/admin/AdminShell";
 import Icon from "@/components/Icon";
 
@@ -121,39 +122,72 @@ export default function AdminStoragePage() {
     url: string;
   } | null>(null);
 
-  const loadStorageData = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const token = await getAccessToken();
-      const params = new URLSearchParams();
-      if (classFilter !== "all") params.set("class_level", classFilter);
-
-      const res = await fetch(`/api/admin/storage?${params.toString()}`, {
-        cache: "no-store",
-        credentials: "same-origin",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        summary?: StorageSummary;
-        revisionSheets?: RevisionItem[];
-        pyqs?: PyqItem[];
-        mockTests?: MockTestItem[];
-        orphanedFiles?: OrphanFileItem[];
-        brokenLinks?: BrokenLinkItem[];
-        error?: string;
-      };
-      if (!res.ok) {
-        throw new Error(json.error ?? "Could not load storage audit data.");
-      }
+  const loadStorageData = useCallback(async (forceNetwork = false) => {
+    const cacheKey = `admin:storage:${classFilter}`;
+    const applyStorage = (json: {
+      summary?: StorageSummary;
+      revisionSheets?: RevisionItem[];
+      pyqs?: PyqItem[];
+      mockTests?: MockTestItem[];
+      orphanedFiles?: OrphanFileItem[];
+      brokenLinks?: BrokenLinkItem[];
+    }) => {
       if (json.summary) setSummary(json.summary);
       setRevisionSheets(json.revisionSheets ?? []);
       setPyqs(json.pyqs ?? []);
       setMockTests(json.mockTests ?? []);
       setOrphanedFiles(json.orphanedFiles ?? []);
       setBrokenLinks(json.brokenLinks ?? []);
+      setLoading(false);
+    };
+
+    const cached = getCached<Parameters<typeof applyStorage>[0]>(cacheKey);
+    if (cached && !forceNetwork) {
+      applyStorage(cached);
+    } else {
+      setLoading(true);
+    }
+    setError("");
+
+    try {
+      if (forceNetwork) invalidateClientCache("admin:storage:");
+      const data = await swrFetch(
+        cacheKey,
+        async () => {
+          const token = await getAccessToken();
+          const params = new URLSearchParams();
+          if (classFilter !== "all") params.set("class_level", classFilter);
+
+          const res = await fetch(`/api/admin/storage?${params.toString()}`, {
+            credentials: "same-origin",
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
+          const json = (await res.json().catch(() => ({}))) as {
+            summary?: StorageSummary;
+            revisionSheets?: RevisionItem[];
+            pyqs?: PyqItem[];
+            mockTests?: MockTestItem[];
+            orphanedFiles?: OrphanFileItem[];
+            brokenLinks?: BrokenLinkItem[];
+            error?: string;
+          };
+          if (!res.ok) {
+            throw new Error(json.error ?? "Could not load storage audit data.");
+          }
+          return json;
+        },
+        {
+          ttlMs: 180 * 1000,
+          staleTtlMs: 30 * 60 * 1000,
+          forceNetwork,
+          onUpdate: applyStorage,
+        }
+      );
+      applyStorage(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load storage audit data.");
+      if (!cached) {
+        setError(e instanceof Error ? e.message : "Could not load storage audit data.");
+      }
     } finally {
       setLoading(false);
     }
@@ -436,7 +470,7 @@ export default function AdminStoragePage() {
               type="button"
               className="btn btn-secondary small"
               disabled={loading}
-              onClick={() => void loadStorageData()}
+              onClick={() => void loadStorageData(true)}
             >
               {loading ? "Auditing..." : "Run Storage Audit"}
             </button>

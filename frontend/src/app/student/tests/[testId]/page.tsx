@@ -27,7 +27,9 @@ export default function TestPage() {
       setLoading(false);
     }
     let active = true;
-    fetchMockById(testId)
+    fetchMockById(testId, (synced) => {
+      if (active) setTest(synced);
+    })
       .then((t) => {
         if (active) setTest(t);
       })

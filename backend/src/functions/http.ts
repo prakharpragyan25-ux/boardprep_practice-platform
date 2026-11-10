@@ -8,10 +8,30 @@ export type BackendRequest = {
   query?: Record<string, string | undefined>;
   body?: unknown;
 };
-export type BackendResponse = { status: number; body: unknown };
+export type BackendResponse = {
+  status: number;
+  body: unknown;
+  cacheControl?: string;
+  headers?: Record<string, string>;
+};
 
-export const ok = (body: unknown, status = 200): BackendResponse => ({ status, body });
-export const fail = (status: number, error: string): BackendResponse => ({ status, body: { error } });
+export const ok = (
+  body: unknown,
+  status = 200,
+  cacheControl?: string,
+  headers?: Record<string, string>
+): BackendResponse => ({
+  status,
+  body,
+  ...(cacheControl ? { cacheControl } : {}),
+  ...(headers ? { headers } : {}),
+});
+
+export const fail = (status: number, error: string): BackendResponse => ({
+  status,
+  body: { error },
+  cacheControl: "no-store",
+});
 
 export function authenticate(req: BackendRequest): Promise<VerifiedUser> {
   return verifyStudentToken(bearerToken(req.headers["authorization"]));
@@ -27,4 +47,3 @@ export function toResponse(err: unknown): BackendResponse {
   console.error(err);
   return fail(500, "Something went wrong. Please try again.");
 }
-

@@ -1,4 +1,5 @@
 import { apiCall, getAccessToken } from "./apiAuth";
+import { invalidateClientCache, swrFetch } from "./clientCache";
 import { supabase, supabaseConfigured } from "./supabase";
 
 export type AnnouncementPriority = "low" | "normal" | "urgent";
@@ -116,6 +117,7 @@ export function saveLocalAnnouncements(items: Announcement[]) {
   try {
     const sorted = sortAnnouncements(items);
     localStorage.setItem(LOCAL_ANNOUNCEMENTS_KEY, JSON.stringify(sorted));
+    invalidateClientCache("announcements:");
     window.dispatchEvent(new CustomEvent(ANNOUNCEMENTS_SYNC_EVENT, { detail: sorted }));
   } catch {
     // ignore storage quota errors
@@ -137,7 +139,8 @@ function mergeAnnouncements(serverList: Announcement[], localList: Announcement[
 }
 
 async function fetchDirectFromSupabase(): Promise<Announcement[] | null> {
-  if (!supabaseConfigured) return null;
+  // All announcement queries are handled and cached by the backend server (/api/announcements)
+  return null;
   try {
     const { data, error } = await supabase()
       .from("announcements")
@@ -166,7 +169,23 @@ async function fetchDirectFromSupabase(): Promise<Announcement[] | null> {
 }
 
 /** Load active announcements for student view (filtered by class level) */
-export async function loadStudentAnnouncements(classLevel?: number | string): Promise<Announcement[]> {
+export async function loadStudentAnnouncements(
+  classLevel?: number | string,
+  onUpdate?: (list: Announcement[]) => void
+): Promise<Announcement[]> {
+  const cacheKey = `announcements:student:${classLevel ?? "all"}`;
+  return swrFetch<Announcement[]>(
+    cacheKey,
+    async () => loadStudentAnnouncementsUncached(classLevel),
+    {
+      ttlMs: 150 * 1000,
+      staleTtlMs: 30 * 60 * 1000,
+      onUpdate,
+    }
+  );
+}
+
+async function loadStudentAnnouncementsUncached(classLevel?: number | string): Promise<Announcement[]> {
   const local = loadLocalAnnouncements();
   let combined = local;
 
@@ -204,7 +223,21 @@ export async function loadStudentAnnouncements(classLevel?: number | string): Pr
 }
 
 /** Load all announcements for teacher/admin management view */
-export async function loadAllAnnouncements(): Promise<Announcement[]> {
+export async function loadAllAnnouncements(
+  onUpdate?: (list: Announcement[]) => void
+): Promise<Announcement[]> {
+  return swrFetch<Announcement[]>(
+    "announcements:all",
+    async () => loadAllAnnouncementsUncached(),
+    {
+      ttlMs: 150 * 1000,
+      staleTtlMs: 30 * 60 * 1000,
+      onUpdate,
+    }
+  );
+}
+
+async function loadAllAnnouncementsUncached(): Promise<Announcement[]> {
   const local = loadLocalAnnouncements();
   try {
     const token = await getAccessToken();

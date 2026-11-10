@@ -1,4 +1,5 @@
 import { getSupabaseAdmin, HttpError } from "../config/supabaseAdmin";
+import { serverCache } from "../lib/serverCache";
 import {
   answerFromSyllabus,
   findMatches,
@@ -50,12 +51,15 @@ export function validateQuestion(raw: {
   if (raw.classLevel !== 10 && raw.classLevel !== 12) {
     return { ok: false, error: "Class must be 10 or 12." };
   }
-  if (typeof raw.question !== "string") {
+  if (typeof raw.question !== "string" || !raw.question.trim()) {
     return { ok: false, error: "Type a question." };
   }
   const { command, question } = parseCommand(raw.question);
-  if (question.length < 3) {
+  if (command && question.length < 1) {
     return { ok: false, error: "Type a question after the command." };
+  }
+  if (question.length < 1) {
+    return { ok: false, error: "Type a question." };
   }
   if (question.length > QUESTION_MAX) {
     return { ok: false, error: `Keep your question under ${QUESTION_MAX} characters.` };
@@ -101,6 +105,11 @@ export function resetRateLimitsForTest() {
 }
 
 async function recentQuestionTimes(studentId: string, now: number): Promise<number[]> {
+  // Check in-memory timestamps first before querying database
+  const cached = inMemoryTimestamps.get(studentId);
+  if (cached && cached.length > 0) {
+    return cached.filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
+  }
   try {
     const since = new Date(now - RATE_LIMIT_WINDOW_MS).toISOString();
     const { data, error } = await getSupabaseAdmin()
@@ -110,7 +119,9 @@ async function recentQuestionTimes(studentId: string, now: number): Promise<numb
       .eq("role", "student")
       .gte("created_at", since);
     if (error || !data) return inMemoryTimestamps.get(studentId) ?? [];
-    return data.map((r: { created_at: string }) => new Date(r.created_at).getTime());
+    const times = data.map((r: { created_at: string }) => new Date(r.created_at).getTime());
+    inMemoryTimestamps.set(studentId, times);
+    return times;
   } catch {
     return inMemoryTimestamps.get(studentId) ?? [];
   }
@@ -118,34 +129,45 @@ async function recentQuestionTimes(studentId: string, now: number): Promise<numb
 
 /**
  * Loads recent messages from public.tutor_messages for the authenticated student.
+ * Cached on the server (3 min fresh + 5 min SWR) and invalidated when new messages are sent or cleared.
  */
 export async function loadHistory(studentId: string, limit = 60): Promise<TutorChatMessage[]> {
-  try {
-    const { data, error } = await getSupabaseAdmin()
-      .from("tutor_messages")
-      .select("id, role, text, matched, created_at")
-      .eq("student_id", studentId)
-      .order("created_at", { ascending: false })
-      .limit(limit);
+  return serverCache.getOrFetch<TutorChatMessage[]>(
+    `tutor:history:${studentId}:${limit}`,
+    async () => {
+      try {
+        const { data, error } = await getSupabaseAdmin()
+          .from("tutor_messages")
+          .select("id, role, text, matched, created_at")
+          .eq("student_id", studentId)
+          .order("created_at", { ascending: false })
+          .limit(limit);
 
-    if (error) {
-      console.warn("Could not load tutor history from Supabase:", error.message);
-      return [];
+        if (error) {
+          console.warn("Could not load tutor history from Supabase:", error.message);
+          return [];
+        }
+
+        return (data ?? [])
+          .reverse()
+          .map((r: { id: string; role: string; text: string; matched: boolean; created_at: string }) => ({
+            id: r.id,
+            from: r.role === "student" ? ("me" as const) : ("tutor" as const),
+            text: r.text,
+            matched: r.role === "tutor" ? r.matched : undefined,
+            createdAt: new Date(r.created_at).getTime(),
+          }));
+      } catch (err: any) {
+        console.warn("loadHistory caught error:", err?.message);
+        return [];
+      }
+    },
+    {
+      ttlMs: 3 * 60 * 1000,
+      staleWhileRevalidateMs: 5 * 60 * 1000,
+      tags: ["tutor", `tutor:${studentId}`],
     }
-
-    return (data ?? [])
-      .reverse()
-      .map((r: { id: string; role: string; text: string; matched: boolean; created_at: string }) => ({
-        id: r.id,
-        from: r.role === "student" ? ("me" as const) : ("tutor" as const),
-        text: r.text,
-        matched: r.role === "tutor" ? r.matched : undefined,
-        createdAt: new Date(r.created_at).getTime(),
-      }));
-  } catch (err: any) {
-    console.warn("loadHistory caught error:", err?.message);
-    return [];
-  }
+  );
 }
 
 /**
@@ -158,6 +180,7 @@ export async function clearHistory(studentId: string): Promise<void> {
     .eq("student_id", studentId);
   if (error) throw error;
   inMemoryTimestamps.delete(studentId);
+  serverCache.invalidateByTags(`tutor:${studentId}`, "tutor-telemetry");
 }
 
 function buildTutorSystemPrompt(classLevel: 10 | 12): string {
@@ -183,10 +206,9 @@ function commandHint(command: TutorCommand): string {
 
 // Candidates in order of speed and current API availability
 const CANDIDATE_MODELS = [
-  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash-lite",
   "gemini-flash-lite-latest",
   "gemini-3.8-flash",
-  "gemini-3.5-flash-lite",
   "gemini-flash-latest",
 ];
 
@@ -201,7 +223,7 @@ export async function askGemini(
   const apiKey = (process.env.GEMINI_API_KEY || process.env.AI_API_KEY || "").trim();
   if (!apiKey) return null;
 
-  const preferredModel = (process.env.GEMINI_MODEL || process.env.PRIMARY_GEMINI_MODEL || "").trim();
+  const preferredModel = (process.env.GEMINI_MODEL || process.env.PRIMARY_GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
   const modelsToTry = [
     preferredModel,
     ...CANDIDATE_MODELS,
@@ -324,6 +346,7 @@ export async function answerQuestion(
         created_at: t1,
       },
     ]);
+    serverCache.invalidateByTags(`tutor:${studentId}`, "tutor-telemetry");
   } catch (dbErr: any) {
     console.warn("Could not persist tutor messages to Supabase:", dbErr?.message);
   }

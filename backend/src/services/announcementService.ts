@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getSupabaseAdmin, HttpError, backendSupabaseConfigured } from "../config/supabaseAdmin";
+import { serverCache } from "../lib/serverCache";
 import { isUuid } from "./doubtService";
 
 export type AnnouncementPriority = "low" | "normal" | "urgent";
@@ -192,39 +193,52 @@ export function matchesClassFilter(targetClasses: string[], classLevel?: number 
   );
 }
 
-/** Lists all announcements for teacher/admin management (merging Supabase and local store) */
+/**
+ * Lists all announcements for teacher/admin management (merging Supabase and local store).
+ * Cached on the server (2.5 min fresh + 5 min SWR) and immediately invalidated on write.
+ */
 export async function listAllAnnouncements(): Promise<AnnouncementRecord[]> {
-  const localItems = loadLocalAnnouncementsStore();
-  const dbItems: AnnouncementRecord[] = [];
+  return serverCache.getOrFetch<AnnouncementRecord[]>(
+    "announcements:all",
+    async () => {
+      const localItems = loadLocalAnnouncementsStore();
+      const dbItems: AnnouncementRecord[] = [];
 
-  if (backendSupabaseConfigured) {
-    try {
-      const db = getSupabaseAdmin();
-      const { data, error } = await db
-        .from("announcements")
-        .select(COLUMNS)
-        .order("is_pinned", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(100);
+      if (backendSupabaseConfigured) {
+        try {
+          const db = getSupabaseAdmin();
+          const { data, error } = await db
+            .from("announcements")
+            .select(COLUMNS)
+            .order("is_pinned", { ascending: false })
+            .order("created_at", { ascending: false })
+            .limit(100);
 
-      if (!error && Array.isArray(data)) {
-        for (const r of data as Row[]) {
-          dbItems.push(toAnnouncementRecord(r));
+          if (!error && Array.isArray(data)) {
+            for (const r of data as Row[]) {
+              dbItems.push(toAnnouncementRecord(r));
+            }
+          }
+        } catch {
+          // Table might not exist yet or connection failed; fall back to localItems
         }
       }
-    } catch {
-      // Table might not exist yet or connection failed; fall back to localItems
-    }
-  }
 
-  const byId = new Map<string, AnnouncementRecord>();
-  for (const item of [...dbItems, ...localItems]) {
-    if (!byId.has(item.id)) {
-      byId.set(item.id, item);
-    }
-  }
+      const byId = new Map<string, AnnouncementRecord>();
+      for (const item of [...dbItems, ...localItems]) {
+        if (!byId.has(item.id)) {
+          byId.set(item.id, item);
+        }
+      }
 
-  return sortAnnouncements(Array.from(byId.values()));
+      return sortAnnouncements(Array.from(byId.values()));
+    },
+    {
+      ttlMs: 150 * 1000,
+      staleWhileRevalidateMs: 300 * 1000,
+      tags: ["announcements"],
+    }
+  );
 }
 
 /** Lists active and unexpired announcements for students */
@@ -331,6 +345,7 @@ export async function createAnnouncement(
 
   const existing = loadLocalAnnouncementsStore().filter((a) => a.id !== createdRecord!.id);
   saveLocalAnnouncementsStore([createdRecord, ...existing]);
+  serverCache.invalidateByTags("announcements");
 
   return createdRecord;
 }
@@ -411,11 +426,13 @@ export async function updateAnnouncement(
     };
     localItems[localIdx] = merged;
     saveLocalAnnouncementsStore(localItems);
+    serverCache.invalidateByTags("announcements");
     return merged;
   }
 
   if (updatedRecord) {
     saveLocalAnnouncementsStore([updatedRecord, ...localItems]);
+    serverCache.invalidateByTags("announcements");
     return updatedRecord;
   }
 
@@ -438,6 +455,7 @@ export async function deleteAnnouncement(id: string): Promise<boolean> {
   const localItems = loadLocalAnnouncementsStore();
   const nextLocal = localItems.filter((a) => a.id !== id);
   saveLocalAnnouncementsStore(nextLocal);
+  serverCache.invalidateByTags("announcements");
 
   return true;
 }

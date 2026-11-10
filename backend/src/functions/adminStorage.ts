@@ -14,6 +14,7 @@ import {
   deleteMockTest,
 } from "../services/mockService";
 import { subjectById } from "../data/content";
+import { serverCache } from "../lib/serverCache";
 import {
   asObject,
   fail,
@@ -259,6 +260,17 @@ export async function getStorageAuditData(filters?: {
   orphanedFiles: OrphanedStorageFile[];
   brokenLinks: BrokenDbLink[];
 }> {
+  const cacheKey = `storage:audit:${filters?.classLevel ?? "all"}`;
+  return serverCache.getOrFetch(
+    cacheKey,
+    async () => getStorageAuditDataUncached(filters),
+    { ttlMs: 180_000, staleWhileRevalidateMs: 300_000, tags: ["storage", "revision", "pyqs", "mocks"] }
+  );
+}
+
+async function getStorageAuditDataUncached(filters?: {
+  classLevel?: 10 | 12;
+}) {
   // 1. Load Revision Sheets
   const rawRevisions = await RevisionService.listRevisionSheets();
 
@@ -835,6 +847,7 @@ export async function handleAdminStorage(
       const isPublished =
         rawPub !== undefined ? Boolean(rawPub) : undefined;
 
+      serverCache.invalidateByTags("storage", "revision", "pyqs", "mocks");
       await updateStorageContentItem({
         id,
         itemType,
@@ -881,6 +894,7 @@ export async function handleAdminStorage(
         req.query?.storagePath ?? body.storagePath ?? body.path ?? ""
       ).trim();
 
+      serverCache.invalidateByTags("storage", "revision", "pyqs", "mocks");
       const res = await deleteStorageItemOrPurge({
         action,
         id,

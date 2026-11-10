@@ -15,7 +15,7 @@ import {
   scopeText,
   useClassChoice,
 } from "@/components/teacher/teacher";
-import { loadAllDoubts, type Doubt } from "@/lib/doubts";
+import { loadAllDoubts, loadCachedAllDoubts, type Doubt } from "@/lib/doubts";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
 type Tone = "emerald" | "blue" | "sand" | "copper";
@@ -24,11 +24,14 @@ export default function TeacherHomePage() {
   const { sel } = useClassChoice();
   const basePrefix = "/teacher";
 
-  const [doubts, setDoubts] = useState<Doubt[]>([]);
+  const [doubts, setDoubts] = useState<Doubt[]>(() => loadCachedAllDoubts() ?? []);
 
-  const refreshDoubts = useCallback(async () => {
+  const refreshDoubts = useCallback(async (forceNetwork = false) => {
     try {
-      const list = await loadAllDoubts();
+      const list = await loadAllDoubts({
+        forceNetwork,
+        onUpdate: (synced) => setDoubts(synced),
+      });
       setDoubts(list);
     } catch {
       // keep existing state
@@ -37,15 +40,11 @@ export default function TeacherHomePage() {
 
   useEffect(() => {
     let cancelled = false;
-    loadAllDoubts()
-      .then((list) => {
-        if (!cancelled) setDoubts(list);
-      })
-      .catch(() => {});
+    void refreshDoubts(false);
 
     const interval = setInterval(() => {
-      if (!cancelled) void refreshDoubts();
-    }, 5000);
+      if (!cancelled) void refreshDoubts(true);
+    }, 60_000);
 
     let channel: any = null;
     if (supabaseConfigured) {

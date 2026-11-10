@@ -31,7 +31,12 @@ export default function StudentAnnouncements({ classLevel }: { classLevel: 10 | 
 
     const fetchAnnouncements = async () => {
       try {
-        const list = await loadStudentAnnouncements(classLevel);
+        const list = await loadStudentAnnouncements(classLevel, (synced) => {
+          if (!cancelled) {
+            setAnnouncements(synced);
+            setLoading(false);
+          }
+        });
         if (!cancelled) {
           setAnnouncements(list);
           setLoading(false);
@@ -43,7 +48,7 @@ export default function StudentAnnouncements({ classLevel }: { classLevel: 10 | 
 
     fetchAnnouncements();
 
-    const interval = setInterval(fetchAnnouncements, 8000);
+    const interval = setInterval(fetchAnnouncements, 60_000);
 
     const onSync = () => {
       fetchAnnouncements();

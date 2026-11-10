@@ -20,7 +20,7 @@ import { loadAttempts } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
 import { streakOf, xpOf } from "@/lib/stats";
 import { chapterName, subjects, testById } from "@/data/content";
-import { findTestTitleById, getInitialMockById } from "@/lib/mocks";
+import { fetchResults, findTestTitleById, getCachedResults, getInitialMockById } from "@/lib/mocks";
 import type { Attempt } from "@/lib/types";
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
@@ -65,12 +65,35 @@ function OfferGrid({ items, two }: { items: typeof offerings; two?: boolean }) {
 export default function StudyPage() {
   const session = useSession();
   const [classLevel] = useClassLevel();
-  const [attempts, setAttempts] = useState<Attempt[] | null>(null);
+  const [attempts, setAttempts] = useState<Attempt[] | null>(() => {
+    if (typeof window === "undefined") return null;
+    const local = loadAttempts(session.userId);
+    const cached = getCachedResults();
+    const seen = new Set(cached.map((r) => r.id));
+    return [...cached, ...local.filter((l) => !seen.has(l.id))];
+  });
   const rootRef = useRef<HTMLDivElement>(null);
   useDashboardIntro(rootRef);
 
   useEffect(() => {
-    setAttempts(loadAttempts(session.userId));
+    let active = true;
+    const local = loadAttempts(session.userId);
+    const cached = getCachedResults();
+    const merge = (rem: Attempt[]) => {
+      const seen = new Set(rem.map((r) => r.id));
+      return [...rem, ...local.filter((l) => !seen.has(l.id))];
+    };
+    setAttempts(merge(cached));
+    fetchResults((synced) => {
+      if (active && Array.isArray(synced)) setAttempts(merge(synced));
+    })
+      .then((remote) => {
+        if (active && Array.isArray(remote) && remote.length > 0) setAttempts(merge(remote));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [session.userId]);
 
   const classChapterIds = useMemo(

@@ -1,5 +1,6 @@
 import { dailyQuestions, type DailyQuestion } from "@/data/daily";
 import { apiCall, getAccessToken } from "./apiAuth";
+import { getCached, invalidateClientCache, swrFetch } from "./clientCache";
 
 const DAY_MS = 86_400_000;
 export const dayNumber = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / DAY_MS);
@@ -90,42 +91,95 @@ export function saveStoredCustomSubject(subject: string): string[] {
   }
 }
 
-/** Load active questions for students for a specific class and date directly from the database */
-export async function loadStudentQotd(
+export function getCachedStudentQotd(
   classLevel: number | string,
   date = getTodayDateString()
-): Promise<QotdQuestion[]> {
-  try {
-    const token = await getAccessToken();
-    const url = `/api/qotd?class=${encodeURIComponent(classLevel)}&date=${encodeURIComponent(date)}`;
-    const res = await apiCall<{ questions: QotdQuestion[] }>(url, token);
-    if (res && Array.isArray(res.questions)) {
-      return res.questions;
-    }
-  } catch (err) {
-    console.error("loadStudentQotd error:", err);
-  }
-  return [];
+): QotdQuestion[] | null {
+  return getCached<QotdQuestion[]>(`qotd:student:${classLevel}:${date}`);
 }
 
-/** Load all questions for teachers/admins */
-export async function loadTeacherQotd(filter: {
+export function getCachedTeacherQotd(filter: {
   date?: string;
   subject?: string;
   classLevel?: string | number;
-} = {}): Promise<QotdQuestion[]> {
-  const token = await getAccessToken();
+} = {}): QotdQuestion[] | null {
+  return getCached<QotdQuestion[]>(
+    `qotd:teacher:${filter.classLevel ?? "all"}:${filter.date ?? "all"}:${filter.subject ?? "all"}`
+  );
+}
+
+/**
+ * Load active questions for students for a specific class and date with Stale-While-Revalidate caching:
+ * returns cached questions immediately when revisited within 2-3 minutes and syncs in background.
+ */
+export async function loadStudentQotd(
+  classLevel: number | string,
+  date = getTodayDateString(),
+  onUpdate?: (questions: QotdQuestion[]) => void
+): Promise<QotdQuestion[]> {
+  const cacheKey = `qotd:student:${classLevel}:${date}`;
+  try {
+    return await swrFetch<QotdQuestion[]>(
+      cacheKey,
+      async () => {
+        const token = await getAccessToken();
+        const url = `/api/qotd?class=${encodeURIComponent(classLevel)}&date=${encodeURIComponent(date)}`;
+        const res = await apiCall<{ questions: QotdQuestion[] }>(url, token, { forceNetwork: true });
+        if (res && Array.isArray(res.questions)) {
+          return res.questions;
+        }
+        return getCached<QotdQuestion[]>(cacheKey) ?? [];
+      },
+      {
+        ttlMs: 180 * 1000,
+        staleTtlMs: 30 * 60 * 1000,
+        onUpdate,
+      }
+    );
+  } catch (err) {
+    console.error("loadStudentQotd error:", err);
+    return getCached<QotdQuestion[]>(cacheKey) ?? [];
+  }
+}
+
+/** Load all questions for teachers/admins with Stale-While-Revalidate caching */
+export async function loadTeacherQotd(
+  filter: {
+    date?: string;
+    subject?: string;
+    classLevel?: string | number;
+  } = {},
+  onUpdate?: (questions: QotdQuestion[]) => void
+): Promise<QotdQuestion[]> {
+  const cacheKey = `qotd:teacher:${filter.classLevel ?? "all"}:${filter.date ?? "all"}:${filter.subject ?? "all"}`;
   const params = new URLSearchParams({ teacher: "true" });
   if (filter.date) params.set("date", filter.date);
   if (filter.subject) params.set("subject", filter.subject);
   if (filter.classLevel) params.set("class", String(filter.classLevel));
 
   try {
-    const res = await apiCall<{ questions: QotdQuestion[] }>(`/api/qotd?${params.toString()}`, token);
-    return res && Array.isArray(res.questions) ? res.questions : [];
+    return await swrFetch<QotdQuestion[]>(
+      cacheKey,
+      async () => {
+        const token = await getAccessToken();
+        const res = await apiCall<{ questions: QotdQuestion[] }>(
+          `/api/qotd?${params.toString()}`,
+          token,
+          { forceNetwork: true }
+        );
+        return res && Array.isArray(res.questions)
+          ? res.questions
+          : getCached<QotdQuestion[]>(cacheKey) ?? [];
+      },
+      {
+        ttlMs: 180 * 1000,
+        staleTtlMs: 30 * 60 * 1000,
+        onUpdate,
+      }
+    );
   } catch (err) {
     console.error("loadTeacherQotd error:", err);
-    return [];
+    return getCached<QotdQuestion[]>(cacheKey) ?? [];
   }
 }
 
@@ -177,6 +231,7 @@ export async function saveQotdQuestion(
         method: "PATCH",
         body: { id, ...input },
       });
+      invalidateClientCache("qotd:");
       return res?.question ?? null;
     } else {
       // Create
@@ -184,6 +239,7 @@ export async function saveQotdQuestion(
         method: "POST",
         body: input,
       });
+      invalidateClientCache("qotd:");
       return res?.question ?? null;
     }
   } catch (err) {
@@ -199,6 +255,7 @@ export async function deleteQotdQuestion(id: string): Promise<boolean> {
     const res = await apiCall<{ success: boolean }>(`/api/qotd?id=${encodeURIComponent(id)}`, token, {
       method: "DELETE",
     });
+    invalidateClientCache("qotd:");
     return res?.success === true;
   } catch (err) {
     console.error("deleteQotdQuestion error:", err);

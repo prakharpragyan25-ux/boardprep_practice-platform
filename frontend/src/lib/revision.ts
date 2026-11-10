@@ -17,7 +17,8 @@ const subjectNameFromSlug = (cls: 10 | 12, slug: string) => {
  *   public/revision/cheat-sheets/<class>/<subject>/<chapter>.pdf           (also .png .jpg .webp)
  *   public/revision/videos/<class>/<subject>/<chapter>.mp4                 (also .webm)
  *   public/revision/videos/<class>/<subject>/<chapter>--<title>.mp4        (optional title after two dashes)
- * Drop a file in and it appears on the Revision page. Later this moves to database storage.
+ * Cached in server memory with a 3-minute TTL + background revalidation so repeated visits
+ * do not scan the disk on every request.
  */
 export type RevisionItem = {
   id: string;
@@ -36,6 +37,13 @@ export type RevisionItem = {
 const ROOT = path.join(process.cwd(), "public", "revision");
 const SHEET_EXT = ["pdf", "png", "jpg", "jpeg", "webp"];
 const VIDEO_EXT = ["mp4", "webm"];
+const REVISION_FS_TTL_MS = 3 * 60 * 1000;
+
+let revisionFsCache: {
+  data: { sheets: RevisionItem[]; videos: RevisionItem[] };
+  freshUntil: number;
+  revalidating: boolean;
+} | null = null;
 
 async function scan(kind: "sheet" | "video"): Promise<RevisionItem[]> {
   const folder = kind === "sheet" ? "cheat-sheets" : "videos";
@@ -71,7 +79,32 @@ async function scan(kind: "sheet" | "video"): Promise<RevisionItem[]> {
   return out.sort((a, b) => a.subject.localeCompare(b.subject) || a.chapter.localeCompare(b.chapter) || a.title.localeCompare(b.title));
 }
 
-export async function listRevision() {
+async function scanAllRevision() {
   const [sheets, videos] = await Promise.all([scan("sheet"), scan("video")]);
   return { sheets, videos };
+}
+
+export async function listRevision() {
+  const now = Date.now();
+  if (revisionFsCache) {
+    if (now > revisionFsCache.freshUntil && !revisionFsCache.revalidating) {
+      revisionFsCache.revalidating = true;
+      void scanAllRevision()
+        .then((fresh) => {
+          revisionFsCache = {
+            data: fresh,
+            freshUntil: Date.now() + REVISION_FS_TTL_MS,
+            revalidating: false,
+          };
+        })
+        .catch(() => {
+          if (revisionFsCache) revisionFsCache.revalidating = false;
+        });
+    }
+    return revisionFsCache.data;
+  }
+
+  const data = await scanAllRevision();
+  revisionFsCache = { data, freshUntil: now + REVISION_FS_TTL_MS, revalidating: false };
+  return data;
 }

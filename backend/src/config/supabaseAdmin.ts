@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { hashCacheToken, serverCache } from "../lib/serverCache";
 
 let admin: SupabaseClient | null = null;
 
@@ -49,7 +50,12 @@ export function isDevShortcutAllowed(): boolean {
   );
 }
 
-/** Verifies a JWT from a student, teacher, or admin, and looks up their profile row. Throws HttpError(401) on invalid tokens. */
+/**
+ * Verifies a JWT from a student, teacher, or admin, and looks up their profile row.
+ * Uses server-side caching (3 min fresh + 5 min SWR) to avoid hitting Supabase Auth
+ * and `public.profiles` on every single API request.
+ * Throws HttpError(401) on invalid tokens.
+ */
 export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUser> {
   if (!jwt) throw new HttpError(401, "Sign in to use this feature.");
 
@@ -71,37 +77,48 @@ export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUs
     }
   }
 
-  const client = getSupabaseAdmin();
-  const { data: authUser, error: authError } = await client.auth.getUser(jwt);
-  if (authError || !authUser.user) {
-    throw new HttpError(401, "Your sign-in has expired. Please sign in again.");
-  }
-  let { data: profile, error: profileError } = await client
-    .from("profiles")
-    .select("role, class_level, subject")
-    .eq("id", authUser.user.id)
-    .maybeSingle();
+  const cacheKey = `auth:token:${hashCacheToken(jwt)}`;
+  return serverCache.getOrFetch<VerifiedUser>(
+    cacheKey,
+    async () => {
+      const client = getSupabaseAdmin();
+      const { data: authUser, error: authError } = await client.auth.getUser(jwt);
+      if (authError || !authUser.user) {
+        throw new HttpError(401, "Your sign-in has expired. Please sign in again.");
+      }
+      let { data: profile, error: profileError } = await client
+        .from("profiles")
+        .select("role, class_level, subject")
+        .eq("id", authUser.user.id)
+        .maybeSingle();
 
-  if (profileError) {
-    const fallback = await client
-      .from("profiles")
-      .select("role, class_level")
-      .eq("id", authUser.user.id)
-      .maybeSingle();
-    if (fallback.error) throw fallback.error;
-    profile = fallback.data ? { ...fallback.data, subject: null } : null;
-  }
+      if (profileError) {
+        const fallback = await client
+          .from("profiles")
+          .select("role, class_level")
+          .eq("id", authUser.user.id)
+          .maybeSingle();
+        if (fallback.error) throw fallback.error;
+        profile = fallback.data ? { ...fallback.data, subject: null } : null;
+      }
 
-  const rawRole = profile?.role;
-  const role: "student" | "teacher" | "admin" =
-    rawRole === "teacher" || rawRole === "admin" ? rawRole : "student";
+      const rawRole = profile?.role;
+      const role: "student" | "teacher" | "admin" =
+        rawRole === "teacher" || rawRole === "admin" ? rawRole : "student";
 
-  return {
-    userId: authUser.user.id,
-    classLevel: profile?.class_level ?? undefined,
-    role,
-    subject: profile?.subject ? String(profile.subject) : undefined,
-  };
+      return {
+        userId: authUser.user.id,
+        classLevel: profile?.class_level ?? undefined,
+        role,
+        subject: profile?.subject ? String(profile.subject) : undefined,
+      };
+    },
+    {
+      ttlMs: 3 * 60 * 1000,
+      staleWhileRevalidateMs: 5 * 60 * 1000,
+      tags: ["auth", "users"],
+    }
+  );
 }
 
 export const supabaseIsConfigured = backendSupabaseConfigured;

@@ -175,7 +175,11 @@ export default function UploadPage() {
   const loadMocks = async () => {
     setUploadedMocks(getInitialMocks({ type: "mock" }));
     try {
-      const { tests } = await fetchMocks({ type: "mock" });
+      const { tests } = await fetchMocks({ type: "mock" }, (synced) => {
+        if (synced.tests && synced.tests.length > 0) {
+          setUploadedMocks(synced.tests);
+        }
+      });
       if (tests && tests.length > 0) {
         setUploadedMocks(tests);
       }
@@ -187,7 +191,9 @@ export default function UploadPage() {
   const loadRevisionSheetsList = async () => {
     setUploadedSheets(loadLocalCustomRevisionSheets());
     try {
-      const customSheets = await fetchRevisionSheets({ onlyCustom: true });
+      const customSheets = await fetchRevisionSheets({ onlyCustom: true }, (synced) => {
+        setUploadedSheets(synced);
+      });
       setUploadedSheets(customSheets);
     } catch {
       // Local custom sheets are already displayed

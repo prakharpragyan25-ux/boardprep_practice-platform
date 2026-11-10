@@ -37,7 +37,10 @@ export default function AnnouncementsPage() {
 
   const refreshAnnouncements = useCallback(async () => {
     try {
-      const list = await loadAllAnnouncements();
+      const list = await loadAllAnnouncements((synced) => {
+        setAnnouncements(synced);
+        setLoading(false);
+      });
       setAnnouncements(list);
     } catch {
       // keep existing
@@ -48,7 +51,12 @@ export default function AnnouncementsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    loadAllAnnouncements().then((list) => {
+    loadAllAnnouncements((synced) => {
+      if (!cancelled) {
+        setAnnouncements(synced);
+        setLoading(false);
+      }
+    }).then((list) => {
       if (!cancelled) {
         setAnnouncements(list);
         setLoading(false);
@@ -56,8 +64,8 @@ export default function AnnouncementsPage() {
     });
 
     const interval = setInterval(() => {
-      if (!cancelled) refreshAnnouncements();
-    }, 5000);
+      if (!cancelled) void refreshAnnouncements();
+    }, 60_000);
 
     let channel: any = null;
     if (supabaseConfigured) {

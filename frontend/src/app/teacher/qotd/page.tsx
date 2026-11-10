@@ -7,6 +7,7 @@ import { scopeText, useClassChoice } from "@/components/teacher/teacher";
 import {
   BUILTIN_SUBJECTS,
   deleteQotdQuestion,
+  getCachedTeacherQotd,
   getStoredCustomSubjects,
   getTodayDateString,
   loadTeacherQotd,
@@ -18,8 +19,13 @@ import {
 
 export default function QotdPage() {
   const { sel } = useClassChoice();
-  const [questions, setQuestions] = useState<QotdQuestion[]>([]);
-  const [loading, setLoading] = useState(true);
+  const classLevelInit = sel === "all" ? undefined : sel.startsWith("12") ? "12" : "10";
+  const [questions, setQuestions] = useState<QotdQuestion[]>(
+    () => getCachedTeacherQotd({ classLevel: classLevelInit }) ?? []
+  );
+  const [loading, setLoading] = useState<boolean>(
+    () => getCachedTeacherQotd({ classLevel: classLevelInit }) === null
+  );
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
@@ -63,9 +69,18 @@ export default function QotdPage() {
   }, [sel]);
 
   async function fetchQuestions() {
-    setLoading(true);
     const classLevelParam = sel === "all" ? undefined : sel.startsWith("12") ? "12" : "10";
-    const data = await loadTeacherQotd({ classLevel: classLevelParam });
+    const cached = getCachedTeacherQotd({ classLevel: classLevelParam });
+    if (cached) {
+      setQuestions(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    const data = await loadTeacherQotd({ classLevel: classLevelParam }, (synced) => {
+      setQuestions(synced);
+      setLoading(false);
+    });
     setQuestions(data);
     setLoading(false);
   }

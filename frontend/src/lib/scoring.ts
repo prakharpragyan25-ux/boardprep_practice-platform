@@ -304,15 +304,14 @@ export function scoreAttempt(
 export const REVISION_THRESHOLD = 60;
 
 export async function submitTestAttempt(testId: string, answers: Record<string, string>) {
-  const { data, error } = await supabase().rpc("submit_test", {
-    p_test_id: testId,
-    p_answers: answers,
+  const res = await fetch(`/api/mocks/${encodeURIComponent(testId)}/submit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ answers }),
   });
-
-  if (error) {
-    console.error("Submission failed:", error.message);
-    throw error;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || "Submission failed");
   }
-
-  return data;
+  return data.attempt ?? data;
 }

@@ -12,6 +12,7 @@ import {
   addDoubt,
   DOUBT_MAX,
   DOUBT_MIN,
+  loadCachedDoubts,
   loadDoubts,
   removeDoubt,
   type Doubt,
@@ -26,27 +27,42 @@ export default function DoubtBoard() {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
-  const [list, setList] = useState<Doubt[] | null>(null);
+  const [list, setList] = useState<Doubt[] | null>(() => loadCachedDoubts(session.userId));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    const fetchDoubts = () => {
-      loadDoubts(session.userId)
+    const cached = loadCachedDoubts(session.userId);
+    if (cached) setList(cached);
+
+    const fetchDoubts = (forceNetwork = false) => {
+      loadDoubts(session.userId, {
+        forceNetwork,
+        onUpdate: (synced) => {
+          if (!cancelled) setList(synced);
+        },
+      })
         .then((data) => {
           if (!cancelled) setList(data);
         })
         .catch((err) => {
-          if (!cancelled) setError(err instanceof Error ? err.message : "Could not load doubts.");
+          if (!cancelled && !cached) {
+            setError(err instanceof Error ? err.message : "Could not load doubts.");
+          }
         });
     };
 
-    fetchDoubts();
+    fetchDoubts(false);
 
-    const interval = setInterval(fetchDoubts, 4000);
+    const interval = setInterval(() => fetchDoubts(true), 60_000);
+    const onFocus = () => {
+      if (document.visibilityState === "visible") fetchDoubts(false);
+    };
+    window.addEventListener("visibilitychange", onFocus);
     return () => {
       cancelled = true;
       clearInterval(interval);
+      window.removeEventListener("visibilitychange", onFocus);
     };
   }, [session.userId]);
 

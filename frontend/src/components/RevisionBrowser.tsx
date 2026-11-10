@@ -30,14 +30,22 @@ export default function RevisionBrowser({
   );
 
   useEffect(() => {
+    let active = true;
     setRevisionSheets(getInitialRevisionSheets());
-    fetchRevisionSheets()
+    fetchRevisionSheets(undefined, (synced) => {
+      if (active && synced && synced.length > 0) {
+        setRevisionSheets(synced);
+      }
+    })
       .then((loaded) => {
-        if (loaded && loaded.length > 0) {
+        if (active && loaded && loaded.length > 0) {
           setRevisionSheets(loaded);
         }
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Strictly filter revision sheets and file items to ONLY the student's current class (10 or 12)

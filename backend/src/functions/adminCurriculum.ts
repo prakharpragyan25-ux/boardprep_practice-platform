@@ -8,6 +8,7 @@ import {
 import { requireAdminAccess } from "./adminUsers";
 import { subjects as defaultSubjects, questions as defaultQuestions } from "../data/content";
 import { dailyQuestions } from "../data/daily";
+import { serverCache } from "../lib/serverCache";
 import {
   asObject,
   fail,
@@ -495,6 +496,7 @@ function loadCurriculumMeta(): StoredCurriculumMeta {
 
 function saveCurriculumMeta(meta: StoredCurriculumMeta) {
   memoryMeta = meta;
+  serverCache.invalidateByTags("curriculum", "mocks");
   try {
     fs.mkdirSync(path.dirname(CURRICULUM_STORE_PATH), { recursive: true });
     fs.writeFileSync(CURRICULUM_STORE_PATH, JSON.stringify(meta, null, 2), "utf8");
@@ -568,6 +570,22 @@ function parseKeywords(raw: unknown): string[] {
  * Fetches all subjects and chapters grouped by class_level (10, 12) and subject.
  */
 export async function listCurriculum(filters?: {
+  classLevel?: 10 | 12;
+  subject?: string;
+}): Promise<{
+  subjects: CurriculumSubjectGroup[];
+  chapters: CurriculumChapter[];
+  byClass: { "10": CurriculumSubjectGroup[]; "12": CurriculumSubjectGroup[] };
+}> {
+  const cacheKey = `curriculum:list:${filters?.classLevel ?? "all"}:${(filters?.subject ?? "all").toLowerCase()}`;
+  return serverCache.getOrFetch(
+    cacheKey,
+    async () => listCurriculumUncached(filters),
+    { ttlMs: 180_000, staleWhileRevalidateMs: 300_000, tags: ["curriculum", "mocks"] }
+  );
+}
+
+async function listCurriculumUncached(filters?: {
   classLevel?: 10 | 12;
   subject?: string;
 }): Promise<{
