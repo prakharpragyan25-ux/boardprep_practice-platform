@@ -3,7 +3,7 @@ import { toBackendRequest, toNextResponse } from "@/lib/nextAdapter";
 
 export const dynamic = "force-dynamic";
 
-const run = async (req: Request) => toNextResponse(await handleMockProgress(await toBackendRequest(req), req));
+const run = async (req: Request) => toNextResponse(await handleMockProgress(await toBackendRequest(req)), req);
 
 export const GET = run;
 export const PUT = run;

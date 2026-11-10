@@ -8,5 +8,5 @@ export async function GET(
   context: { params: Promise<{ attemptId: string }> }
 ) {
   const { attemptId } = await context.params;
-  return toNextResponse(await handleResultById(await toBackendRequest(req), attemptId, req));
+  return toNextResponse(await handleResultById(await toBackendRequest(req), attemptId), req);
 }
