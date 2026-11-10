@@ -32,7 +32,7 @@ CREATE TABLE public.test_progress (
     answers JSONB NOT NULL DEFAULT '{}'::jsonb, -- { "q_id": "answer" }
     flagged_question_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
     started_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
-    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT (TIMEZONE('utc'::text, NOW()) + INTERVAL '1 hour'),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
     PRIMARY KEY (student_id, test_id)
 );

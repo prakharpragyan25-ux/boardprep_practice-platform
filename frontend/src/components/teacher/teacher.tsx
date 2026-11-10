@@ -26,12 +26,7 @@ export const ACTIVITIES: { name: string; did: Record<string, number>; score?: Re
   { name: "PYQ practice", did: { "10a": 70, "10b": 52, "12a": 79, "12c": 41 }, score: { "10a": 64, "10b": 57, "12a": 71, "12c": 50 } },
 ];
 
-export const DOUBTS = [
-  { id: "d1", classId: "12c", student: "Aarti S.", text: "Why is the discriminant negative here?", days: 2 },
-  { id: "d2", classId: "10b", student: "Rohan K.", text: "Heights and distances, which angle do I use?", days: 1 },
-  { id: "d3", classId: "10a", student: "Nisha V.", text: "Is the HCF of 3 numbers the same trick?", days: 0 },
-  { id: "d4", classId: "12a", student: "Dev M.", text: "Integration by parts, which one is u?", days: 0 },
-];
+export const DOUBTS: { id: string; classId: string; student: string; text: string; days: number }[] = [];
 
 export const WEAK = [
   { classId: "12c", chapter: "Integrals", students: 14 },

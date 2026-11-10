@@ -20,6 +20,7 @@ import { loadAttempts } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
 import { streakOf, xpOf } from "@/lib/stats";
 import { chapterName, subjects, testById } from "@/data/content";
+import { findTestTitleById, getInitialMockById } from "@/lib/mocks";
 import type { Attempt } from "@/lib/types";
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
@@ -85,7 +86,8 @@ export default function StudyPage() {
   const classAttempts = useMemo(
     () =>
       (attempts ?? []).filter((a) => {
-        const t = testById(a.testId);
+        if (a.classLevel === 10 || a.classLevel === 12) return a.classLevel === classLevel;
+        const t = getInitialMockById(a.testId) ?? testById(a.testId);
         if (t) return t.classLevel === classLevel;
         return a.result.topics.some((top) => classChapterIds.has(top.chapterId));
       }),
@@ -217,7 +219,7 @@ export default function StudyPage() {
             <ul className="sd-list">
               {classAttempts.slice(0, 5).map((a) => (
                 <li key={a.id}>
-                  <Link href={`/student/results/${a.id}`}>{testById(a.testId)?.title ?? a.testId}</Link>
+                  <Link href={`/student/results/${a.id}`}>{a.testTitle ?? findTestTitleById(a.testId) ?? testById(a.testId)?.title ?? a.testId}</Link>
                   <span className="sd-score">
                     {a.result.earned} of {a.result.total}
                   </span>

@@ -1,4 +1,4 @@
-import { getSupabaseAdmin, HttpError } from "../config/supabaseAdmin";
+import { getSupabaseAdmin, HttpError, verifyStudentToken } from "../config/supabaseAdmin";
 
 export type Paper = {
   id: string;
@@ -39,9 +39,8 @@ export async function listPapers(): Promise<Paper[]> {
 export class PyqService {
   /** A temporary 10 minute link to a paper in the private PYQS bucket, after checking the student's sign-in. */
   static async getSignedPaperUrl(userJwtToken: string, paperId: string) {
+    await verifyStudentToken(userJwtToken);
     const db = getSupabaseAdmin();
-    const { data: { user }, error: authErr } = await db.auth.getUser(userJwtToken);
-    if (authErr || !user) throw new HttpError(401, "Your sign-in has expired. Please sign in again.");
 
     const { data: paper, error: dbErr } = await db.from("papers").select("title, storage_path").eq("id", paperId).single();
     if (dbErr || !paper) throw new HttpError(404, "Question paper not found.");

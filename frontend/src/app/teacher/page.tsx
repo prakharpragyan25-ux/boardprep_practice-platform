@@ -1,7 +1,7 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
 import CardDoodle, { type DoodleName } from "@/components/CardDoodle";
 import OfferFrame from "@/components/OfferFrame";
@@ -9,20 +9,74 @@ import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
 import {
   ACTIVITIES,
   CLASSES,
-  DOUBTS,
   WEAK,
   className,
   inSel,
   scopeText,
   useClassChoice,
 } from "@/components/teacher/teacher";
+import { loadAllDoubts, type Doubt } from "@/lib/doubts";
+import { supabase, supabaseConfigured } from "@/lib/supabase";
 
 type Tone = "emerald" | "blue" | "sand" | "copper";
 
 export default function TeacherHomePage() {
   const { sel } = useClassChoice();
-  const pathname = usePathname() ?? "";
   const basePrefix = "/teacher";
+
+  const [doubts, setDoubts] = useState<Doubt[]>([]);
+
+  const refreshDoubts = useCallback(async () => {
+    try {
+      const list = await loadAllDoubts();
+      setDoubts(list);
+    } catch {
+      // keep existing state
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadAllDoubts()
+      .then((list) => {
+        if (!cancelled) setDoubts(list);
+      })
+      .catch(() => {});
+
+    const interval = setInterval(() => {
+      if (!cancelled) void refreshDoubts();
+    }, 5000);
+
+    let channel: any = null;
+    if (supabaseConfigured) {
+      try {
+        channel = supabase()
+          .channel("teacher-home-doubts-sync")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "doubts" },
+            () => {
+              void refreshDoubts();
+            }
+          )
+          .subscribe();
+      } catch {
+        // ignore
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      if (channel) {
+        try {
+          supabase().removeChannel(channel);
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [refreshDoubts]);
 
   const chosen = CLASSES.filter((c) => inSel(sel, c.id));
   const totalStudents = chosen.reduce((n, c) => n + c.students, 0);
@@ -30,7 +84,21 @@ export default function TeacherHomePage() {
   const avgScore = Math.round(
     chosen.reduce((n, c) => n + c.avg * c.students, 0) / Math.max(totalStudents, 1)
   );
-  const openDoubts = DOUBTS.filter((d) => inSel(sel, d.classId));
+
+  // Filter live doubts from database by active class selection and open/pending status
+  const openDoubts = doubts.filter((d) => {
+    const isPending = d.status === "open" || d.status === "pending";
+    if (!isPending) return false;
+    if (!sel || sel === "all") return true;
+    if (sel.startsWith("10") || sel === "10" || sel === "c10a" || sel === "c10b") {
+      return d.classLevel === 10;
+    }
+    if (sel.startsWith("12") || sel === "12" || sel === "c12a" || sel === "c12b" || sel === "c12c") {
+      return d.classLevel === 12;
+    }
+    return true;
+  });
+
   const weakTopics = WEAK.filter((w) => inSel(sel, w.classId));
 
   const tools: {
@@ -63,7 +131,7 @@ export default function TeacherHomePage() {
     {
       href: `${basePrefix}/doubts`,
       title: "Student Doubts",
-      note: `${openDoubts.length} open doubts waiting for your answer`,
+      note: `${openDoubts.length} open ${openDoubts.length === 1 ? "doubt" : "doubts"} waiting for your answer`,
       icon: "doubt",
       tone: "blue",
       doodle: "pencil",

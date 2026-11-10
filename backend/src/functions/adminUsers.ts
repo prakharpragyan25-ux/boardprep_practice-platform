@@ -4,6 +4,7 @@ import {
   bearerToken,
   verifyStudentToken,
   backendSupabaseConfigured,
+  isDevShortcutAllowed,
 } from "../config/supabaseAdmin";
 import { hasAdminSession } from "../config/adminKey";
 import {
@@ -51,10 +52,11 @@ export async function requireAdminAccess(
   }
   const token = bearerToken(req.headers["authorization"]);
   if (
-    token === "admin" ||
-    token === "009" ||
-    token === "dev-admin-009" ||
-    token === "admin-key"
+    isDevShortcutAllowed() &&
+    (token === "admin" ||
+      token === "009" ||
+      token === "dev-admin-009" ||
+      token === "admin-key")
   ) {
     return { userId: "admin", role: "admin" };
   }

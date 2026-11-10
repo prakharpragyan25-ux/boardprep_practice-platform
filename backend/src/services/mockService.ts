@@ -1404,11 +1404,45 @@ export const getMockById = getTestById;
 
 export const submitMockAttempt = submitTestAttempt;
 
+function mapAttemptRow(row: any, items: QuestionResult[] = [], answers: Record<string, string> = {}): Attempt {
+  const testObj = row.test || {};
+  const testId = String(row.test_id || testObj.id || "");
+  const store = loadCustomStore();
+  const localTest = store.tests.find((t) => t.id === testId) ?? sampleTests.find((t) => t.id === testId);
+  const testTitle = testObj.title ? String(testObj.title) : localTest?.title;
+  const rawClass = testObj.class_level ?? localTest?.classLevel;
+  const classLevel: 10 | 12 | undefined =
+    Number(rawClass) === 10 || Number(rawClass) === 12 ? (Number(rawClass) as 10 | 12) : undefined;
+  const topics: TopicResult[] = Array.isArray(row.topic_breakdown) ? row.topic_breakdown : [];
+
+  return {
+    id: String(row.id),
+    testId,
+    testTitle,
+    classLevel,
+    answers,
+    result: {
+      earned: Number(row.earned_marks ?? 0),
+      total: Number(row.total_marks ?? 0),
+      percentage: Number(row.percentage ?? 0),
+      correct: Number(row.correct_count ?? 0),
+      incorrect: Number(row.incorrect_count ?? 0),
+      unanswered: Number(row.unanswered_count ?? 0),
+      items,
+      topics,
+    },
+    submittedAt: String(row.submitted_at || new Date().toISOString()),
+  };
+}
+
 export async function getAttemptById(
   userIdOrAttemptId: string,
   attemptIdOrIsAdmin?: string | boolean,
   isAdmin: boolean = false
-) {
+): Promise<Attempt> {
+  if (!supabaseIsConfigured) {
+    throw new HttpError(404, "Attempt not found");
+  }
   const supabase = getSupabaseAdmin();
   let attemptId: string;
   let userId: string | undefined;
@@ -1424,27 +1458,79 @@ export async function getAttemptById(
   }
 
   let query = supabase.from("test_attempts").select("*, test:tests(*)").eq("id", attemptId);
-  if (!admin && userId) {
+  if (!admin && userId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
     query = query.eq("student_id", userId);
   }
-  const { data, error } = await query.single();
+  const { data, error } = await query.maybeSingle();
   if (error || !data) throw new HttpError(404, "Attempt not found");
-  return data;
+
+  const { data: ansRows } = await supabase
+    .from("attempt_answers")
+    .select("question_id, student_answer, is_correct, earned_marks")
+    .eq("attempt_id", attemptId);
+
+  const answers: Record<string, string> = {};
+  const items: QuestionResult[] = [];
+  const qIds = (ansRows ?? []).map((a: any) => String(a.question_id)).filter(Boolean);
+
+  if (qIds.length > 0) {
+    const [{ data: qRows }, { data: keyRows }] = await Promise.all([
+      supabase.from("questions").select("id, chapter_id, type, text, marks, options").in("id", qIds),
+      supabase.from("question_answers").select("question_id, correct_option_index, sample_answer, explanation").in("question_id", qIds),
+    ]);
+    const qMap = new Map((qRows ?? []).map((q: any) => [String(q.id), q]));
+    const kMap = new Map((keyRows ?? []).map((k: any) => [String(k.question_id), k]));
+
+    for (const ar of ansRows ?? []) {
+      const qId = String(ar.question_id);
+      const given = ar.student_answer ? String(ar.student_answer) : "";
+      if (given) answers[qId] = given;
+      const qRow = qMap.get(qId);
+      const kRow = kMap.get(qId);
+      const marks = Number(qRow?.marks ?? 1);
+      const earned = Number(ar.earned_marks ?? 0);
+      const options = Array.isArray(qRow?.options) ? qRow.options.map(String) : [];
+      const expected =
+        qRow?.type === "mcq"
+          ? options[Number(kRow?.correct_option_index ?? -1)] ?? ""
+          : String(kRow?.sample_answer ?? "");
+      items.push({
+        questionId: qId,
+        text: qRow?.text ? String(qRow.text) : undefined,
+        chapterId: qRow?.chapter_id ? String(qRow.chapter_id) : undefined,
+        chapterName: qRow?.chapter_id ? sampleChapterName(String(qRow.chapter_id)) : undefined,
+        answered: Boolean(given.trim()),
+        correct: Boolean(ar.is_correct),
+        partial: earned > 0 && earned < marks,
+        earned,
+        marks,
+        given,
+        expected,
+        explanation: kRow?.explanation ? String(kRow.explanation) : undefined,
+        simulated: qRow?.type === "short-answer",
+      });
+    }
+  }
+
+  return mapAttemptRow(data, items, answers);
 }
 
-export async function listAttempts(userId: string, testId?: string) {
+export async function listAttempts(userId: string, testId?: string): Promise<Attempt[]> {
+  if (!supabaseIsConfigured || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+    return [];
+  }
   const supabase = getSupabaseAdmin();
   let query = supabase
     .from("test_attempts")
     .select(
-      "id, test_id, earned_marks, total_marks, percentage, correct_count, incorrect_count, unanswered_count, topic_breakdown, submitted_at"
+      "id, test_id, earned_marks, total_marks, percentage, correct_count, incorrect_count, unanswered_count, topic_breakdown, submitted_at, test:tests(id, title, class_level)"
     )
     .eq("student_id", userId)
     .order("submitted_at", { ascending: false });
   if (testId) query = query.eq("test_id", testId);
   const { data, error } = await query;
   if (error) throw new HttpError(500, error.message);
-  return data ?? [];
+  return (data ?? []).map((r: any) => mapAttemptRow(r));
 }
 
 export async function listSubjects() {
@@ -1486,6 +1572,10 @@ export async function saveTestProgress(
     answers: progress?.answers ?? {},
     current_question_index:
       progress?.currentQuestionIndex ?? progress?.current_question_index ?? progress?.index ?? 0,
+    expires_at:
+      progress?.expiresAt ??
+      progress?.expires_at ??
+      new Date(Date.now() + 60 * 60_000).toISOString(),
     updated_at: new Date().toISOString(),
   });
   if (error) throw new HttpError(500, error.message);

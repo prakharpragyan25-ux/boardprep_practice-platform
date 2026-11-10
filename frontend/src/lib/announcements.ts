@@ -54,6 +54,11 @@ function normalizeTargetClasses(raw: unknown): string[] {
         }
       } catch {}
     }
+    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+      const inner = trimmed.slice(1, -1);
+      const parts = inner.split(",").map((s) => s.replace(/^["']|["']$/g, "").trim()).filter(Boolean);
+      return parts.length > 0 ? parts : ["all"];
+    }
     return trimmed.split(",").map((s) => s.trim()).filter(Boolean);
   }
   return ["all"];

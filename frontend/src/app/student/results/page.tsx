@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSession } from "@/components/session";
 import { loadAttempts } from "@/lib/store";
 import { testById } from "@/data/content";
-import { findTestTitleById } from "@/lib/mocks";
+import { fetchResults, findTestTitleById } from "@/lib/mocks";
 import type { Attempt } from "@/lib/types";
 
 export default function ResultsListPage() {
@@ -13,7 +13,19 @@ export default function ResultsListPage() {
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
 
   useEffect(() => {
-    setAttempts(loadAttempts(session.userId));
+    const local = loadAttempts(session.userId);
+    setAttempts(local);
+    let active = true;
+    fetchResults()
+      .then((remote) => {
+        if (!active || !Array.isArray(remote) || remote.length === 0) return;
+        const seen = new Set(remote.map((r) => r.id));
+        setAttempts([...remote, ...local.filter((l) => !seen.has(l.id))]);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [session.userId]);
 
   return (
