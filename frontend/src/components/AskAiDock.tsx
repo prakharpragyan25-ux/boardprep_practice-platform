@@ -167,7 +167,7 @@ export default function AskAiDock() {
             {note && <p className="muted ask-note" role="status">{note}</p>}
             <div className="ask-row">
               <button type="button" className="btn btn-ghost" onClick={paste}>Paste</button>
-              <button type="button" className="btn btn-primary" onClick={() => ask(text)} disabled={thinking || text.trim().length < 3}>Ask AI</button>
+              <button type="button" className="btn btn-primary" onClick={() => ask(text)} disabled={thinking || !text.trim()}>Ask AI</button>
             </div>
           </div>
         </section>

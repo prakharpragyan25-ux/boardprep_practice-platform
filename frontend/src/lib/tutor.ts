@@ -1,4 +1,4 @@
-import { apiCall, getAccessToken } from "./apiAuth";
+import { apiCall, getAccessToken, ApiError } from "./apiAuth";
 import { answerFromSyllabus, parseCommand, starterQuestions } from "./syllabusMatcher";
 
 /*
@@ -17,9 +17,11 @@ export function askTutorLocal(question: string, classLevel: 10 | 12): TutorReply
 
 export async function askTutor(question: string, classLevel: 10 | 12): Promise<TutorReply> {
   const token = await getAccessToken();
-  if (token) {
+  try {
     const res = await apiCall<TutorReply>("/api/tutor", token, { method: "POST", body: { question, classLevel } });
     if (res) return res;
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
   }
   return askTutorLocal(question, classLevel);
 }

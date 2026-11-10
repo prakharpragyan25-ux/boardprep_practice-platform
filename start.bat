@@ -39,6 +39,7 @@ if not exist "%ROOT%backend\node_modules" (
 
 rem ---- 3. Build step (skipped if run as: start.bat dev)
 set NEXT_PUBLIC_DEV_LOGIN=1
+set BACKEND_URL=http://localhost:4000
 
 if /i "%~1"=="dev" (
     echo Starting in DEV mode...
@@ -102,9 +103,9 @@ goto nextport
 :portfree
 rem ---- 5. Launch Backend in background window
 if /i "%~1"=="dev" (
-    start "BoardPrep API" /min cmd /c "cd /d "%ROOT%backend" && npm run dev"
+    start "BoardPrep API" /min cmd /c "cd /d """%ROOT%backend""" && npm run dev"
 ) else (
-    start "BoardPrep API" /min cmd /c "cd /d "%ROOT%backend" && npm run start"
+    start "BoardPrep API" /min cmd /c "cd /d """%ROOT%backend""" && npm run start"
 )
 
 echo.

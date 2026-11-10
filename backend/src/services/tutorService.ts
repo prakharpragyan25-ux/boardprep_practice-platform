@@ -50,12 +50,15 @@ export function validateQuestion(raw: {
   if (raw.classLevel !== 10 && raw.classLevel !== 12) {
     return { ok: false, error: "Class must be 10 or 12." };
   }
-  if (typeof raw.question !== "string") {
+  if (typeof raw.question !== "string" || !raw.question.trim()) {
     return { ok: false, error: "Type a question." };
   }
   const { command, question } = parseCommand(raw.question);
-  if (question.length < 3) {
+  if (command && question.length < 1) {
     return { ok: false, error: "Type a question after the command." };
+  }
+  if (question.length < 1) {
+    return { ok: false, error: "Type a question." };
   }
   if (question.length > QUESTION_MAX) {
     return { ok: false, error: `Keep your question under ${QUESTION_MAX} characters.` };
@@ -183,10 +186,9 @@ function commandHint(command: TutorCommand): string {
 
 // Candidates in order of speed and current API availability
 const CANDIDATE_MODELS = [
-  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash-lite",
   "gemini-flash-lite-latest",
   "gemini-3.8-flash",
-  "gemini-3.5-flash-lite",
   "gemini-flash-latest",
 ];
 
@@ -201,7 +203,7 @@ export async function askGemini(
   const apiKey = (process.env.GEMINI_API_KEY || process.env.AI_API_KEY || "").trim();
   if (!apiKey) return null;
 
-  const preferredModel = (process.env.GEMINI_MODEL || process.env.PRIMARY_GEMINI_MODEL || "").trim();
+  const preferredModel = (process.env.GEMINI_MODEL || process.env.PRIMARY_GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
   const modelsToTry = [
     preferredModel,
     ...CANDIDATE_MODELS,

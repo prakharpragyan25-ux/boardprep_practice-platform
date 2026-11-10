@@ -79,7 +79,9 @@ test("rate limit: 15 questions per 10 minutes", () => {
 });
 
 test("question validation", () => {
-  assert.equal(validateQuestion({ question: "hi", classLevel: 10 }).ok, false);
+  assert.equal(validateQuestion({ question: "hi", classLevel: 10 }).ok, true);
+  assert.equal(validateQuestion({ question: "", classLevel: 10 }).ok, false);
+  assert.equal(validateQuestion({ question: "   ", classLevel: 10 }).ok, false);
   assert.equal(validateQuestion({ question: "/steps ", classLevel: 10 }).ok, false);
   assert.equal(validateQuestion({ question: "what is x", classLevel: 9 }).ok, false);
   assert.equal(validateQuestion({ question: "a".repeat(501), classLevel: 10 }).ok, false);
