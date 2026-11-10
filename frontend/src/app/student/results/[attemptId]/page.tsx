@@ -8,7 +8,7 @@ import MissionBanner from "@/components/MissionBanner";
 import { getAttempt } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
 import { questionById, testById } from "@/data/content";
-import { findTestTitleById } from "@/lib/mocks";
+import { fetchResultById, findTestTitleById } from "@/lib/mocks";
 import type { Attempt } from "@/lib/types";
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
@@ -19,7 +19,22 @@ export default function ResultPage() {
   const [attempt, setAttempt] = useState<Attempt | null | undefined>(undefined);
 
   useEffect(() => {
-    setAttempt(getAttempt(session.userId, attemptId));
+    const local = getAttempt(session.userId, attemptId);
+    if (local) {
+      setAttempt(local);
+      return;
+    }
+    let active = true;
+    fetchResultById(attemptId)
+      .then((remote) => {
+        if (active) setAttempt(remote);
+      })
+      .catch(() => {
+        if (active) setAttempt(null);
+      });
+    return () => {
+      active = false;
+    };
   }, [session.userId, attemptId]);
 
   if (attempt === undefined) {

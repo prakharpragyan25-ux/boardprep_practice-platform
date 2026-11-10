@@ -473,6 +473,13 @@ export class RevisionService {
             chapter_name: chapterName,
             storage_bucket: REVISION_BUCKET_NAME,
             storage_path: storagePath,
+            uploaded_by:
+              input.uploadedBy &&
+              /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+                input.uploadedBy
+              )
+                ? input.uploadedBy
+                : null,
             created_at: createdAt,
             updated_at: createdAt,
           },

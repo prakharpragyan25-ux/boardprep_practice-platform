@@ -338,7 +338,7 @@ export default function AdminUsersPage() {
           fullName: newName.trim(),
           email: newEmail.trim().toLowerCase(),
           role: newRole,
-          classLevel: newRole === "teacher" ? newClassLevel : newClassLevel,
+          classLevel: newRole === "teacher" ? null : newClassLevel,
           section: newRole === "teacher" ? null : newSection,
           subject: newRole === "teacher" ? newSubject : null,
           regNo: newRegNo.trim() || undefined,

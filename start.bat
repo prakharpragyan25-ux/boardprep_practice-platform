@@ -1,7 +1,8 @@
 @echo off
 setlocal enabledelayedexpansion
 title BoardPrep
-cd /d "%~dp0"
+set "ROOT=%~dp0"
+cd /d "%ROOT%"
 
 rem ---- 1. Node.js 20 or newer check
 where node >nul 2>nul

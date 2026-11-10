@@ -8,7 +8,7 @@ import {
 import { asObject, fail, ok, toResponse, type BackendRequest, type BackendResponse } from "./http";
 import { RevisionService } from "../services/revisionService";
 
-async function requireTeacherOrAdminForRevision(req: BackendRequest): Promise<{ userId: string }> {
+export async function requireTeacherOrAdminForRevision(req: BackendRequest): Promise<{ userId: string }> {
   if (hasAdminSession(req.headers["cookie"])) {
     return { userId: "admin-key" };
   }
@@ -24,6 +24,7 @@ async function requireTeacherOrAdminForRevision(req: BackendRequest): Promise<{ 
   if (
     !supabaseIsConfigured ||
     process.env.NODE_ENV !== "production" ||
+    process.env.NEXT_PUBLIC_DEV_LOGIN === "1" ||
     devRole === "teacher" ||
     devRole === "admin"
   ) {

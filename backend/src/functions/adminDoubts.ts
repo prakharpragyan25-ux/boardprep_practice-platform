@@ -4,6 +4,7 @@ import {
   bearerToken,
   verifyStudentToken,
   backendSupabaseConfigured,
+  isDevShortcutAllowed,
 } from "../config/supabaseAdmin";
 import { ADMIN_KEY_USER, hasAdminSession } from "../config/adminKey";
 import {
@@ -104,16 +105,18 @@ export async function requireTeacherOrAdmin(
     return { userId: "admin", role: "admin" };
   }
   const token = bearerToken(req.headers["authorization"]);
-  if (
-    token === "admin" ||
-    token === "009" ||
-    token === "dev-admin-009" ||
-    token === "admin-key"
-  ) {
-    return { userId: "admin", role: "admin" };
-  }
-  if (token === "teacher") {
-    return { userId: "teacher", role: "teacher" };
+  if (isDevShortcutAllowed()) {
+    if (
+      token === "admin" ||
+      token === "009" ||
+      token === "dev-admin-009" ||
+      token === "admin-key"
+    ) {
+      return { userId: "admin", role: "admin" };
+    }
+    if (token === "teacher") {
+      return { userId: "teacher", role: "teacher" };
+    }
   }
   if (token && backendSupabaseConfigured) {
     const user = await verifyStudentToken(token);

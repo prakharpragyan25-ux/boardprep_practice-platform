@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Icon from "@/components/Icon";
 import { testById } from "@/data/content";
+import { getInitialMockById } from "@/lib/mocks";
 import { loadProgress, type Progress } from "@/lib/progress";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -26,7 +27,7 @@ export default function ResumeBar({ userId }: { userId: string }) {
     return () => clearInterval(id);
   }, [userId, pathname]);
 
-  const test = progress ? testById(progress.testId) : undefined;
+  const test = progress ? (getInitialMockById(progress.testId) ?? testById(progress.testId)) : undefined;
   if (!progress || !test || hidden || progress.endsAt <= now || pathname.startsWith("/student/tests/")) return null;
 
   const left = Math.ceil((progress.endsAt - now) / 1000);

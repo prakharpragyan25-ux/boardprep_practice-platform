@@ -364,9 +364,7 @@ export default function DoubtsPage() {
           })}
         </ul>
       )}
-      <p className="notice" role="status">
-        Answers are saved on this device only for now. The student does not receive them yet.
-      </p>
+
     </section>
   );
 }

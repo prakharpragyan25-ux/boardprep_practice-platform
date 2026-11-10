@@ -148,17 +148,18 @@ export default function QotdPage() {
     let finalOptions: string[] | null = null;
 
     if (isMCQ) {
+      const selectedOpt = (formOptions[mcqCorrectIndex] ?? "").trim();
+      if (!selectedOpt) {
+        setFormError("Please enter text for the selected correct option.");
+        return;
+      }
       const validOpts = formOptions.map((o) => o.trim()).filter(Boolean);
       if (validOpts.length < 2) {
         setFormError("Multiple Choice Questions require at least 2 non-empty options.");
         return;
       }
       finalOptions = validOpts;
-      finalAnswer = formOptions[mcqCorrectIndex] || validOpts[0];
-      if (!finalAnswer.trim()) {
-        setFormError("Please mark a valid option as the correct answer.");
-        return;
-      }
+      finalAnswer = selectedOpt;
     } else {
       if (!formAnswer.trim()) {
         setFormError("Please provide the reference/model answer so the AI can evaluate students' submissions.");

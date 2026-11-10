@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { handleRevisionSheets } from "@/functions/revision";
+import { handleRevisionSheets, requireTeacherOrAdminForRevision } from "@/functions/revision";
 import { RevisionService } from "@/services/revisionService";
 import { toBackendRequest, toNextResponse } from "@/lib/nextAdapter";
 
@@ -12,9 +12,18 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const contentType = req.headers.get("content-type") || "";
 
-  // Support multipart/form-data file uploads directly
+  // Support multipart/form-data file uploads directly (after verifying teacher/admin access)
   if (contentType.includes("multipart/form-data")) {
     try {
+      const headers: Record<string, string> = {};
+      req.headers.forEach((v, k) => {
+        headers[k.toLowerCase()] = v;
+      });
+      const { userId } = await requireTeacherOrAdminForRevision({
+        method: req.method,
+        headers,
+      });
+
       const formData = await req.formData();
       const file = formData.get("file");
       const title = String(formData.get("title") || "");
@@ -44,6 +53,7 @@ export async function POST(req: Request) {
         chapterName: chapterName || undefined,
         fileName,
         fileBuffer,
+        uploadedBy: userId,
       });
 
       return NextResponse.json({ sheet }, { status: 201, headers: { "Cache-Control": "no-store" } });

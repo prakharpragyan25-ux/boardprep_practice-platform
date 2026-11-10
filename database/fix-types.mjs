@@ -150,7 +150,7 @@ if (fs.existsSync(mockServicePath)) {
   if (!src.includes('listAttempts')) {
     additions.push(`export async function listAttempts(userId: string, testId?: string) {
   const supabase = getSupabaseAdmin();
-  let query = supabase.from("test_attempts").select("id, test_id, score, max_score, created_at, completed_at").eq("student_id", userId).order("created_at", { ascending: false });
+  let query = supabase.from("test_attempts").select("id, test_id, earned_marks, total_marks, percentage, correct_count, incorrect_count, unanswered_count, topic_breakdown, submitted_at").eq("student_id", userId).order("submitted_at", { ascending: false });
   if (testId) query = query.eq("test_id", testId);
   const { data, error } = await query;
   if (error) throw new HttpError(500, error.message);
@@ -185,6 +185,7 @@ if (fs.existsSync(mockServicePath)) {
     test_id: testId,
     answers: progress?.answers ?? {},
     current_question_index: progress?.currentQuestionIndex ?? progress?.current_question_index ?? progress?.index ?? 0,
+    expires_at: progress?.expiresAt ?? progress?.expires_at ?? new Date(Date.now() + 60 * 60_000).toISOString(),
     updated_at: new Date().toISOString(),
   });
   if (error) throw new HttpError(500, error.message);
