@@ -1,4 +1,5 @@
 import { getSupabaseAdmin, HttpError } from "../config/supabaseAdmin";
+import { serverCache } from "../lib/serverCache";
 import {
   answerFromSyllabus,
   findMatches,
@@ -104,6 +105,11 @@ export function resetRateLimitsForTest() {
 }
 
 async function recentQuestionTimes(studentId: string, now: number): Promise<number[]> {
+  // Check in-memory timestamps first before querying database
+  const cached = inMemoryTimestamps.get(studentId);
+  if (cached && cached.length > 0) {
+    return cached.filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
+  }
   try {
     const since = new Date(now - RATE_LIMIT_WINDOW_MS).toISOString();
     const { data, error } = await getSupabaseAdmin()
@@ -113,7 +119,9 @@ async function recentQuestionTimes(studentId: string, now: number): Promise<numb
       .eq("role", "student")
       .gte("created_at", since);
     if (error || !data) return inMemoryTimestamps.get(studentId) ?? [];
-    return data.map((r: { created_at: string }) => new Date(r.created_at).getTime());
+    const times = data.map((r: { created_at: string }) => new Date(r.created_at).getTime());
+    inMemoryTimestamps.set(studentId, times);
+    return times;
   } catch {
     return inMemoryTimestamps.get(studentId) ?? [];
   }
@@ -121,34 +129,45 @@ async function recentQuestionTimes(studentId: string, now: number): Promise<numb
 
 /**
  * Loads recent messages from public.tutor_messages for the authenticated student.
+ * Cached on the server (3 min fresh + 5 min SWR) and invalidated when new messages are sent or cleared.
  */
 export async function loadHistory(studentId: string, limit = 60): Promise<TutorChatMessage[]> {
-  try {
-    const { data, error } = await getSupabaseAdmin()
-      .from("tutor_messages")
-      .select("id, role, text, matched, created_at")
-      .eq("student_id", studentId)
-      .order("created_at", { ascending: false })
-      .limit(limit);
+  return serverCache.getOrFetch<TutorChatMessage[]>(
+    `tutor:history:${studentId}:${limit}`,
+    async () => {
+      try {
+        const { data, error } = await getSupabaseAdmin()
+          .from("tutor_messages")
+          .select("id, role, text, matched, created_at")
+          .eq("student_id", studentId)
+          .order("created_at", { ascending: false })
+          .limit(limit);
 
-    if (error) {
-      console.warn("Could not load tutor history from Supabase:", error.message);
-      return [];
+        if (error) {
+          console.warn("Could not load tutor history from Supabase:", error.message);
+          return [];
+        }
+
+        return (data ?? [])
+          .reverse()
+          .map((r: { id: string; role: string; text: string; matched: boolean; created_at: string }) => ({
+            id: r.id,
+            from: r.role === "student" ? ("me" as const) : ("tutor" as const),
+            text: r.text,
+            matched: r.role === "tutor" ? r.matched : undefined,
+            createdAt: new Date(r.created_at).getTime(),
+          }));
+      } catch (err: any) {
+        console.warn("loadHistory caught error:", err?.message);
+        return [];
+      }
+    },
+    {
+      ttlMs: 3 * 60 * 1000,
+      staleWhileRevalidateMs: 5 * 60 * 1000,
+      tags: ["tutor", `tutor:${studentId}`],
     }
-
-    return (data ?? [])
-      .reverse()
-      .map((r: { id: string; role: string; text: string; matched: boolean; created_at: string }) => ({
-        id: r.id,
-        from: r.role === "student" ? ("me" as const) : ("tutor" as const),
-        text: r.text,
-        matched: r.role === "tutor" ? r.matched : undefined,
-        createdAt: new Date(r.created_at).getTime(),
-      }));
-  } catch (err: any) {
-    console.warn("loadHistory caught error:", err?.message);
-    return [];
-  }
+  );
 }
 
 /**
@@ -161,6 +180,7 @@ export async function clearHistory(studentId: string): Promise<void> {
     .eq("student_id", studentId);
   if (error) throw error;
   inMemoryTimestamps.delete(studentId);
+  serverCache.invalidateByTags(`tutor:${studentId}`, "tutor-telemetry");
 }
 
 function buildTutorSystemPrompt(classLevel: 10 | 12): string {
@@ -326,6 +346,7 @@ export async function answerQuestion(
         created_at: t1,
       },
     ]);
+    serverCache.invalidateByTags(`tutor:${studentId}`, "tutor-telemetry");
   } catch (dbErr: any) {
     console.warn("Could not persist tutor messages to Supabase:", dbErr?.message);
   }

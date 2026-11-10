@@ -25,7 +25,11 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
   useEffect(() => {
     let active = true;
     setList(getInitialMocks({ classLevel, type }));
-    fetchMocks({ classLevel, type })
+    fetchMocks({ classLevel, type }, (synced) => {
+      if (active && synced.tests && synced.tests.length > 0) {
+        setList(synced.tests);
+      }
+    })
       .then((data) => {
         if (!active) return;
         if (data.tests && data.tests.length > 0) {

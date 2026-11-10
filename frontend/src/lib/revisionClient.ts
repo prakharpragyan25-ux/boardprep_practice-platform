@@ -1,4 +1,5 @@
 import { getAccessToken } from "@/lib/apiAuth";
+import { getCached, invalidateClientCache, setCached, swrFetch } from "@/lib/clientCache";
 import { getSession } from "@/lib/auth";
 import { chapterName, subjectById, subjects } from "@/data/content";
 import { REVISION_SHEETS } from "@/data/revisionSheets";
@@ -91,7 +92,16 @@ export function getInitialRevisionSheets(filters?: {
   classLevel?: 10 | 12;
   subjectId?: string;
 }): RevisionSheetItem[] {
-  const localCustom = loadLocalCustomRevisionSheets();
+  const cachedServer =
+    getCached<RevisionSheetItem[]>(
+      `revision:sheets:${filters?.classLevel ?? "all"}:${filters?.subjectId ?? "all"}:false`
+    ) ??
+    getCached<RevisionSheetItem[]>("revision:sheets:all:all:false") ??
+    [];
+  const localCustom = [
+    ...loadLocalCustomRevisionSheets(),
+    ...cachedServer.filter((s) => s.isCustom),
+  ];
   const builtIn: RevisionSheetItem[] = REVISION_SHEETS.map((s) => ({
     id: `builtin-${s.classLevel}-${s.subjectSlug}-${s.chapterSlug}`,
     title: `${s.chapterName} Revision Sheet`,
@@ -125,7 +135,27 @@ export function getInitialRevisionSheets(filters?: {
  * Fetches teacher-uploaded revision sheets from `/api/revision` (and Supabase storage)
  * and merges them with local/built-in revision sheets.
  */
-export async function fetchRevisionSheets(filters?: {
+export async function fetchRevisionSheets(
+  filters?: {
+    classLevel?: 10 | 12;
+    subjectId?: string;
+    onlyCustom?: boolean;
+  },
+  onUpdate?: (sheets: RevisionSheetItem[]) => void
+): Promise<RevisionSheetItem[]> {
+  const cacheKey = `revision:sheets:${filters?.classLevel ?? "all"}:${filters?.subjectId ?? "all"}:${Boolean(filters?.onlyCustom)}`;
+  return swrFetch<RevisionSheetItem[]>(
+    cacheKey,
+    async () => fetchRevisionSheetsUncached(filters),
+    {
+      ttlMs: 180 * 1000,
+      staleTtlMs: 30 * 60 * 1000,
+      onUpdate,
+    }
+  );
+}
+
+async function fetchRevisionSheetsUncached(filters?: {
   classLevel?: 10 | 12;
   subjectId?: string;
   onlyCustom?: boolean;
@@ -138,7 +168,7 @@ export async function fetchRevisionSheets(filters?: {
     if (filters?.classLevel) params.set("classLevel", String(filters.classLevel));
     if (filters?.subjectId) params.set("subjectId", filters.subjectId);
     const qs = params.toString();
-    const res = await fetch(qs ? `/api/revision?${qs}` : "/api/revision", { cache: "no-store" });
+    const res = await fetch(qs ? `/api/revision?${qs}` : "/api/revision");
     if (res.ok) {
       const json = (await res.json().catch(() => ({}))) as { sheets?: RevisionSheetItem[] };
       if (Array.isArray(json.sheets)) {
@@ -331,6 +361,7 @@ export async function uploadRevisionSheet(
     (s) => s.id !== created.id && s.storagePath !== created.storagePath
   );
   saveLocalCustomRevisionSheets([created, ...existing]);
+  invalidateClientCache("revision:");
 
   return created;
 }
@@ -342,6 +373,7 @@ export async function deleteRevisionSheet(id: string): Promise<void> {
   const local = loadLocalCustomRevisionSheets();
   const target = local.find((s) => s.id === id);
   saveLocalCustomRevisionSheets(local.filter((s) => s.id !== id));
+  invalidateClientCache("revision:");
 
   if (typeof window !== "undefined" && supabaseConfigured && target?.storagePath) {
     try {
@@ -372,6 +404,17 @@ export async function deleteRevisionSheet(id: string): Promise<void> {
  * (via /api/revision/view or client-side Supabase), falling back to local uploaded or static PDF.
  */
 export async function getRevisionPdfSignedUrl(options: OpenRevisionPdfOptions): Promise<string> {
+  const pdfCacheKey = `revision:pdf:${options.id ?? ""}:${options.classLevel}:${options.subjectSlug}:${options.chapterSlug}:${options.storagePath ?? ""}`;
+  const cachedUrl = getCached<string>(pdfCacheKey);
+  if (cachedUrl) return cachedUrl;
+  const resolved = await getRevisionPdfSignedUrlUncached(options);
+  if (resolved) {
+    setCached(pdfCacheKey, resolved, { ttlMs: 10 * 60 * 1000, staleTtlMs: 5 * 60 * 1000 });
+  }
+  return resolved;
+}
+
+async function getRevisionPdfSignedUrlUncached(options: OpenRevisionPdfOptions): Promise<string> {
   const { id, chapterSlug, classLevel, subjectSlug, storagePath, pdfUrl } = options;
 
   // Check if there is a locally cached custom PDF in browser storage

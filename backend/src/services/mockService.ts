@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getSupabaseAdmin, HttpError, supabaseIsConfigured } from "../config/supabaseAdmin";
+import { serverCache } from "../lib/serverCache";
 import {
   chapterName as sampleChapterName,
   questionById as sampleQuestionById,
@@ -775,6 +776,7 @@ export async function createMockTest(rawInput: any): Promise<Test> {
     if (tqErr) throw new HttpError(500, `Could not link questions to test: ${tqErr.message}`);
   }
 
+  serverCache.invalidateByTags("mocks", "storage", "curriculum");
   return createdTest;
 }
 
@@ -804,11 +806,31 @@ export async function deleteMockTest(testId: string): Promise<{ ok: true }> {
     if (error) throw new HttpError(500, error.message);
   }
 
+  serverCache.invalidateByTags("mocks", "storage");
   return { ok: true };
 }
 
 /** List published tests (with questions stripped of answer keys). Falls back to sample + custom tests when Supabase is not configured. */
 export async function listTests(filters?: {
+  classLevel?: 10 | 12;
+  type?: "mock" | "revision";
+  subjectId?: string;
+}): Promise<Test[]> {
+  // Server loads and joins the entire published tests dataset once into Server RAM,
+  // and performs all filtering in Node.js CPU so filter variations never hit the database.
+  const allTests = await serverCache.getOrFetch<Test[]>(
+    "mocks:dataset:all",
+    async () => listTestsUncached(),
+    { ttlMs: 180_000, staleWhileRevalidateMs: 600_000, tags: ["mocks", "storage"] }
+  );
+
+  return allTests
+    .filter((t) => !filters?.classLevel || t.classLevel === filters.classLevel)
+    .filter((t) => !filters?.type || t.type === filters.type)
+    .filter((t) => !filters?.subjectId || t.subjectId === filters.subjectId);
+}
+
+async function listTestsUncached(filters?: {
   classLevel?: 10 | 12;
   type?: "mock" | "revision";
   subjectId?: string;
@@ -932,6 +954,21 @@ export async function listTests(filters?: {
 
 /** Fetch a single test by ID with its ordered questions (without answer keys). */
 export async function getTestById(testId: string): Promise<Test> {
+  // Check if the test is already in the server's pre-warmed dataset in RAM
+  const allCached = serverCache.getEntry<Test[]>("mocks:dataset:all")?.value;
+  const fromDataset = allCached?.find((t) => t.id === testId);
+  if (fromDataset && fromDataset.questions && fromDataset.questions.length > 0) {
+    return fromDataset;
+  }
+
+  return serverCache.getOrFetch<Test>(
+    `mocks:id:${testId}`,
+    async () => getTestByIdUncached(testId),
+    { ttlMs: 180_000, staleWhileRevalidateMs: 600_000, tags: ["mocks", `mock:${testId}`] }
+  );
+}
+
+async function getTestByIdUncached(testId: string): Promise<Test> {
   const store = loadCustomStore();
   const customMatch = store.tests.find((t) => t.id === testId);
 
@@ -1375,6 +1412,7 @@ export async function submitTestAttempt(
         .eq("test_id", testId);
     }
   }
+  serverCache.invalidateByTags("attempts", `attempts:${studentId}`, `progress:${studentId}`);
 
   return {
     id: attemptId,
@@ -1435,6 +1473,19 @@ function mapAttemptRow(row: any, items: QuestionResult[] = [], answers: Record<s
 }
 
 export async function getAttemptById(
+  userIdOrAttemptId: string,
+  attemptIdOrIsAdmin?: string | boolean,
+  isAdmin: boolean = false
+): Promise<Attempt> {
+  const key = `attempts:id:${userIdOrAttemptId}:${String(attemptIdOrIsAdmin ?? "")}:${isAdmin ? "1" : "0"}`;
+  return serverCache.getOrFetch<Attempt>(
+    key,
+    async () => getAttemptByIdUncached(userIdOrAttemptId, attemptIdOrIsAdmin, isAdmin),
+    { ttlMs: 300_000, staleWhileRevalidateMs: 600_000, tags: ["attempts"] }
+  );
+}
+
+async function getAttemptByIdUncached(
   userIdOrAttemptId: string,
   attemptIdOrIsAdmin?: string | boolean,
   isAdmin: boolean = false
@@ -1518,39 +1569,57 @@ export async function listAttempts(userId: string, testId?: string): Promise<Att
   if (!supabaseIsConfigured || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
     return [];
   }
-  const supabase = getSupabaseAdmin();
-  let query = supabase
-    .from("test_attempts")
-    .select(
-      "id, test_id, earned_marks, total_marks, percentage, correct_count, incorrect_count, unanswered_count, topic_breakdown, submitted_at, test:tests(id, title, class_level)"
-    )
-    .eq("student_id", userId)
-    .order("submitted_at", { ascending: false });
-  if (testId) query = query.eq("test_id", testId);
-  const { data, error } = await query;
-  if (error) throw new HttpError(500, error.message);
-  return (data ?? []).map((r: any) => mapAttemptRow(r));
+  return serverCache.getOrFetch<Attempt[]>(
+    `attempts:list:${userId}:${testId ?? "all"}`,
+    async () => {
+      const supabase = getSupabaseAdmin();
+      let query = supabase
+        .from("test_attempts")
+        .select(
+          "id, test_id, earned_marks, total_marks, percentage, correct_count, incorrect_count, unanswered_count, topic_breakdown, submitted_at, test:tests(id, title, class_level)"
+        )
+        .eq("student_id", userId)
+        .order("submitted_at", { ascending: false });
+      if (testId) query = query.eq("test_id", testId);
+      const { data, error } = await query;
+      if (error) throw new HttpError(500, error.message);
+      return (data ?? []).map((r: any) => mapAttemptRow(r));
+    },
+    { ttlMs: 180_000, staleWhileRevalidateMs: 300_000, tags: ["attempts", `attempts:${userId}`] }
+  );
 }
 
 export async function listSubjects() {
   if (!supabaseIsConfigured) {
     return sampleSubjects;
   }
-  const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase.from("subjects").select("*").order("name", { ascending: true });
-  if (error) throw new HttpError(500, error.message);
-  return data && data.length > 0 ? data : sampleSubjects;
+  return serverCache.getOrFetch(
+    "mocks:subjects",
+    async () => {
+      const supabase = getSupabaseAdmin();
+      const { data, error } = await supabase.from("subjects").select("*").order("name", { ascending: true });
+      if (error) throw new HttpError(500, error.message);
+      return data && data.length > 0 ? data : sampleSubjects;
+    },
+    { ttlMs: 300_000, staleWhileRevalidateMs: 600_000, tags: ["mocks", "curriculum"] }
+  );
 }
 
 export async function getTestProgress(userId: string, testId: string) {
-  const supabase = getSupabaseAdmin();
-  const { data } = await supabase
-    .from("test_progress")
-    .select("answers, current_question_index, updated_at")
-    .eq("student_id", userId)
-    .eq("test_id", testId)
-    .maybeSingle();
-  return data ?? null;
+  return serverCache.getOrFetch(
+    `progress:${userId}:${testId}`,
+    async () => {
+      const supabase = getSupabaseAdmin();
+      const { data } = await supabase
+        .from("test_progress")
+        .select("answers, current_question_index, updated_at")
+        .eq("student_id", userId)
+        .eq("test_id", testId)
+        .maybeSingle();
+      return data ?? null;
+    },
+    { ttlMs: 60_000, staleWhileRevalidateMs: 120_000, tags: [`progress:${userId}`] }
+  );
 }
 
 export async function saveTestProgress(
@@ -1558,14 +1627,13 @@ export async function saveTestProgress(
   testIdOrProgress: string | Record<string, any>,
   progressPayload?: any
 ) {
-  const supabase = getSupabaseAdmin();
   const testId =
     typeof testIdOrProgress === "string"
       ? testIdOrProgress
       : String(testIdOrProgress?.testId ?? "");
   const progress = typeof testIdOrProgress === "string" ? progressPayload : testIdOrProgress;
-
-  const { error } = await supabase.from("test_progress").upsert({
+  const nowIso = new Date().toISOString();
+  const rowPayload = {
     student_id: userId,
     test_id: testId,
     answers: progress?.answers ?? {},
@@ -1575,9 +1643,27 @@ export async function saveTestProgress(
       progress?.expiresAt ??
       progress?.expires_at ??
       new Date(Date.now() + 60 * 60_000).toISOString(),
-    updated_at: new Date().toISOString(),
-  });
-  if (error) throw new HttpError(500, error.message);
+    updated_at: nowIso,
+  };
+
+  // Update server memory immediately so GET /api/mocks/progress is instant
+  serverCache.set(
+    `progress:${userId}:${testId}`,
+    {
+      answers: rowPayload.answers,
+      current_question_index: rowPayload.current_question_index,
+      updated_at: nowIso,
+    },
+    { ttlMs: 180_000, staleWhileRevalidateMs: 300_000, tags: [`progress:${userId}`] }
+  );
+
+  // Flush to Supabase in the background via the server's write-behind queue
+  if (supabaseIsConfigured) {
+    serverCache.enqueueWriteBehind(`progress:${userId}:${testId}`, async () => {
+      const supabase = getSupabaseAdmin();
+      await supabase.from("test_progress").upsert(rowPayload);
+    });
+  }
   return { success: true };
 }
 
@@ -1589,6 +1675,7 @@ export async function clearTestProgress(userId: string, testId: string) {
     .eq("student_id", userId)
     .eq("test_id", testId);
   if (error) throw new HttpError(500, error.message);
+  serverCache.invalidateByTags(`progress:${userId}`);
   return { success: true };
 }
 

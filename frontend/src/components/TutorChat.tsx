@@ -56,19 +56,21 @@ export default function TutorChat() {
     }
     setReady(true);
 
-    loadTutorHistory(classLevel)
-      .then((h) => {
-        if (cancelled || !h) return;
-        setMsgs(
-          h.messages.map((m) => ({
-            id: m.id,
-            from: m.from,
-            text: m.text,
-            matched: m.matched,
-          }))
-        );
-        if (h.starters?.length) setServerStarters(h.starters);
-      })
+    const applyHistory = (h: Awaited<ReturnType<typeof loadTutorHistory>>) => {
+      if (cancelled || !h) return;
+      setMsgs(
+        h.messages.map((m) => ({
+          id: m.id,
+          from: m.from,
+          text: m.text,
+          matched: m.matched,
+        }))
+      );
+      if (h.starters?.length) setServerStarters(h.starters);
+    };
+
+    loadTutorHistory(classLevel, applyHistory)
+      .then(applyHistory)
       .catch(() => {});
 
     return () => {

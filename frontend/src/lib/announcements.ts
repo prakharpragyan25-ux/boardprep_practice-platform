@@ -1,4 +1,5 @@
 import { apiCall, getAccessToken } from "./apiAuth";
+import { invalidateClientCache, swrFetch } from "./clientCache";
 import { supabase, supabaseConfigured } from "./supabase";
 
 export type AnnouncementPriority = "low" | "normal" | "urgent";
@@ -116,6 +117,7 @@ export function saveLocalAnnouncements(items: Announcement[]) {
   try {
     const sorted = sortAnnouncements(items);
     localStorage.setItem(LOCAL_ANNOUNCEMENTS_KEY, JSON.stringify(sorted));
+    invalidateClientCache("announcements:");
     window.dispatchEvent(new CustomEvent(ANNOUNCEMENTS_SYNC_EVENT, { detail: sorted }));
   } catch {
     // ignore storage quota errors
@@ -137,36 +139,28 @@ function mergeAnnouncements(serverList: Announcement[], localList: Announcement[
 }
 
 async function fetchDirectFromSupabase(): Promise<Announcement[] | null> {
-  if (!supabaseConfigured) return null;
-  try {
-    const { data, error } = await supabase()
-      .from("announcements")
-      .select("*")
-      .order("is_pinned", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error || !Array.isArray(data)) return null;
-    return data.map((r: any) => ({
-      id: String(r.id),
-      title: String(r.title || ""),
-      content: String(r.content || ""),
-      targetClasses: normalizeTargetClasses(r.target_classes ?? r.targetClasses),
-      authorId: String(r.author_id || r.authorId || "teacher"),
-      authorName: String(r.author_name || r.authorName || "Teacher"),
-      priority: r.priority === "urgent" || r.priority === "low" ? r.priority : "normal",
-      isActive: r.is_active !== false && r.isActive !== false,
-      isPinned: Boolean(r.is_pinned ?? r.isPinned),
-      expiresAt: r.expires_at ?? r.expiresAt ?? null,
-      createdAt: String(r.created_at || r.createdAt || new Date().toISOString()),
-      updatedAt: String(r.updated_at || r.updatedAt || new Date().toISOString()),
-    }));
-  } catch {
-    return null;
-  }
+  // All announcement queries are handled and cached by the backend server (/api/announcements)
+  return null;
 }
 
 /** Load active announcements for student view (filtered by class level) */
-export async function loadStudentAnnouncements(classLevel?: number | string): Promise<Announcement[]> {
+export async function loadStudentAnnouncements(
+  classLevel?: number | string,
+  onUpdate?: (list: Announcement[]) => void
+): Promise<Announcement[]> {
+  const cacheKey = `announcements:student:${classLevel ?? "all"}`;
+  return swrFetch<Announcement[]>(
+    cacheKey,
+    async () => loadStudentAnnouncementsUncached(classLevel),
+    {
+      ttlMs: 150 * 1000,
+      staleTtlMs: 30 * 60 * 1000,
+      onUpdate,
+    }
+  );
+}
+
+async function loadStudentAnnouncementsUncached(classLevel?: number | string): Promise<Announcement[]> {
   const local = loadLocalAnnouncements();
   let combined = local;
 
@@ -204,7 +198,21 @@ export async function loadStudentAnnouncements(classLevel?: number | string): Pr
 }
 
 /** Load all announcements for teacher/admin management view */
-export async function loadAllAnnouncements(): Promise<Announcement[]> {
+export async function loadAllAnnouncements(
+  onUpdate?: (list: Announcement[]) => void
+): Promise<Announcement[]> {
+  return swrFetch<Announcement[]>(
+    "announcements:all",
+    async () => loadAllAnnouncementsUncached(),
+    {
+      ttlMs: 150 * 1000,
+      staleTtlMs: 30 * 60 * 1000,
+      onUpdate,
+    }
+  );
+}
+
+async function loadAllAnnouncementsUncached(): Promise<Announcement[]> {
   const local = loadLocalAnnouncements();
   try {
     const token = await getAccessToken();

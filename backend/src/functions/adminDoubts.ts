@@ -16,6 +16,7 @@ import {
   type DoubtStatus,
 } from "../services/doubtService";
 import { RATE_LIMIT_MAX } from "../services/tutorService";
+import { serverCache } from "../lib/serverCache";
 import {
   asObject,
   fail,
@@ -152,6 +153,10 @@ function computeIsOverdue(status: string, createdAtMs: number): boolean {
 }
 
 async function fetchTutorTelemetry(): Promise<TutorTelemetry> {
+  return serverCache.getOrFetch<TutorTelemetry>("tutor:telemetry", async () => fetchTutorTelemetryUncached(), { ttlMs: 120_000, staleWhileRevalidateMs: 240_000, tags: ["tutor-telemetry"] });
+}
+
+async function fetchTutorTelemetryUncached(): Promise<TutorTelemetry> {
   if (!backendSupabaseConfigured) {
     const todayStr = new Date().toISOString().split("T")[0];
     return {
@@ -356,15 +361,7 @@ async function fetchTutorTelemetry(): Promise<TutorTelemetry> {
  * - PATCH / PUT: answers/resolves, edits doubt text or teacher answer, toggles status, or discards doubts.
  * - DELETE: permanently deletes an inappropriate doubt or discards it.
  */
-export async function handleAdminDoubts(
-  req: BackendRequest
-): Promise<BackendResponse> {
-  try {
-    const { userId } = await requireTeacherOrAdmin(req);
-    const method = req.method.toUpperCase();
-
-    if (method === "GET") {
-      const tutorTelemetry = await fetchTutorTelemetry();
+async function fetchAdminDoubtsList(): Promise<AdminDoubtItem[]> {
 
       if (!backendSupabaseConfigured) {
         const doubts: AdminDoubtItem[] = memoryDoubts
@@ -407,7 +404,7 @@ export async function handleAdminDoubts(
             );
           });
 
-        return ok({ doubts, tutorTelemetry });
+        return doubts;
       }
 
       const db = getSupabaseAdmin();
@@ -476,6 +473,25 @@ export async function handleAdminDoubts(
           );
         });
 
+      return doubts;
+    }
+
+export async function handleAdminDoubts(
+  req: BackendRequest
+): Promise<BackendResponse> {
+  try {
+    const { userId } = await requireTeacherOrAdmin(req);
+    const method = req.method.toUpperCase();
+
+    if (method === "GET") {
+      const [doubts, tutorTelemetry] = await Promise.all([
+        serverCache.getOrFetch<AdminDoubtItem[]>(
+          "doubts:admin:all",
+          async () => fetchAdminDoubtsList(),
+          { ttlMs: 120_000, staleWhileRevalidateMs: 240_000, tags: ["doubts"] }
+        ),
+        fetchTutorTelemetry(),
+      ]);
       return ok({ doubts, tutorTelemetry });
     }
 
@@ -516,6 +532,7 @@ export async function handleAdminDoubts(
           if (typeof body.status === "string") {
             target.status = body.status as DoubtStatus;
           }
+          serverCache.invalidateByTags("doubts");
           return ok({ doubt: toDoubtRecord(target) });
         }
 
@@ -551,6 +568,7 @@ export async function handleAdminDoubts(
           .maybeSingle();
         if (error) throw error;
         if (!data) return fail(404, "Doubt not found.");
+        serverCache.invalidateByTags("doubts");
         return ok({ doubt: toDoubtRecord(data as never) });
       }
 
@@ -578,11 +596,13 @@ export async function handleAdminDoubts(
         if (!backendSupabaseConfigured) {
           const idx = memoryDoubts.findIndex((d) => d.id === id);
           if (idx !== -1) memoryDoubts.splice(idx, 1);
-          return ok({ ok: true, deletedId: id });
+          serverCache.invalidateByTags("doubts");
+        return ok({ ok: true, deletedId: id });
         }
         const db = getSupabaseAdmin();
         const { error } = await db.from("doubts").delete().eq("id", id);
         if (error) throw error;
+        serverCache.invalidateByTags("doubts");
         return ok({ ok: true, deletedId: id });
       }
 

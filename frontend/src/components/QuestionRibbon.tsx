@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import StarBorder from "@/components/reactbits/StarBorder/StarBorder";
 import {
+  getCachedStudentQotd,
   getTodayDateString,
   loadStudentQotd,
   submitQotdAnswer,
@@ -42,10 +43,11 @@ function Title() {
 }
 
 export default function QuestionRibbon({ userId, classLevel }: { userId: string; classLevel: 10 | 12 }) {
-  const [questions, setQuestions] = useState<QotdQuestion[]>([]);
+  const todayStr = getTodayDateString();
+  const [questions, setQuestions] = useState<QotdQuestion[]>(() => getCachedStudentQotd(classLevel, todayStr) ?? []);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(() => getCachedStudentQotd(classLevel, todayStr) === null);
 
   // Form input for the currently active question
   const [studentAnswer, setStudentAnswer] = useState("");
@@ -56,7 +58,6 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
   const [savedMap, setSavedMap] = useState<Record<string, SavedAnswer>>({});
 
   const wrap = useRef<HTMLDivElement>(null);
-  const todayStr = getTodayDateString();
   const storageKey = `boardprep.qotd.${userId}.${todayStr}`;
 
   // 1. Load saved answers from localStorage for today
@@ -85,11 +86,22 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
     }
   }, [storageKey]);
 
-  // 2. Fetch today's questions for this student's class level
+  // 2. Fetch today's questions for this student's class level (cached first, then background sync)
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    loadStudentQotd(classLevel, todayStr).then((list) => {
+    const cached = getCachedStudentQotd(classLevel, todayStr);
+    if (cached) {
+      setQuestions(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    loadStudentQotd(classLevel, todayStr, (synced) => {
+      if (active) {
+        setQuestions(synced);
+        setLoading(false);
+      }
+    }).then((list) => {
       if (!active) return;
       setQuestions(list);
       setSelectedIdx(0);

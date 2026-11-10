@@ -8,7 +8,7 @@ export async function GET(
   context: { params: Promise<{ testId: string }> }
 ) {
   const { testId } = await context.params;
-  return toNextResponse(await handleMockById(await toBackendRequest(req), testId));
+  return toNextResponse(await handleMockById(await toBackendRequest(req), testId), req);
 }
 
 export async function DELETE(
@@ -16,5 +16,5 @@ export async function DELETE(
   context: { params: Promise<{ testId: string }> }
 ) {
   const { testId } = await context.params;
-  return toNextResponse(await handleMockById(await toBackendRequest(req), testId));
+  return toNextResponse(await handleMockById(await toBackendRequest(req), testId), req);
 }

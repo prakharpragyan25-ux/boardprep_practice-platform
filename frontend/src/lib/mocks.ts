@@ -1,4 +1,5 @@
 import { getAccessToken } from "./apiAuth";
+import { getCached, invalidateClientCache, setCached, swrFetch } from "./clientCache";
 import { getSession } from "./auth";
 import { chapterName, questionById, subjectById, subjects, tests as sampleTests } from "@/data/content";
 import { extractKeywordsFromAnswer, scoreAttempt } from "./scoring";
@@ -90,8 +91,12 @@ export function getInitialMocks(filters?: {
   type?: "mock" | "revision";
   subjectId?: string;
 }): Test[] {
-  const localMocks = loadLocalCustomMocks()
-    .map((m) => m.test)
+  const cacheKey = `mocks:list:${filters?.classLevel ?? "all"}:${filters?.type ?? "all"}:${filters?.subjectId ?? "all"}`;
+  const cachedServer = getCached<{ tests: Test[]; subjects: Subject[] }>(cacheKey)?.tests ?? [];
+  const localMocks = [
+    ...loadLocalCustomMocks().map((m) => m.test),
+    ...cachedServer,
+  ]
     .filter((t) => !filters?.classLevel || t.classLevel === filters.classLevel)
     .filter((t) => !filters?.type || t.type === filters.type)
     .filter((t) => !filters?.subjectId || t.subjectId === filters.subjectId);
@@ -112,11 +117,20 @@ export function getInitialMocks(filters?: {
       };
     });
 
-  const seenIds = new Set(localMocks.map((t) => t.id));
-  return [...localMocks, ...fallbackSample.filter((t) => !seenIds.has(t.id))];
+  const uniqueLocal: Test[] = [];
+  const seenIds = new Set<string>();
+  for (const t of localMocks) {
+    if (!seenIds.has(t.id)) {
+      seenIds.add(t.id);
+      uniqueLocal.push(t);
+    }
+  }
+  return [...uniqueLocal, ...fallbackSample.filter((t) => !seenIds.has(t.id))];
 }
 
 export function getInitialMockById(testId: string): Test | null {
+  const cachedTest = getCached<Test>(`mocks:id:${testId}`);
+  if (cachedTest) return cachedTest;
   const localItem = getLocalCustomMockById(testId);
   if (localItem) return localItem.test;
   const sample = sampleTests.find((t) => t.id === testId);
@@ -238,6 +252,7 @@ export async function createMock(payload: CreateMockPayload): Promise<Test> {
   const item = buildLocalMockItem(payload, serverTest);
   const existing = loadLocalCustomMocks().filter((m) => m.test.id !== item.test.id);
   saveLocalCustomMocks([item, ...existing]);
+  invalidateClientCache("mocks:");
   return item.test;
 }
 
@@ -256,6 +271,7 @@ export async function deleteMock(testId: string): Promise<void> {
 
   const remaining = loadLocalCustomMocks().filter((m) => m.test.id !== testId);
   saveLocalCustomMocks(remaining);
+  invalidateClientCache("mocks:");
 
   try {
     await fetchWithTimeout(
@@ -274,11 +290,15 @@ export async function deleteMock(testId: string): Promise<void> {
 /**
  * Fetches published mock/revision tests and subjects from `/api/mocks`, merged with any local custom mocks.
  */
-export async function fetchMocks(filters?: {
-  classLevel?: 10 | 12;
-  type?: "mock" | "revision";
-  subjectId?: string;
-}): Promise<{ tests: Test[]; subjects: Subject[] }> {
+export async function fetchMocks(
+  filters?: {
+    classLevel?: 10 | 12;
+    type?: "mock" | "revision";
+    subjectId?: string;
+  },
+  onUpdate?: (data: { tests: Test[]; subjects: Subject[] }) => void
+): Promise<{ tests: Test[]; subjects: Subject[] }> {
+  const cacheKey = `mocks:list:${filters?.classLevel ?? "all"}:${filters?.type ?? "all"}:${filters?.subjectId ?? "all"}`;
   const params = new URLSearchParams();
   if (filters?.classLevel) params.set("classLevel", String(filters.classLevel));
   if (filters?.type) params.set("type", filters.type);
@@ -294,70 +314,99 @@ export async function fetchMocks(filters?: {
     .filter((t) => !filters?.type || t.type === filters.type)
     .filter((t) => !filters?.subjectId || t.subjectId === filters.subjectId);
 
-  try {
-    const res = await fetchWithTimeout(url, { cache: "no-store" }, 3500);
-    const json = (await res.json().catch(() => ({}))) as {
-      tests?: Test[];
-      subjects?: Subject[];
-      error?: string;
-    };
-    if (res.ok && Array.isArray(json.tests) && json.tests.length > 0) {
-      const serverTests = json.tests;
-      const seen = new Set(serverTests.map((t) => t.id));
-      const merged = [
-        ...localMocks.filter((t) => !seen.has(t.id)),
-        ...serverTests,
-      ];
-      return {
-        tests: merged,
-        subjects: json.subjects && json.subjects.length > 0 ? json.subjects : subjects,
+  return swrFetch<{ tests: Test[]; subjects: Subject[] }>(
+    cacheKey,
+    async () => {
+      try {
+        const res = await fetchWithTimeout(url, {}, 3500);
+        const json = (await res.json().catch(() => ({}))) as {
+          tests?: Test[];
+          subjects?: Subject[];
+          error?: string;
+        };
+        if (res.ok && Array.isArray(json.tests) && json.tests.length > 0) {
+          const serverTests = json.tests;
+          for (const st of serverTests) {
+            if (st.questions && st.questions.length > 0) {
+              setCached(`mocks:id:${st.id}`, st, { silent: true });
+            }
+          }
+          const seen = new Set(serverTests.map((t) => t.id));
+          const merged = [
+            ...localMocks.filter((t) => !seen.has(t.id)),
+            ...serverTests,
+          ];
+          return {
+            tests: merged,
+            subjects: json.subjects && json.subjects.length > 0 ? json.subjects : subjects,
+          };
+        }
+      } catch {
+        // Fall back to cached or initialTests
+      }
+      return getCached<{ tests: Test[]; subjects: Subject[] }>(cacheKey) ?? {
+        tests: initialTests,
+        subjects,
       };
+    },
+    {
+      ttlMs: 180 * 1000,
+      staleTtlMs: 30 * 60 * 1000,
+      onUpdate,
     }
-  } catch {
-    // Fall back to initialTests
-  }
-
-  return {
-    tests: initialTests,
-    subjects,
-  };
+  );
 }
 
 /**
- * Fetches a single test and its ordered public questions from `/api/mocks/[testId]` or local/sample mocks.
+ * Fetches a single test and its ordered public questions from `/api/mocks/[testId]` or local/sample mocks,
+ * using Stale-While-Revalidate so revisiting a test within 2-3 minutes loads immediately.
  */
-export async function fetchMockById(testId: string): Promise<Test> {
+export async function fetchMockById(
+  testId: string,
+  onUpdate?: (test: Test) => void
+): Promise<Test> {
+  const cacheKey = `mocks:id:${testId}`;
   const localItem = getLocalCustomMockById(testId);
 
-  try {
-    const res = await fetchWithTimeout(
-      `/api/mocks/${encodeURIComponent(testId)}`,
-      { cache: "no-store" },
-      3500
-    );
-    const json = (await res.json().catch(() => ({}))) as { test?: Test; error?: string };
-    if (res.ok && json.test) {
-      if (localItem) {
-        return {
-          ...json.test,
-          questions:
-            json.test.questions && json.test.questions.length > 0
-              ? json.test.questions
-              : localItem.fullQuestions,
-        };
+  return swrFetch<Test>(
+    cacheKey,
+    async () => {
+      try {
+        const res = await fetchWithTimeout(
+          `/api/mocks/${encodeURIComponent(testId)}`,
+          {},
+          3500
+        );
+        const json = (await res.json().catch(() => ({}))) as { test?: Test; error?: string };
+        if (res.ok && json.test) {
+          if (localItem) {
+            return {
+              ...json.test,
+              questions:
+                json.test.questions && json.test.questions.length > 0
+                  ? json.test.questions
+                  : localItem.fullQuestions,
+            };
+          }
+          return json.test;
+        }
+      } catch {
+        // Check local fallback below
       }
-      return json.test;
+
+      const fallback = getInitialMockById(testId);
+      if (fallback) {
+        return fallback;
+      }
+
+      throw new Error("Could not load this test.");
+    },
+    {
+      ttlMs: 180 * 1000,
+      staleTtlMs: 30 * 60 * 1000,
+      onUpdate,
     }
-  } catch {
-    // Check local fallback below
-  }
-
-  const fallback = getInitialMockById(testId);
-  if (fallback) {
-    return fallback;
-  }
-
-  throw new Error("Could not load this test.");
+  );
 }
 
 /**
@@ -399,6 +448,8 @@ export async function submitMockTest(
 
     const json = (await res.json().catch(() => ({}))) as { attempt?: Attempt; error?: string };
     if (res.ok && json.attempt) {
+      setCached(`results:id:${json.attempt.id}`, json.attempt);
+      invalidateClientCache("results:list");
       return json.attempt;
     }
   } catch {
@@ -413,7 +464,7 @@ export async function submitMockTest(
 
   if (scoringQuestions.length > 0) {
     const result = scoreAttempt(scoringQuestions, answers);
-    return {
+    const localAttempt: Attempt = {
       id: `a${Date.now()}`,
       testId,
       testTitle: fallbackTest?.title,
@@ -422,52 +473,92 @@ export async function submitMockTest(
       result,
       submittedAt: new Date().toISOString(),
     };
+    setCached(`results:id:${localAttempt.id}`, localAttempt);
+    invalidateClientCache("results:list");
+    return localAttempt;
   }
 
   throw new Error("Could not submit your test. Please try again.");
 }
 
 /**
- * Fetches all submitted test attempts for the signed-in student from `/api/results`.
+ * Synchronously reads cached remote test results.
  */
-export async function fetchResults(): Promise<Attempt[]> {
-  const token = await getAccessToken();
-  if (!token) return [];
-
-  const res = await fetchWithTimeout(
-    "/api/results",
-    {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    },
-    3500
-  );
-  const json = (await res.json().catch(() => ({}))) as { attempts?: Attempt[]; error?: string };
-  if (!res.ok) {
-    throw new Error(json.error ?? "Could not load your results.");
-  }
-  return json.attempts ?? [];
+export function getCachedResults(): Attempt[] {
+  return getCached<Attempt[]>("results:list") ?? [];
 }
 
 /**
- * Fetches a single submitted test attempt and its per-question review from `/api/results/[attemptId]`.
+ * Fetches all submitted test attempts for the signed-in student from `/api/results`
+ * with Stale-While-Revalidate caching.
  */
-export async function fetchResultById(attemptId: string): Promise<Attempt | null> {
+export async function fetchResults(onUpdate?: (attempts: Attempt[]) => void): Promise<Attempt[]> {
   const token = await getAccessToken();
-  if (!token) return null;
+  if (!token) return getCachedResults();
 
-  const res = await fetchWithTimeout(
-    `/api/results/${encodeURIComponent(attemptId)}`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
+  return swrFetch<Attempt[]>(
+    "results:list",
+    async () => {
+      const res = await fetchWithTimeout(
+        "/api/results",
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+        3500
+      );
+      const json = (await res.json().catch(() => ({}))) as { attempts?: Attempt[]; error?: string };
+      if (!res.ok) {
+        throw new Error(json.error ?? "Could not load your results.");
+      }
+      const list = json.attempts ?? [];
+      for (const a of list) {
+        if (a.result?.items && a.result.items.length > 0) {
+          setCached(`results:id:${a.id}`, a, { silent: true });
+        }
+      }
+      return list;
     },
-    3500
+    {
+      ttlMs: 180 * 1000,
+      staleTtlMs: 30 * 60 * 1000,
+      onUpdate,
+    }
   );
-  if (res.status === 404) return null;
-  const json = (await res.json().catch(() => ({}))) as { attempt?: Attempt; error?: string };
-  if (!res.ok) {
-    throw new Error(json.error ?? "Could not load this result.");
-  }
-  return json.attempt ?? null;
+}
+
+/**
+ * Fetches a single submitted test attempt and its per-question review from `/api/results/[attemptId]`
+ * with Stale-While-Revalidate caching.
+ */
+export async function fetchResultById(
+  attemptId: string,
+  onUpdate?: (attempt: Attempt | null) => void
+): Promise<Attempt | null> {
+  const cacheKey = `results:id:${attemptId}`;
+  const token = await getAccessToken();
+  if (!token) return getCached<Attempt>(cacheKey);
+
+  return swrFetch<Attempt | null>(
+    cacheKey,
+    async () => {
+      const res = await fetchWithTimeout(
+        `/api/results/${encodeURIComponent(attemptId)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+        3500
+      );
+      if (res.status === 404) return null;
+      const json = (await res.json().catch(() => ({}))) as { attempt?: Attempt; error?: string };
+      if (!res.ok) {
+        throw new Error(json.error ?? "Could not load this result.");
+      }
+      return json.attempt ?? null;
+    },
+    {
+      ttlMs: 300 * 1000,
+      staleTtlMs: 30 * 60 * 1000,
+      onUpdate,
+    }
+  );
 }

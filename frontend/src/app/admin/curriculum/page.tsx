@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "@/lib/apiAuth";
+import { getCached, invalidateClientCache, swrFetch } from "@/lib/clientCache";
 import { useAdminClass } from "@/components/admin/AdminShell";
 import Icon from "@/components/Icon";
 
@@ -73,8 +74,8 @@ export default function AdminCurriculumPage() {
   const activeClass: 10 | 12 = classFilter === "12" ? 12 : 10;
 
   const [activeSubjectTab, setActiveSubjectTab] = useState<SubjectTabId>("maths");
-  const [subjects, setSubjects] = useState<SubjectGroup[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [subjects, setSubjects] = useState<SubjectGroup[]>(() => getCached<SubjectGroup[]>("admin:curriculum") ?? []);
+  const [loading, setLoading] = useState<boolean>(() => !getCached<SubjectGroup[]>("admin:curriculum"));
   const [busyId, setBusyId] = useState<string>("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -108,26 +109,49 @@ export default function AdminCurriculumPage() {
   // Delete Chapter confirmation state
   const [deleteTarget, setDeleteTarget] = useState<ChapterRecord | null>(null);
 
-  const loadCurriculum = useCallback(async () => {
-    setLoading(true);
+  const loadCurriculum = useCallback(async (forceNetwork = false) => {
+    const cached = getCached<SubjectGroup[]>("admin:curriculum");
+    if (cached && !forceNetwork) {
+      setSubjects(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError("");
     try {
-      const token = await getAccessToken();
-      const res = await fetch("/api/admin/curriculum", {
-        cache: "no-store",
-        credentials: "same-origin",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        subjects?: SubjectGroup[];
-        error?: string;
-      };
-      if (!res.ok) {
-        throw new Error(json.error ?? "Failed to load curriculum.");
-      }
-      setSubjects(json.subjects ?? []);
+      if (forceNetwork) invalidateClientCache("admin:curriculum");
+      const list = await swrFetch<SubjectGroup[]>(
+        "admin:curriculum",
+        async () => {
+          const token = await getAccessToken();
+          const res = await fetch("/api/admin/curriculum", {
+            credentials: "same-origin",
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
+          const json = (await res.json().catch(() => ({}))) as {
+            subjects?: SubjectGroup[];
+            error?: string;
+          };
+          if (!res.ok) {
+            throw new Error(json.error ?? "Failed to load curriculum.");
+          }
+          return json.subjects ?? [];
+        },
+        {
+          ttlMs: 180 * 1000,
+          staleTtlMs: 30 * 60 * 1000,
+          forceNetwork,
+          onUpdate: (synced) => {
+            setSubjects(synced);
+            setLoading(false);
+          },
+        }
+      );
+      setSubjects(list);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load curriculum.");
+      if (!cached) {
+        setError(e instanceof Error ? e.message : "Failed to load curriculum.");
+      }
     } finally {
       setLoading(false);
     }

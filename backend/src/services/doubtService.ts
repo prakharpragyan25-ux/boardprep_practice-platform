@@ -1,4 +1,5 @@
 import { getSupabaseAdmin, HttpError, backendSupabaseConfigured } from "../config/supabaseAdmin";
+import { serverCache } from "../lib/serverCache";
 
 export const DOUBT_MIN = 10;
 export const DOUBT_MAX = 600;
@@ -82,26 +83,35 @@ export async function listDoubts(studentId?: string, role?: string): Promise<Dou
       .filter((d) => !studentId || d.student_id === studentId || studentId === "admin" || studentId === "teacher")
       .map(toDoubtRecord);
   }
-  const db = getSupabaseAdmin();
-  let query = db.from("doubts").select(COLUMNS).order("created_at", { ascending: false }).limit(200);
 
-  // If a specific student UUID is authenticated, check their own doubts first
+  // Load all recent doubts once into Server RAM and filter per-student/role in Node.js CPU
+  const allRows = await serverCache.getOrFetch<Row[]>(
+    "doubts:dataset:raw",
+    async () => {
+      const db = getSupabaseAdmin();
+      const { data, error } = await db
+        .from("doubts")
+        .select(COLUMNS)
+        .order("created_at", { ascending: false })
+        .limit(250);
+      if (error) throw error;
+      return (data ?? []) as Row[];
+    },
+    {
+      ttlMs: 150 * 1000,
+      staleWhileRevalidateMs: 600 * 1000,
+      tags: ["doubts"],
+    }
+  );
+
   if (studentId && isUuid(studentId) && role === "student") {
-    const { data: studentDoubts, error: sErr } = await db
-      .from("doubts")
-      .select(COLUMNS)
-      .eq("student_id", studentId)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (!sErr && studentDoubts && studentDoubts.length > 0) {
-      return (studentDoubts as Row[]).map(toDoubtRecord);
+    const own = allRows.filter((r) => r.student_id === studentId);
+    if (own.length > 0) {
+      return own.map(toDoubtRecord);
     }
   }
 
-  // Otherwise return all doubts from the table so doubts from the database are visible
-  const { data, error } = await query;
-  if (error) throw error;
-  return (data as Row[]).map(toDoubtRecord);
+  return allRows.map(toDoubtRecord);
 }
 
 export async function createDoubt(studentId: string, input: DoubtInput): Promise<DoubtRecord[]> {
@@ -143,6 +153,7 @@ export async function createDoubt(studentId: string, input: DoubtInput): Promise
     if (error.code === "23503") throw new HttpError(400, "That subject does not exist.");
     throw error;
   }
+  serverCache.invalidateByTags("doubts");
   return listDoubts(studentId);
 }
 
@@ -158,6 +169,7 @@ export async function deleteDoubt(studentId: string, id: unknown): Promise<Doubt
   }
   const { error } = await query;
   if (error) throw error;
+  serverCache.invalidateByTags("doubts");
   return listDoubts(studentId);
 }
 
@@ -182,6 +194,7 @@ export async function resolveDoubt(responderId: string, id: unknown, answer: str
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new HttpError(404, "Doubt not found.");
+  serverCache.invalidateByTags("doubts");
   return toDoubtRecord(data as Row);
 }
 
@@ -207,40 +220,16 @@ export async function discardDoubt(responderId: string, id: unknown, reason?: st
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new HttpError(404, "Doubt not found.");
+  serverCache.invalidateByTags("doubts");
   return toDoubtRecord(data as Row);
 }
 
-/** Backwards-compatible alias for answering a doubt. */
-export async function answerDoubt(adminId: string, id: unknown, answer: string): Promise<DoubtRecord> {
-  return resolveDoubt(adminId, id, answer);
-}
-
 export class DoubtService {
-  static async listStudentDoubts(studentId: string): Promise<DoubtRecord[]> {
-    return listDoubts(studentId);
-  }
-
-  static async createDoubt(
-    studentId: string,
-    input: { classLevel?: any; subjectId?: any; text?: any; title?: any; description?: any; subject?: any }
-  ): Promise<DoubtRecord[]> {
-    const classLevel = Number(input.classLevel) === 12 ? 12 : 10;
-    const subjectId = input.subjectId || input.subject || "maths-10";
-    const text = input.text || [input.title, input.description].filter(Boolean).join(" - ");
-    const parsed = validateDoubtInput({ classLevel, subjectId, text });
-    if (!parsed.ok) throw new HttpError(400, parsed.error);
-    return createDoubt(studentId, parsed.value);
-  }
-
-  static async deleteDoubt(studentId: string, doubtId: string): Promise<DoubtRecord[]> {
-    return deleteDoubt(studentId, doubtId);
-  }
-
-  static async resolveDoubt(responderId: string, doubtId: string, answer: string): Promise<DoubtRecord> {
-    return resolveDoubt(responderId, doubtId, answer);
-  }
-
-  static async discardDoubt(responderId: string, doubtId: string, reason?: string): Promise<DoubtRecord> {
-    return discardDoubt(responderId, doubtId, reason);
-  }
+  static validateDoubtInput = validateDoubtInput;
+  static validateAnswer = validateAnswer;
+  static listDoubts = listDoubts;
+  static createDoubt = createDoubt;
+  static deleteDoubt = deleteDoubt;
+  static resolveDoubt = resolveDoubt;
+  static discardDoubt = discardDoubt;
 }

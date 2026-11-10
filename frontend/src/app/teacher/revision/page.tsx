@@ -90,7 +90,9 @@ export default function RevisionUploadPage() {
   const loadRevisionSheetsList = async () => {
     setUploadedSheets(loadLocalCustomRevisionSheets());
     try {
-      const customSheets = await fetchRevisionSheets({ onlyCustom: true });
+      const customSheets = await fetchRevisionSheets({ onlyCustom: true }, (synced) => {
+        setUploadedSheets(synced);
+      });
       setUploadedSheets(customSheets);
     } catch {
       // Local custom sheets are already displayed

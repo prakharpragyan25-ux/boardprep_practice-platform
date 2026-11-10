@@ -8,6 +8,7 @@ import { subjectById } from "@/data/content";
 import {
   discardDoubtAction,
   loadAllDoubts,
+  loadCachedAllDoubts,
   resolveDoubtAction,
   type Doubt,
 } from "@/lib/doubts";
@@ -16,7 +17,7 @@ import { supabase, supabaseConfigured } from "@/lib/supabase";
 /* Open doubts for the chosen class, oldest first. An answer is saved in this browser until the doubts backend serves teachers. */
 export default function DoubtsPage() {
   const { sel } = useClassChoice();
-  const [doubts, setDoubts] = useState<Doubt[] | null>(null);
+  const [doubts, setDoubts] = useState<Doubt[] | null>(() => loadCachedAllDoubts());
   const [openId, setOpenId] = useState<string>("");
   const [draft, setDraft] = useState<string>("");
   const [discardingId, setDiscardingId] = useState<string>("");
@@ -25,9 +26,12 @@ export default function DoubtsPage() {
   const [filterTab, setFilterTab] = useState<"pending" | "resolved" | "discarded" | "all">("pending");
   const [statusMessage, setStatusMessage] = useState<string>("");
 
-  const refreshDoubts = useCallback(async () => {
+  const refreshDoubts = useCallback(async (forceNetwork = false) => {
     try {
-      const list = await loadAllDoubts();
+      const list = await loadAllDoubts({
+        forceNetwork,
+        onUpdate: (synced) => setDoubts(synced),
+      });
       setDoubts(list);
     } catch {
       // keep existing
@@ -36,13 +40,11 @@ export default function DoubtsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    loadAllDoubts().then((list) => {
-      if (!cancelled) setDoubts(list);
-    });
+    void refreshDoubts(false);
 
     const interval = setInterval(() => {
-      if (!cancelled) refreshDoubts();
-    }, 4000);
+      if (!cancelled) void refreshDoubts(true);
+    }, 60_000);
 
     let channel: any = null;
     if (supabaseConfigured) {

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSession } from "@/components/session";
 import MissionBanner from "@/components/MissionBanner";
 import { getAttempt } from "@/lib/store";
+import { getCached } from "@/lib/clientCache";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
 import { questionById, testById } from "@/data/content";
 import { fetchResultById, findTestTitleById } from "@/lib/mocks";
@@ -16,7 +17,10 @@ const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? 
 export default function ResultPage() {
   const attemptId = useParams<{ attemptId: string }>()?.attemptId ?? "";
   const session = useSession();
-  const [attempt, setAttempt] = useState<Attempt | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState<Attempt | null | undefined>(() => {
+    if (typeof window === "undefined" || !attemptId) return undefined;
+    return getAttempt(session.userId, attemptId) ?? getCached<Attempt>(`results:id:${attemptId}`) ?? undefined;
+  });
 
   useEffect(() => {
     const local = getAttempt(session.userId, attemptId);
@@ -25,7 +29,9 @@ export default function ResultPage() {
       return;
     }
     let active = true;
-    fetchResultById(attemptId)
+    fetchResultById(attemptId, (synced) => {
+      if (active && synced) setAttempt(synced);
+    })
       .then((remote) => {
         if (active) setAttempt(remote);
       })

@@ -7,6 +7,7 @@ import {
   isDevShortcutAllowed,
 } from "../config/supabaseAdmin";
 import { hasAdminSession } from "../config/adminKey";
+import { serverCache } from "../lib/serverCache";
 import {
   asObject,
   fail,
@@ -332,6 +333,21 @@ export async function listAdminUsers(filters: {
     return { users: filtered, summary: computeSummary(fallbackUsers) };
   }
 
+  const mergedUsers = await serverCache.getOrFetch<AdminUserRecord[]>(
+    "users:merged:all",
+    async () => fetchAllMergedUsersFromDb(),
+    { ttlMs: 180_000, staleWhileRevalidateMs: 300_000, tags: ["users"] }
+  );
+
+  const filtered = applyUserFilters(mergedUsers, filters);
+  return {
+    users: filtered,
+    summary: computeSummary(mergedUsers),
+  };
+}
+
+async function fetchAllMergedUsersFromDb(): Promise<AdminUserRecord[]> {
+
   const db = getSupabaseAdmin();
 
   // Fetch public.profiles and auth.users concurrently
@@ -496,11 +512,7 @@ export async function listAdminUsers(filters: {
     });
   }
 
-  const filtered = applyUserFilters(mergedUsers, filters);
-  return {
-    users: filtered,
-    summary: computeSummary(mergedUsers),
-  };
+  return mergedUsers;
 }
 
 export async function updateAdminUser(input: {
@@ -579,6 +591,7 @@ export async function updateAdminUser(input: {
       updatedAt: new Date().toISOString(),
     };
     fallbackUsers[idx] = updated;
+    serverCache.invalidateByTags("users", "auth");
     return updated;
   }
 
@@ -689,6 +702,7 @@ export async function updateAdminUser(input: {
       ? Boolean(input.isSuspended)
       : memorySuspendedIds.has(userId);
 
+  serverCache.invalidateByTags("users", "auth");
   const cLevel = normalizeClassLevel(updatedRow.class_level);
   const fullName = String(updatedRow.full_name || "User");
   const regNo = updatedRow.reg_no ? String(updatedRow.reg_no) : null;
@@ -770,7 +784,7 @@ export async function resetUserProgress(userId: string): Promise<{
     ok: true,
     action: "reset_progress",
     userId: id,
-    deletedAttempts: attemptsDel.count ?? 0,
+    deletedAttempts: (serverCache.invalidateByTags("attempts", `attempts:${id}`, `progress:${id}`), attemptsDel.count ?? 0),
     message: "Cleared all mock test attempts, saved test progress, and daily attempts.",
   };
 }
@@ -884,6 +898,7 @@ export async function createAdminUser(
       updatedAt: now,
     };
     fallbackUsers.unshift(newUser);
+    serverCache.invalidateByTags("users", "auth");
     return newUser;
   }
 
@@ -954,6 +969,7 @@ export async function createAdminUser(
     console.warn("Profile upsert warning after auth creation:", profErr.message);
   }
 
+  serverCache.invalidateByTags("users", "auth");
   const cLevel = normalizeClassLevel(profileRow?.class_level ?? classLevel);
   const fullName = String(profileRow?.full_name || rawName);
   const savedRegNo = profileRow?.reg_no ? String(profileRow.reg_no) : regNo;
@@ -1062,6 +1078,7 @@ export async function deleteAdminUser(userId: string): Promise<{
   }
 
   memorySuspendedIds.delete(id);
+  serverCache.invalidateByTags("users", "auth");
 
   return {
     ok: true,

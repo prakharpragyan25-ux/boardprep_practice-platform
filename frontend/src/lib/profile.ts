@@ -1,38 +1,49 @@
-import { supabase, supabaseConfigured } from "./supabase";
+import { apiCall, getAccessToken } from "./apiAuth";
+import { getCached, setCached, swrFetch } from "./clientCache";
 
 /*
- * Saves the student's class (10 or 12) to their profile once Supabase is connected. The database only lets a
- * student change their own name and class, so this cannot touch anything else. Without Supabase it does nothing,
- * because the choice is already kept in this browser.
+ * Profile operations are routed through the backend server (`/api/profile`),
+ * which caches profiles in server memory and uses a write-behind queue to update
+ * `public.profiles` asynchronously without overloading the database.
  */
 export async function saveClassLevel(value: 10 | 12) {
-  if (!supabaseConfigured) return;
   try {
-    const sb = supabase();
-    const { data } = await sb.auth.getSession();
-    const id = data.session?.user.id;
-    if (!id) return;
-    await sb.from("profiles").update({ class_level: value }).eq("id", id);
+    const token = await getAccessToken();
+    if (!token) return;
+    await apiCall("/api/profile", token, {
+      method: "PATCH",
+      body: { classLevel: value },
+    });
   } catch {
-    /* the choice still works in this browser; it syncs the next time it is changed */
+    /* choice is already remembered locally; syncs on next change */
   }
 }
 
 /**
- * Reads the student's `section` from `public.profiles` when Supabase is connected.
- * For students only (`subject` is ignored for students).
+ * Reads the student's `section` via the cached backend `/api/profile` endpoint.
  */
 export async function loadStudentSection(userId: string): Promise<string | null> {
-  if (!supabaseConfigured || !userId || userId === "admin" || userId === "admin-key") return null;
+  if (!userId || userId === "admin" || userId === "admin-key") return null;
+  const cacheKey = `profile:section:${userId}`;
+  const cached = getCached<string | null>(cacheKey);
+  if (cached !== null) return cached;
+
   try {
-    const sb = supabase();
-    const { data } = await sb
-      .from("profiles")
-      .select("section, role")
-      .eq("id", userId)
-      .maybeSingle();
-    if (!data || data.role === "teacher") return null;
-    return data.section?.trim() || null;
+    return await swrFetch<string | null>(
+      cacheKey,
+      async () => {
+        const token = await getAccessToken();
+        if (!token) return null;
+        const res = await apiCall<{
+          profile?: { section?: string | null; role?: string };
+        }>("/api/profile", token);
+        if (!res?.profile || res.profile.role === "teacher") return null;
+        const sec = res.profile.section?.trim() || null;
+        setCached(cacheKey, sec);
+        return sec;
+      },
+      { ttlMs: 300 * 1000, staleTtlMs: 30 * 60 * 1000 }
+    );
   } catch {
     return null;
   }

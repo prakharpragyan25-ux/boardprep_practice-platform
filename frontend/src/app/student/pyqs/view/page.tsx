@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { getAccessToken } from "@/lib/apiAuth";
+import { getCachedSignedPaper, setCachedSignedPaper } from "@/lib/papers";
 
 function ViewerContent() {
   const searchParams = useSearchParams();
@@ -20,6 +21,13 @@ function ViewerContent() {
       setErrorMsg("No paper ID provided.");
       setLoading(false);
       return;
+    }
+
+    const cached = getCachedSignedPaper(paperId);
+    if (cached) {
+      setTitle(cached.title);
+      setSignedUrl(cached.signedUrl);
+      setLoading(false);
     }
 
     async function loadPaper() {
@@ -53,8 +61,11 @@ function ViewerContent() {
 
         setTitle(json.title);
         setSignedUrl(json.signedUrl);
+        if (paperId && json.signedUrl) {
+          setCachedSignedPaper(paperId, { title: json.title, signedUrl: json.signedUrl });
+        }
       } catch (err: any) {
-        setErrorMsg(err.message || "Failed to load document.");
+        if (!cached) setErrorMsg(err.message || "Failed to load document.");
       } finally {
         setLoading(false);
       }

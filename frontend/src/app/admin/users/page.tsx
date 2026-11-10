@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "@/lib/apiAuth";
+import { getCached, invalidateClientCache, swrFetch } from "@/lib/clientCache";
 import { useAdminClass } from "@/components/admin/AdminShell";
 import Icon from "@/components/Icon";
 
@@ -57,17 +58,25 @@ const TEACHER_SUBJECTS = [
 
 export default function AdminUsersPage() {
   const { classFilter, setClassFilter } = useAdminClass();
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [summary, setSummary] = useState<UserSummary>({
-    total: 0,
-    students: 0,
-    teachers: 0,
-    admins: 0,
-    class10: 0,
-    class12: 0,
-    suspended: 0,
-  });
-  const [loading, setLoading] = useState(true);
+  const defaultCacheKey = `admin:users::all:${classFilter}`;
+  const [users, setUsers] = useState<AdminUser[]>(
+    () => getCached<{ users: AdminUser[]; summary: UserSummary }>(defaultCacheKey)?.users ?? []
+  );
+  const [summary, setSummary] = useState<UserSummary>(
+    () =>
+      getCached<{ users: AdminUser[]; summary: UserSummary }>(defaultCacheKey)?.summary ?? {
+        total: 0,
+        students: 0,
+        teachers: 0,
+        admins: 0,
+        class10: 0,
+        class12: 0,
+        suspended: 0,
+      }
+  );
+  const [loading, setLoading] = useState<boolean>(
+    () => !getCached<{ users: AdminUser[]; summary: UserSummary }>(defaultCacheKey)
+  );
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [busyId, setBusyId] = useState<string>("");
@@ -93,33 +102,61 @@ export default function AdminUsersPage() {
   // Bulk Import state
   const [bulkText, setBulkText] = useState("");
 
-  const fetchUsers = useCallback(async () => {
-    setLoading(true);
+  const fetchUsers = useCallback(async (forceNetwork = false) => {
+    const cacheKey = `admin:users:${search.trim()}:${roleFilter}:${classFilter}`;
+    const cached = getCached<{ users?: AdminUser[]; summary?: UserSummary }>(cacheKey);
+    if (cached && !forceNetwork) {
+      if (cached.users) setUsers(cached.users);
+      if (cached.summary) setSummary(cached.summary);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError("");
-    try {
-      const token = await getAccessToken();
-      const params = new URLSearchParams();
-      if (search.trim()) params.set("search", search.trim());
-      if (roleFilter !== "all") params.set("role", roleFilter);
-      if (classFilter !== "all") params.set("class_level", classFilter);
 
-      const res = await fetch(`/api/admin/users?${params.toString()}`, {
-        cache: "no-store",
-        credentials: "same-origin",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        users?: AdminUser[];
-        summary?: UserSummary;
-        error?: string;
-      };
-      if (!res.ok) {
-        throw new Error(json.error ?? "Could not load users.");
-      }
+    const applyResult = (json: { users?: AdminUser[]; summary?: UserSummary }) => {
       setUsers(json.users ?? []);
       if (json.summary) setSummary(json.summary);
+      setLoading(false);
+    };
+
+    try {
+      if (forceNetwork) invalidateClientCache("admin:users:");
+      const data = await swrFetch<{ users?: AdminUser[]; summary?: UserSummary }>(
+        cacheKey,
+        async () => {
+          const token = await getAccessToken();
+          const params = new URLSearchParams();
+          if (search.trim()) params.set("search", search.trim());
+          if (roleFilter !== "all") params.set("role", roleFilter);
+          if (classFilter !== "all") params.set("class_level", classFilter);
+
+          const res = await fetch(`/api/admin/users?${params.toString()}`, {
+            credentials: "same-origin",
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
+          const json = (await res.json().catch(() => ({}))) as {
+            users?: AdminUser[];
+            summary?: UserSummary;
+            error?: string;
+          };
+          if (!res.ok) {
+            throw new Error(json.error ?? "Could not load users.");
+          }
+          return json;
+        },
+        {
+          ttlMs: 180 * 1000,
+          staleTtlMs: 30 * 60 * 1000,
+          forceNetwork,
+          onUpdate: applyResult,
+        }
+      );
+      applyResult(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load users.");
+      if (!cached) {
+        setError(e instanceof Error ? e.message : "Could not load users.");
+      }
     } finally {
       setLoading(false);
     }
@@ -569,7 +606,7 @@ export default function AdminUsersPage() {
             <button
               type="button"
               className="btn btn-secondary small"
-              onClick={() => void fetchUsers()}
+              onClick={() => void fetchUsers(true)}
               disabled={loading}
             >
               {loading ? "Refreshing..." : "Refresh"}

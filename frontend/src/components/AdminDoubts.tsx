@@ -6,6 +6,7 @@ import "@/styles/study-tools.css";
 import { useSession } from "@/components/session";
 import { useAdminClass } from "@/components/admin/AdminShell";
 import { getAccessToken } from "@/lib/apiAuth";
+import { getCached, invalidateClientCache, swrFetch } from "@/lib/clientCache";
 import { subjectById } from "@/data/content";
 import Icon from "@/components/Icon";
 
@@ -92,19 +93,21 @@ export default function AdminDoubts() {
   const [statusFilter, setStatusFilter] = useState<
     "all" | "overdue" | "pending" | "resolved" | "discarded"
   >("all");
-  const [rows, setRows] = useState<DoubtRow[] | null>(null);
-  const [telemetry, setTelemetry] = useState<TutorTelemetry>({
-    summary: {
-      totalQueriesToday: 0,
-      totalQueriesAllTime: 0,
-      activeStudentsCount: 0,
-      syllabusMatchRate: 100,
-      rateLimitPerWindow: 15,
-    },
-    dailyUsage: [],
-    topStudents: [],
-    recentLogs: [],
-  });
+  const [rows, setRows] = useState<DoubtRow[] | null>(() => getCached<{ doubts: DoubtRow[]; tutorTelemetry?: TutorTelemetry }>("admin:doubts")?.doubts ?? null);
+  const [telemetry, setTelemetry] = useState<TutorTelemetry>(() =>
+    getCached<{ doubts: DoubtRow[]; tutorTelemetry?: TutorTelemetry }>("admin:doubts")?.tutorTelemetry ?? {
+      summary: {
+        totalQueriesToday: 0,
+        totalQueriesAllTime: 0,
+        activeStudentsCount: 0,
+        syllabusMatchRate: 100,
+        rateLimitPerWindow: 15,
+      },
+      dailyUsage: [],
+      topStudents: [],
+      recentLogs: [],
+    }
+  );
   const [selectedStudentId, setSelectedStudentId] = useState<string>("all");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -140,20 +143,35 @@ export default function AdminDoubts() {
     []
   );
 
-  const load = useCallback(async () => {
-    try {
-      const json = (await call()) as {
-        doubts?: DoubtRow[];
-        tutorTelemetry?: TutorTelemetry;
-      };
+  const load = useCallback(async (forceNetwork = false) => {
+    const applyData = (json: { doubts?: DoubtRow[]; tutorTelemetry?: TutorTelemetry }) => {
       setRows(json.doubts ?? []);
       if (json.tutorTelemetry) {
         setTelemetry(json.tutorTelemetry);
       }
       setError("");
+    };
+    try {
+      if (forceNetwork) {
+        invalidateClientCache("admin:doubts", "doubts:");
+      }
+      const data = await swrFetch<{ doubts?: DoubtRow[]; tutorTelemetry?: TutorTelemetry }>(
+        "admin:doubts",
+        async () => (await call()) as { doubts?: DoubtRow[]; tutorTelemetry?: TutorTelemetry },
+        {
+          ttlMs: 120 * 1000,
+          staleTtlMs: 30 * 60 * 1000,
+          forceNetwork,
+          onUpdate: applyData,
+        }
+      );
+      applyData(data);
     } catch (e) {
-      setRows([]);
-      setError(e instanceof Error ? e.message : "Could not load doubts.");
+      const cached = getCached<{ doubts?: DoubtRow[]; tutorTelemetry?: TutorTelemetry }>("admin:doubts");
+      if (!cached) {
+        setRows([]);
+        setError(e instanceof Error ? e.message : "Could not load doubts.");
+      }
     }
   }, [call]);
 
@@ -173,7 +191,7 @@ export default function AdminDoubts() {
       });
       setDraft((d) => ({ ...d, [id]: "" }));
       setNotice("Posted official resolution and marked doubt as Resolved.");
-      await load();
+      await load(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save the answer.");
     } finally {
@@ -195,7 +213,7 @@ export default function AdminDoubts() {
       });
       setModeratingId(null);
       setNotice("Moderated student doubt text.");
-      await load();
+      await load(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not update doubt text.");
     } finally {
@@ -212,7 +230,7 @@ export default function AdminDoubts() {
         body: { id, action: "status", status: nextStatus },
       });
       setNotice(`Updated doubt status to ${nextStatus.toUpperCase()}.`);
-      await load();
+      await load(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not update status.");
     } finally {
@@ -233,7 +251,7 @@ export default function AdminDoubts() {
       });
       setDiscardingId(null);
       setNotice("Marked doubt as Discarded.");
-      await load();
+      await load(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not discard the doubt.");
     } finally {
@@ -251,7 +269,7 @@ export default function AdminDoubts() {
         body: { id, action: "delete", permanent: true },
       });
       setNotice("Permanently deleted inappropriate doubt post.");
-      await load();
+      await load(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not delete the doubt.");
     } finally {
