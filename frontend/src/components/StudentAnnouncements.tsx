@@ -3,11 +3,27 @@
 import { useEffect, useState } from "react";
 import Icon from "@/components/Icon";
 import CardDoodle from "@/components/CardDoodle";
-import { loadStudentAnnouncements, type Announcement } from "@/lib/announcements";
+import {
+  ANNOUNCEMENTS_SYNC_EVENT,
+  loadLocalAnnouncements,
+  loadStudentAnnouncements,
+  matchesClassFilter,
+  type Announcement,
+} from "@/lib/announcements";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
 export default function StudentAnnouncements({ classLevel }: { classLevel: 10 | 12 }) {
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>(() => {
+    const nowMs = Date.now();
+    return loadLocalAnnouncements().filter((item) => {
+      if (!item.isActive) return false;
+      if (item.expiresAt) {
+        const expMs = new Date(item.expiresAt).getTime();
+        if (!Number.isNaN(expMs) && expMs <= nowMs) return false;
+      }
+      return matchesClassFilter(item.targetClasses, classLevel);
+    });
+  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -29,6 +45,12 @@ export default function StudentAnnouncements({ classLevel }: { classLevel: 10 | 
 
     const interval = setInterval(fetchAnnouncements, 8000);
 
+    const onSync = () => {
+      fetchAnnouncements();
+    };
+    window.addEventListener(ANNOUNCEMENTS_SYNC_EVENT, onSync);
+    window.addEventListener("storage", onSync);
+
     let channel: any = null;
     if (supabaseConfigured) {
       try {
@@ -46,6 +68,8 @@ export default function StudentAnnouncements({ classLevel }: { classLevel: 10 | 
     return () => {
       cancelled = true;
       clearInterval(interval);
+      window.removeEventListener(ANNOUNCEMENTS_SYNC_EVENT, onSync);
+      window.removeEventListener("storage", onSync);
       if (channel) {
         try {
           supabase().removeChannel(channel);
