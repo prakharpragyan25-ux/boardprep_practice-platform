@@ -21,6 +21,10 @@ if %NODEMAJOR% LSS 20 (
     exit /b 1
 )
 
+rem ---- 1b. Create the key files on the first run (they stay empty until you fill them in)
+if not exist "%ROOT%frontend\.env.local" if exist "%ROOT%frontend\.env.example" copy /y "%ROOT%frontend\.env.example" "%ROOT%frontend\.env.local" >nul
+if not exist "%ROOT%backend\.env.local" if exist "%ROOT%backend\.env.example" copy /y "%ROOT%backend\.env.example" "%ROOT%backend\.env.local" >nul
+
 rem ---- 2. Install dependencies for frontend and backend if missing
 echo Checking dependencies...
 if not exist "%ROOT%frontend\node_modules" (

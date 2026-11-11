@@ -6,4 +6,4 @@
 - **Keys:** never commit a `.env.local` file or the service role key. `frontend/.env.local` is public keys only. `backend/.env.local` is secret.
 - **Agree on the API first:** write the call in `docs/api.md` before building against it.
 - **Check before a pull request:** `npm run typecheck` in `frontend/` and `backend/`, and `npm test` in `backend/`.
-- **Run everything:** double-click `start.bat` (or `bash start.sh`). It installs what is missing.
+- **Run everything:** double-click `start.bat` on Windows, `start.command` on macOS, or run `bash start.sh` on either. It installs what is missing. Use `bash student.sh` / `bash teacher.sh` (or the `.bat` / `.command` versions) to open one portal directly.
