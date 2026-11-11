@@ -28,7 +28,7 @@ export default function ReportsPage() {
           <span className="offer-ico">
             <Icon name="results" size={22} />
           </span>
-          <div>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <h2>Who did what</h2>
             <p className="muted tch-lead">
               Activity participation across {scopeText(sel)} ({students} students).
@@ -78,7 +78,7 @@ export default function ReportsPage() {
           <span className="offer-ico">
             <Icon name="target" size={22} />
           </span>
-          <div>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <h2>Chapters needing attention</h2>
             <p className="muted tch-lead">Chapters where students scored under 60% and could use a quick revision set.</p>
           </div>
@@ -89,9 +89,9 @@ export default function ReportsPage() {
             const isDone = Boolean(assigned[key]);
             return (
               <li key={key} className="tch-item">
-                <span>
-                  <b>{w.chapter}</b> <span className="tch-class">{className(w.classId)}</span>
-                  <small>{w.students} students under 60%</small>
+                <span style={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: "0.3rem" }}>
+                  <b>{w.chapter}</b> <span className="tch-class" style={{ margin: 0 }}>{className(w.classId)}</span>
+                  <small style={{ display: "block", width: "100%", marginTop: "0.15rem" }}>{w.students} students under 60%</small>
                 </span>
                 <button
                   type="button"

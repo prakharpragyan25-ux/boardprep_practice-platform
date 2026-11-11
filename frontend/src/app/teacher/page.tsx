@@ -24,7 +24,7 @@ export default function TeacherHomePage() {
   const { sel } = useClassChoice();
   const basePrefix = "/teacher";
 
-  const [doubts, setDoubts] = useState<Doubt[]>(() => loadCachedAllDoubts() ?? []);
+  const [doubts, setDoubts] = useState<Doubt[]>([]);
 
   const refreshDoubts = useCallback(async (forceNetwork = false) => {
     try {
@@ -40,6 +40,8 @@ export default function TeacherHomePage() {
 
   useEffect(() => {
     let cancelled = false;
+    const cached = loadCachedAllDoubts();
+    if (cached) setDoubts(cached);
     void refreshDoubts(false);
 
     const interval = setInterval(() => {
@@ -179,7 +181,7 @@ export default function TeacherHomePage() {
 
   return (
     <div className="tch-content">
-      {/* Quick Stats */}
+      {/* Quick Stats: 4 across on desktop, 2x2 grid on tablet & mobile */}
       <section className="tch-sec" aria-label="Class summary">
         <div className="tch-stats">
           <div className="card tinted a-emerald has-doodle tch-stat">
@@ -224,7 +226,7 @@ export default function TeacherHomePage() {
         </div>
       </section>
 
-      {/* Teacher Tools Grid */}
+      {/* Teacher Tools Grid: 4 cols on PC, 2 cols on Tablet, 1 col adaptive on Mobile */}
       <section className="tch-sec" aria-labelledby="tch-tools-heading">
         <div className="tch-sec-head">
           <h2 id="tch-tools-heading">Classroom Tools</h2>
@@ -278,7 +280,7 @@ export default function TeacherHomePage() {
         </div>
       </section>
 
-      {/* Bottom Insights Grid */}
+      {/* Bottom Insights Grid: 2 columns on PC, stacks gracefully on Tablet & Mobile */}
       <div className="grid2 tch-grid">
         <section className="card tinted a-blue has-doodle tch-panel">
           <CardDoodle name="atom" />
@@ -324,9 +326,9 @@ export default function TeacherHomePage() {
           <ul className="sd-list">
             {weakTopics.map((w) => (
               <li key={`${w.classId}-${w.chapter}`}>
-                <span>
+                <span style={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: "0.3rem" }}>
                   <strong>{w.chapter}</strong>
-                  <span className="tch-class">Class {className(w.classId)}</span>
+                  <span className="tch-class" style={{ margin: 0 }}>Class {className(w.classId)}</span>
                 </span>
                 <span className="sd-score" style={{ color: "var(--copper)" }}>
                   {w.students} students

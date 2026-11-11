@@ -14,16 +14,17 @@ export type Klass = { id: string; name: string; students: number; active: number
 export const CLASSES: Klass[] = [
   { id: "10a", name: "10-A", students: 38, active: 29, avg: 68 },
   { id: "10b", name: "10-B", students: 41, active: 27, avg: 61 },
+  { id: "10c", name: "10-C", students: 36, active: 24, avg: 65 },
   { id: "12a", name: "12-A", students: 35, active: 30, avg: 72 },
   { id: "12c", name: "12-C", students: 33, active: 19, avg: 54 },
 ];
 
 /* percent of each class that did the activity, and the class average score (sample numbers) */
 export const ACTIVITIES: { name: string; did: Record<string, number>; score?: Record<string, number> }[] = [
-  { name: "Question of the Day", did: { "10a": 74, "10b": 58, "12a": 81, "12c": 49 }, score: { "10a": 66, "10b": 59, "12a": 74, "12c": 52 } },
-  { name: "Latest mock test", did: { "10a": 63, "10b": 44, "12a": 77, "12c": 36 }, score: { "10a": 61, "10b": 54, "12a": 69, "12c": 47 } },
-  { name: "Revision sheet", did: { "10a": 55, "10b": 40, "12a": 68, "12c": 30 } },
-  { name: "PYQ practice", did: { "10a": 70, "10b": 52, "12a": 79, "12c": 41 }, score: { "10a": 64, "10b": 57, "12a": 71, "12c": 50 } },
+  { name: "Question of the Day", did: { "10a": 74, "10b": 58, "10c": 62, "12a": 81, "12c": 49 }, score: { "10a": 66, "10b": 59, "10c": 63, "12a": 74, "12c": 52 } },
+  { name: "Latest mock test", did: { "10a": 63, "10b": 44, "10c": 50, "12a": 77, "12c": 36 }, score: { "10a": 61, "10b": 54, "10c": 58, "12a": 69, "12c": 47 } },
+  { name: "Revision sheet", did: { "10a": 55, "10b": 40, "10c": 45, "12a": 68, "12c": 30 } },
+  { name: "PYQ practice", did: { "10a": 70, "10b": 52, "10c": 60, "12a": 79, "12c": 41 }, score: { "10a": 64, "10b": 57, "10c": 61, "12a": 71, "12c": 50 } },
 ];
 
 export const DOUBTS: { id: string; classId: string; student: string; text: string; days: number }[] = [];
@@ -31,6 +32,7 @@ export const DOUBTS: { id: string; classId: string; student: string; text: strin
 export const WEAK = [
   { classId: "12c", chapter: "Integrals", students: 14 },
   { classId: "10b", chapter: "Quadratic Equations", students: 17 },
+  { classId: "10c", chapter: "Polynomials", students: 11 },
   { classId: "10a", chapter: "Trigonometry", students: 9 },
   { classId: "12a", chapter: "Matrices", students: 7 },
 ];
@@ -40,6 +42,7 @@ export const STUDENTS = [
   { id: "s2", classId: "10a", name: "Nisha V." },
   { id: "s3", classId: "10b", name: "Rohan K." },
   { id: "s4", classId: "10b", name: "Kabir D." },
+  { id: "s8", classId: "10c", name: "Ananya R." },
   { id: "s5", classId: "12a", name: "Dev M." },
   { id: "s6", classId: "12c", name: "Aarti S." },
   { id: "s7", classId: "12c", name: "Imran P." },
@@ -51,16 +54,8 @@ export const scopeText = (sel: string) => (sel === "all" ? "all your classes" : 
 
 /** Keeps a value in this browser. Loads immediately on client and saves on every change. */
 export function useStored<T>(key: string, init: T): [T, (v: T) => void, boolean] {
-  const [value, setValue] = useState<T>(() => {
-    if (typeof window === "undefined") return init;
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? (JSON.parse(raw) as T) : init;
-    } catch {
-      return init;
-    }
-  });
-  const [ready] = useState(true);
+  const [value, setValue] = useState<T>(init);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(key);
@@ -68,6 +63,7 @@ export function useStored<T>(key: string, init: T): [T, (v: T) => void, boolean]
     } catch {
       /* storage can be blocked: start with the default */
     }
+    setReady(true);
   }, [key]);
   const set = (v: T) => {
     setValue(v);

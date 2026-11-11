@@ -146,9 +146,7 @@ export default function UploadPage() {
   const [revError, setRevError] = useState<string | null>(null);
   const [revSuccess, setRevSuccess] = useState<string | null>(null);
   const [lastUploadedSheet, setLastUploadedSheet] = useState<RevisionSheetItem | null>(null);
-  const [uploadedSheets, setUploadedSheets] = useState<RevisionSheetItem[]>(() =>
-    loadLocalCustomRevisionSheets()
-  );
+  const [uploadedSheets, setUploadedSheets] = useState<RevisionSheetItem[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [video, setVideo] = useState<File | null>(null);
@@ -201,6 +199,8 @@ export default function UploadPage() {
   };
 
   useEffect(() => {
+    const local = loadLocalCustomRevisionSheets();
+    if (local && local.length > 0) setUploadedSheets(local);
     void loadMocks();
     void loadRevisionSheetsList();
   }, []);
@@ -787,11 +787,12 @@ export default function UploadPage() {
                 <label className="tch-label" htmlFor="mock-duration">
                   Time Allowed: <strong>{durationMinutes} mins</strong> (Min {MIN_MOCK_DURATION_MINUTES}, Max {MAX_MOCK_DURATION_MINUTES} mins)
                 </label>
-                <div className="row" style={{ gap: "0.75rem", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "0.65rem", alignItems: "center", flexWrap: "wrap", width: "100%" }}>
                   <input
                     id="mock-duration-slider"
                     type="range"
                     className="tch-range"
+                    style={{ flex: "1 1 140px", minWidth: "120px" }}
                     min={MIN_MOCK_DURATION_MINUTES}
                     max={MAX_MOCK_DURATION_MINUTES}
                     value={durationMinutes}
@@ -801,7 +802,7 @@ export default function UploadPage() {
                     id="mock-duration"
                     type="number"
                     className="tch-input"
-                    style={{ width: "88px", textAlign: "center" }}
+                    style={{ width: "80px", textAlign: "center", flex: "none" }}
                     min={MIN_MOCK_DURATION_MINUTES}
                     max={MAX_MOCK_DURATION_MINUTES}
                     value={durationMinutes}
@@ -861,7 +862,7 @@ export default function UploadPage() {
 
                   <div
                     className="tch-item-top"
-                    style={{ marginBottom: "0.65rem", gap: "0.65rem" }}
+                    style={{ marginBottom: "0.65rem", gap: "0.65rem", flexWrap: "wrap" }}
                   >
                     {/* Question Type Selector: MCQ vs Subjective */}
                     <div className="row" style={{ gap: "0.45rem", flexWrap: "wrap" }}>
@@ -940,7 +941,7 @@ export default function UploadPage() {
 
                   {/* Question Text */}
                   <label className="tch-label" htmlFor={`q-text-${q.uid}`}>
-                    Question {qIdx + 1} Prompt
+                    Question {qIdx + 1}
                   </label>
                   <textarea
                     id={`q-text-${q.uid}`}
@@ -958,15 +959,15 @@ export default function UploadPage() {
                   {/* MCQ Options Builder (Min 2, Max 4) */}
                   {isMcq ? (
                     <div style={{ marginTop: "0.65rem" }}>
-                      <div className="tch-item-top" style={{ marginBottom: "0.4rem" }}>
-                        <span className="tch-label" style={{ margin: 0 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem", flexWrap: "wrap", gap: "0.4rem", width: "100%" }}>
+                        <span className="tch-label" style={{ margin: 0, flex: "1 1 200px" }}>
                           Options ({q.options.length} of {MAX_MCQ_OPTIONS} · min {MIN_MCQ_OPTIONS}, max{" "}
-                          {MAX_MCQ_OPTIONS}) — Select the radio button for the correct answer
+                          {MAX_MCQ_OPTIONS}) — Select radio button for correct answer
                         </span>
                         <button
                           type="button"
                           className="btn btn-ghost"
-                          style={{ minHeight: "34px", padding: "0.2rem 0.75rem", fontSize: "0.84rem" }}
+                          style={{ minHeight: "32px", padding: "0.2rem 0.75rem", fontSize: "0.82rem", whiteSpace: "nowrap", flex: "none" }}
                           disabled={q.options.length >= MAX_MCQ_OPTIONS}
                           onClick={() => addOption(qIdx)}
                         >
@@ -976,66 +977,121 @@ export default function UploadPage() {
                         </button>
                       </div>
 
-                      <div className="stack" style={{ gap: "0.5rem" }}>
+                      <div className="stack" style={{ gap: "0.65rem" }}>
                         {q.options.map((opt, optIdx) => {
                           const letter = String.fromCharCode(65 + optIdx);
                           const isCorrect = q.correctOptionIndex === optIdx;
                           return (
                             <div
                               key={optIdx}
-                              className="row"
-                              style={{ gap: "0.55rem", alignItems: "center" }}
+                              className="tch-mcq-opt-row"
+                              style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: "0.5rem",
+                                padding: "0.85rem",
+                                borderRadius: "12px",
+                                border: "1px solid var(--line)",
+                                background: "color-mix(in srgb, var(--surface) 65%, transparent)",
+                                width: "100%",
+                                boxSizing: "border-box",
+                              }}
                             >
-                              <label
-                                className="row"
+                              {/* LINE 1: Option selector & remove button */}
+                              <div
+                                className="tch-mcq-opt-header"
                                 style={{
-                                  gap: "0.35rem",
-                                  cursor: "pointer",
-                                  minWidth: "92px",
-                                  fontWeight: isCorrect ? 700 : 500,
-                                  color: isCorrect ? "var(--emerald)" : "var(--ink-soft)",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  gap: "0.5rem",
+                                  width: "100%",
                                 }}
                               >
+                                <label
+                                  className="tch-mcq-opt-label"
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "0.45rem",
+                                    cursor: "pointer",
+                                    userSelect: "none",
+                                    fontWeight: 700,
+                                    fontSize: "0.95rem",
+                                    color: isCorrect ? "var(--emerald)" : "var(--ink)",
+                                  }}
+                                >
+                                  <input
+                                    type="radio"
+                                    name={`correct-${q.uid}`}
+                                    checked={isCorrect}
+                                    onChange={() =>
+                                      updateQuestion(qIdx, { correctOptionIndex: optIdx })
+                                    }
+                                    style={{ width: "18px", height: "18px", accentColor: "var(--yellow)", cursor: "pointer" }}
+                                  />
+                                  <span>Option {letter}</span>
+                                  {isCorrect && (
+                                    <span className="tch-tag ok" style={{ fontSize: "0.7rem", padding: "1px 7px", marginLeft: "0.2rem" }}>
+                                      Correct Answer
+                                    </span>
+                                  )}
+                                </label>
+
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost tch-mcq-opt-remove"
+                                  style={{
+                                    minHeight: "32px",
+                                    padding: "0.2rem 0.65rem",
+                                    fontSize: "0.82rem",
+                                    color: "var(--copper)",
+                                  }}
+                                  disabled={q.options.length <= MIN_MCQ_OPTIONS}
+                                  onClick={() => removeOption(qIdx, optIdx)}
+                                  title={
+                                    q.options.length <= MIN_MCQ_OPTIONS
+                                      ? `Minimum ${MIN_MCQ_OPTIONS} options required`
+                                      : `Remove Option ${letter}`
+                                  }
+                                >
+                                  Remove
+                                </button>
+                              </div>
+
+                              {/* LINE 2: FULL-WIDTH TEXT INPUT (THE PLACEHOLDER ON THE NEXT LINE) */}
+                              <div style={{ width: "100%", marginTop: "0.25rem" }}>
+                                <label
+                                  htmlFor={`opt-input-${q.uid}-${optIdx}`}
+                                  style={{
+                                    display: "block",
+                                    fontSize: "0.78rem",
+                                    fontWeight: 700,
+                                    color: "var(--ink-muted)",
+                                    marginBottom: "0.3rem",
+                                  }}
+                                >
+                                  Option {letter} Text / Answer:
+                                </label>
                                 <input
-                                  type="radio"
-                                  name={`correct-${q.uid}`}
-                                  checked={isCorrect}
-                                  onChange={() =>
-                                    updateQuestion(qIdx, { correctOptionIndex: optIdx })
+                                  id={`opt-input-${q.uid}-${optIdx}`}
+                                  type="text"
+                                  className="tch-input tch-mcq-opt-input"
+                                  style={{
+                                    width: "100%",
+                                    display: "block",
+                                    boxSizing: "border-box",
+                                    padding: "0.65rem 0.85rem",
+                                    fontSize: "0.95rem",
+                                    borderRadius: "10px",
+                                  }}
+                                  placeholder={`Type Option ${letter}${isCorrect ? " (Correct Answer)" : ""} text here...`}
+                                  value={opt}
+                                  onChange={(e) =>
+                                    updateOptionText(qIdx, optIdx, e.target.value)
                                   }
                                 />
-                                <span>Option {letter}</span>
-                              </label>
-
-                              <input
-                                type="text"
-                                className="tch-input"
-                                style={{ flex: 1, padding: "0.5rem 0.75rem" }}
-                                placeholder={`Enter Option ${letter}${isCorrect ? " (Correct Answer)" : ""}`}
-                                value={opt}
-                                onChange={(e) =>
-                                  updateOptionText(qIdx, optIdx, e.target.value)
-                                }
-                              />
-
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                style={{
-                                  minHeight: "36px",
-                                  padding: "0.25rem 0.65rem",
-                                  fontSize: "0.82rem",
-                                }}
-                                disabled={q.options.length <= MIN_MCQ_OPTIONS}
-                                onClick={() => removeOption(qIdx, optIdx)}
-                                title={
-                                  q.options.length <= MIN_MCQ_OPTIONS
-                                    ? `Minimum ${MIN_MCQ_OPTIONS} options required`
-                                    : `Remove Option ${letter}`
-                                }
-                              >
-                                Remove
-                              </button>
+                              </div>
                             </div>
                           );
                         })}
@@ -1085,10 +1141,11 @@ export default function UploadPage() {
                   You can mix MCQ (2–4 options) and Subjective questions in the same mock test.
                 </small>
               </div>
-              <div className="row" style={{ gap: "0.55rem", flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap", width: "100%" }}>
                 <button
                   type="button"
                   className="btn btn-ghost"
+                  style={{ flex: "1 1 150px", minHeight: "42px", textAlign: "center", justifyContent: "center" }}
                   disabled={questions.length >= MAX_MOCK_QUESTIONS}
                   onClick={() => addQuestion("mcq")}
                 >
@@ -1097,6 +1154,7 @@ export default function UploadPage() {
                 <button
                   type="button"
                   className="btn btn-ghost"
+                  style={{ flex: "1 1 150px", minHeight: "42px", textAlign: "center", justifyContent: "center" }}
                   disabled={questions.length >= MAX_MOCK_QUESTIONS}
                   onClick={() => addQuestion("short-answer")}
                 >

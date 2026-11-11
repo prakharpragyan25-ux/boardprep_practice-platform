@@ -59,9 +59,7 @@ export default function RevisionUploadPage() {
   const [revError, setRevError] = useState<string | null>(null);
   const [revSuccess, setRevSuccess] = useState<string | null>(null);
   const [lastUploadedSheet, setLastUploadedSheet] = useState<RevisionSheetItem | null>(null);
-  const [uploadedSheets, setUploadedSheets] = useState<RevisionSheetItem[]>(() =>
-    loadLocalCustomRevisionSheets()
-  );
+  const [uploadedSheets, setUploadedSheets] = useState<RevisionSheetItem[]>([]);
   const [deleteCandidate, setDeleteCandidate] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -100,6 +98,8 @@ export default function RevisionUploadPage() {
   };
 
   useEffect(() => {
+    const local = loadLocalCustomRevisionSheets();
+    if (local && local.length > 0) setUploadedSheets(local);
     void loadRevisionSheetsList();
   }, []);
 
@@ -440,7 +440,7 @@ export default function RevisionUploadPage() {
               width: "100%",
               backgroundColor: "var(--paper, #ffffff)",
               borderRadius: "14px",
-              padding: "1.5rem",
+              padding: "clamp(1rem, 4vw, 1.5rem)",
               boxShadow: "0 10px 30px rgba(0, 0, 0, 0.25)",
               border: "2px solid var(--copper, #dc2626)",
             }}
