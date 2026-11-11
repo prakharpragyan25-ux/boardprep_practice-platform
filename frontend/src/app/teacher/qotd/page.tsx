@@ -20,12 +20,8 @@ import {
 export default function QotdPage() {
   const { sel } = useClassChoice();
   const classLevelInit = sel === "all" ? undefined : sel.startsWith("12") ? "12" : "10";
-  const [questions, setQuestions] = useState<QotdQuestion[]>(
-    () => getCachedTeacherQotd({ classLevel: classLevelInit }) ?? []
-  );
-  const [loading, setLoading] = useState<boolean>(
-    () => getCachedTeacherQotd({ classLevel: classLevelInit }) === null
-  );
+  const [questions, setQuestions] = useState<QotdQuestion[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
@@ -507,26 +503,17 @@ export default function QotdPage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: "1rem",
+            padding: "0.5rem",
             background: "rgba(0, 0, 0, 0.75)",
             backdropFilter: "blur(6px)",
+            boxSizing: "border-box",
           }}
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
           <div
-            className="card"
-            style={{
-              width: "min(680px, 100%)",
-              maxHeight: "90vh",
-              overflowY: "auto",
-              padding: "1.75rem",
-              borderRadius: "20px",
-              background: "var(--surface)",
-              boxShadow: "0 20px 50px rgba(0,0,0,0.6)",
-              border: "1px solid color-mix(in srgb, var(--yellow) 40%, transparent)",
-            }}
+            className="card tch-modal-card"
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.2rem" }}>
               <h3 style={{ margin: 0, fontSize: "1.3rem", fontWeight: 800 }}>
@@ -550,7 +537,7 @@ export default function QotdPage() {
 
             <form onSubmit={handleSaveQuestion} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
               {/* Row 1: Subject (with custom subject adder) & Class */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+              <div className="tch-modal-grid">
                 <div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.25rem" }}>
                     <label className="tch-label" htmlFor="form-subject" style={{ margin: 0 }}>
@@ -684,23 +671,28 @@ export default function QotdPage() {
                 </div>
               </div>
 
-              {/* Question Type Toggle: MCQ vs Subjective */}
+              {/* Question Type Toggle: MCQ vs Subjective (Wraps to next line if screen is narrow) */}
               <div>
                 <span className="tch-label" style={{ margin: "0 0 0.35rem" }}>
                   Question Type
                 </span>
-                <div style={{ display: "flex", gap: "0.6rem" }}>
+                <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap", width: "100%" }}>
                   <button
                     type="button"
                     className={`tch-tag ${!isMCQ ? "ok" : ""}`}
                     style={{
-                      flex: 1,
+                      flex: "1 1 180px",
+                      minHeight: "42px",
                       justifyContent: "center",
-                      padding: "0.55rem",
+                      padding: "0.55rem 0.8rem",
                       cursor: "pointer",
                       fontSize: "0.9rem",
+                      fontWeight: 700,
                       background: !isMCQ ? "var(--yellow)" : undefined,
                       color: !isMCQ ? "var(--navy-deep)" : undefined,
+                      textAlign: "center",
+                      whiteSpace: "normal",
+                      boxSizing: "border-box",
                     }}
                     onClick={() => setIsMCQ(false)}
                   >
@@ -710,13 +702,18 @@ export default function QotdPage() {
                     type="button"
                     className={`tch-tag ${isMCQ ? "ok" : ""}`}
                     style={{
-                      flex: 1,
+                      flex: "1 1 180px",
+                      minHeight: "42px",
                       justifyContent: "center",
-                      padding: "0.55rem",
+                      padding: "0.55rem 0.8rem",
                       cursor: "pointer",
                       fontSize: "0.9rem",
+                      fontWeight: 700,
                       background: isMCQ ? "var(--yellow)" : undefined,
                       color: isMCQ ? "var(--navy-deep)" : undefined,
+                      textAlign: "center",
+                      whiteSpace: "normal",
+                      boxSizing: "border-box",
                     }}
                     onClick={() => setIsMCQ(true)}
                   >
@@ -759,45 +756,81 @@ export default function QotdPage() {
                     )}
                   </div>
 
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>
                     {formOptions.map((opt, i) => (
-                      <div key={i} style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                        <input
-                          type="radio"
-                          name="mcq-correct"
-                          id={`opt-radio-${i}`}
-                          checked={mcqCorrectIndex === i}
-                          onChange={() => setMcqCorrectIndex(i)}
-                          style={{ width: "18px", height: "18px", accentColor: "var(--yellow)", cursor: "pointer" }}
-                        />
-                        <label htmlFor={`opt-radio-${i}`} style={{ fontWeight: 800, width: "24px" }}>
-                          {String.fromCharCode(65 + i)}.
-                        </label>
-                        <input
-                          type="text"
-                          className="tch-input"
-                          style={{ flex: 1, padding: "0.45rem 0.75rem" }}
-                          placeholder={`Option ${String.fromCharCode(65 + i)} text`}
-                          value={opt}
-                          onChange={(e) => {
-                            const copy = [...formOptions];
-                            copy[i] = e.target.value;
-                            setFormOptions(copy);
-                          }}
-                        />
-                        {formOptions.length > 2 && (
-                          <button
-                            type="button"
-                            style={{ background: "none", border: "none", color: "var(--ink-muted)", cursor: "pointer", padding: "4px" }}
-                            onClick={() => {
-                              const copy = formOptions.filter((_, idx) => idx !== i);
-                              setFormOptions(copy);
-                              if (mcqCorrectIndex >= copy.length) setMcqCorrectIndex(0);
+                      <div
+                        key={i}
+                        className="tch-mcq-opt-row"
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "0.45rem",
+                          padding: "0.75rem",
+                          borderRadius: "10px",
+                          border: "1px solid var(--line)",
+                          background: "color-mix(in srgb, var(--surface) 60%, transparent)",
+                          width: "100%",
+                          boxSizing: "border-box",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+                          <label
+                            htmlFor={`opt-radio-${i}`}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "0.45rem",
+                              fontWeight: mcqCorrectIndex === i ? 800 : 600,
+                              color: mcqCorrectIndex === i ? "var(--emerald)" : "var(--ink)",
+                              cursor: "pointer",
                             }}
                           >
-                            ✕
-                          </button>
-                        )}
+                            <input
+                              type="radio"
+                              name="mcq-correct"
+                              id={`opt-radio-${i}`}
+                              checked={mcqCorrectIndex === i}
+                              onChange={() => setMcqCorrectIndex(i)}
+                              style={{ width: "18px", height: "18px", accentColor: "var(--yellow)", cursor: "pointer" }}
+                            />
+                            <span>Option {String.fromCharCode(65 + i)}</span>
+                            {mcqCorrectIndex === i && (
+                              <span className="tch-tag ok" style={{ fontSize: "0.7rem", padding: "1px 6px", marginLeft: "0.2rem" }}>
+                                Correct Answer
+                              </span>
+                            )}
+                          </label>
+
+                          {formOptions.length > 2 && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost"
+                              style={{ padding: "0.2rem 0.5rem", minHeight: "28px", fontSize: "0.8rem", color: "var(--copper)" }}
+                              onClick={() => {
+                                const copy = formOptions.filter((_, idx) => idx !== i);
+                                setFormOptions(copy);
+                                if (mcqCorrectIndex >= copy.length) setMcqCorrectIndex(0);
+                              }}
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+
+                        <div style={{ width: "100%" }}>
+                          <input
+                            type="text"
+                            className="tch-input"
+                            style={{ width: "100%", display: "block", padding: "0.55rem 0.75rem", boxSizing: "border-box" }}
+                            placeholder={`Enter Option ${String.fromCharCode(65 + i)} text...`}
+                            value={opt}
+                            onChange={(e) => {
+                              const copy = [...formOptions];
+                              copy[i] = e.target.value;
+                              setFormOptions(copy);
+                            }}
+                          />
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -855,10 +888,11 @@ export default function QotdPage() {
               </div>
 
               {/* Actions */}
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.5rem" }}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "0.75rem", flexWrap: "wrap", width: "100%" }}>
                 <button
                   type="button"
                   className="tch-back"
+                  style={{ flex: "1 1 100px", minHeight: "42px", justifyContent: "center", textAlign: "center" }}
                   onClick={() => setModalOpen(false)}
                   disabled={saving}
                 >
@@ -868,6 +902,8 @@ export default function QotdPage() {
                   type="submit"
                   className="btn"
                   style={{
+                    flex: "1 1 160px",
+                    minHeight: "42px",
                     background: "var(--yellow)",
                     color: "var(--navy-deep)",
                     fontWeight: 800,
@@ -875,6 +911,8 @@ export default function QotdPage() {
                     borderRadius: "999px",
                     border: 0,
                     cursor: saving ? "wait" : "pointer",
+                    textAlign: "center",
+                    justifyContent: "center",
                   }}
                   disabled={saving}
                 >

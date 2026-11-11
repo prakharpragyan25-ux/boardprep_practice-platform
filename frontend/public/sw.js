@@ -1,3 +1,14 @@
+// Bypass caching and clear caches in development
+if (self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1") {
+  self.addEventListener("install", () => self.skipWaiting());
+  self.addEventListener("activate", (event) => {
+    event.waitUntil(
+      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+        .then(() => self.clients.claim())
+    );
+  });
+}
+
 /*
  * BoardPrep Service Worker (v2):
  * Implements Stale-While-Revalidate (SWR) caching for webpages, Next.js RSC payloads,

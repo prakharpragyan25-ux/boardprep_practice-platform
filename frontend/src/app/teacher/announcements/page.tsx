@@ -21,7 +21,7 @@ export default function AnnouncementsPage() {
   const { sel } = useClassChoice();
   const session = useSession();
 
-  const [announcements, setAnnouncements] = useState<Announcement[]>(() => loadLocalAnnouncements());
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
@@ -51,6 +51,8 @@ export default function AnnouncementsPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const local = loadLocalAnnouncements();
+    if (local && local.length > 0) setAnnouncements(local);
     loadAllAnnouncements((synced) => {
       if (!cancelled) {
         setAnnouncements(synced);
@@ -204,7 +206,7 @@ export default function AnnouncementsPage() {
   const filteredList = announcements.filter((a) => matchesClassFilter(a.targetClasses, sel));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+    <div className="tch-sub-stack">
       {/* 1. Create Announcement Block */}
       <section className="card tinted a-sand has-doodle tch-block">
         <CardDoodle name="wave" />
@@ -212,7 +214,7 @@ export default function AnnouncementsPage() {
           <span className="offer-ico">
             <Icon name="megaphone" size={24} />
           </span>
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
               <h2>Post Class Announcement</h2>
               <span className="badge badge-answered" style={{ fontSize: "0.82rem" }}>
@@ -240,7 +242,7 @@ export default function AnnouncementsPage() {
         <form onSubmit={handlePost} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
           {/* Announcement Title / Name */}
           <div>
-            <label className="tch-label" htmlFor="announcement-title" style={{ display: "block", marginBottom: "0.35rem", fontWeight: 700 }}>
+            <label className="tch-label" htmlFor="announcement-title">
               Announcement Title / Name *
             </label>
             <input
@@ -252,13 +254,12 @@ export default function AnnouncementsPage() {
               placeholder="e.g. Mathematics Unit Test on Friday · Chapters 3 & 4"
               maxLength={255}
               required
-              style={{ width: "100%", padding: "0.65rem 0.9rem", borderRadius: "8px" }}
             />
           </div>
 
           {/* Message Content */}
           <div>
-            <label className="tch-label" htmlFor="announcement-content" style={{ display: "block", marginBottom: "0.35rem", fontWeight: 700 }}>
+            <label className="tch-label" htmlFor="announcement-content">
               Announcement Message *
             </label>
             <textarea
@@ -269,15 +270,14 @@ export default function AnnouncementsPage() {
               onChange={(e) => setContent(e.target.value)}
               placeholder="Write the detailed announcement for students. Include any necessary preparation steps, deadlines, or test syllabus."
               required
-              style={{ width: "100%", padding: "0.65rem 0.9rem", borderRadius: "8px", resize: "vertical" }}
             />
           </div>
 
-          {/* Priority & Target Classes Row */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "1rem" }}>
+          {/* Priority & Target Classes Row (2 cols on tablet/PC, 1 col on mobile) */}
+          <div className="tch-up">
             {/* Priority Selector */}
             <div>
-              <label className="tch-label" style={{ display: "block", marginBottom: "0.45rem", fontWeight: 700 }}>
+              <label className="tch-label">
                 Priority Level
               </label>
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
@@ -293,8 +293,9 @@ export default function AnnouncementsPage() {
                     type="button"
                     onClick={() => setPriority(p.id)}
                     style={{
-                      flex: 1,
-                      minWidth: "75px",
+                      flex: "1 1 75px",
+                      minWidth: "70px",
+                      minHeight: "40px",
                       padding: "0.45rem 0.6rem",
                       borderRadius: "8px",
                       fontSize: "0.85rem",
@@ -314,7 +315,7 @@ export default function AnnouncementsPage() {
 
             {/* Target Classes */}
             <div>
-              <label className="tch-label" style={{ display: "block", marginBottom: "0.45rem", fontWeight: 700 }}>
+              <label className="tch-label">
                 Target Audience
               </label>
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
@@ -330,7 +331,9 @@ export default function AnnouncementsPage() {
                     type="button"
                     onClick={() => setTargetClassChoice(c.id)}
                     style={{
-                      flex: 1,
+                      flex: "1 1 75px",
+                      minWidth: "70px",
+                      minHeight: "40px",
                       padding: "0.45rem 0.6rem",
                       borderRadius: "8px",
                       fontSize: "0.85rem",
@@ -352,21 +355,21 @@ export default function AnnouncementsPage() {
           {/* Expiration Date Selection */}
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.45rem", flexWrap: "wrap", gap: "0.4rem" }}>
-              <label className="tch-label" htmlFor="announcement-expiry" style={{ fontWeight: 700, margin: 0 }}>
+              <label className="tch-label" htmlFor="announcement-expiry" style={{ margin: 0 }}>
                 Expiration Date (When it Expires)
               </label>
               <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
                 <span style={{ fontSize: "0.78rem", color: "var(--ink-muted)", alignSelf: "center", marginRight: "0.2rem" }}>Quick:</span>
-                <button type="button" className="btn btn-ghost" style={{ fontSize: "0.75rem", padding: "2px 7px" }} onClick={() => handleExpiryPreset(1)}>
+                <button type="button" className="btn btn-ghost" style={{ fontSize: "0.75rem", padding: "2px 7px", minHeight: "28px" }} onClick={() => handleExpiryPreset(1)}>
                   1 Day
                 </button>
-                <button type="button" className="btn btn-ghost" style={{ fontSize: "0.75rem", padding: "2px 7px" }} onClick={() => handleExpiryPreset(3)}>
+                <button type="button" className="btn btn-ghost" style={{ fontSize: "0.75rem", padding: "2px 7px", minHeight: "28px" }} onClick={() => handleExpiryPreset(3)}>
                   3 Days
                 </button>
-                <button type="button" className="btn btn-ghost" style={{ fontSize: "0.75rem", padding: "2px 7px" }} onClick={() => handleExpiryPreset(7)}>
+                <button type="button" className="btn btn-ghost" style={{ fontSize: "0.75rem", padding: "2px 7px", minHeight: "28px" }} onClick={() => handleExpiryPreset(7)}>
                   1 Week
                 </button>
-                <button type="button" className="btn btn-ghost" style={{ fontSize: "0.75rem", padding: "2px 7px" }} onClick={() => handleExpiryPreset(null)}>
+                <button type="button" className="btn btn-ghost" style={{ fontSize: "0.75rem", padding: "2px 7px", minHeight: "28px" }} onClick={() => handleExpiryPreset(null)}>
                   No Expiry
                 </button>
               </div>
@@ -377,7 +380,6 @@ export default function AnnouncementsPage() {
               className="tch-input"
               value={expiresAt}
               onChange={(e) => setExpiresAt(e.target.value)}
-              style={{ width: "100%", padding: "0.6rem 0.9rem", borderRadius: "8px" }}
             />
             <small style={{ color: "var(--ink-muted)", marginTop: "0.3rem", display: "block" }}>
               {expiresAt ? `Automatically hides from students on ${new Date(expiresAt).toLocaleString()}` : "Leaves the announcement visible until manually deactivated or deleted."}
@@ -391,7 +393,7 @@ export default function AnnouncementsPage() {
               type="checkbox"
               checked={isPinned}
               onChange={(e) => setIsPinned(e.target.checked)}
-              style={{ width: "18px", height: "18px", cursor: "pointer", accentColor: "var(--yellow)" }}
+              style={{ width: "20px", height: "20px", cursor: "pointer", accentColor: "var(--yellow)", flex: "none" }}
             />
             <label htmlFor="pin-toggle" style={{ cursor: "pointer", fontSize: "0.92rem", fontWeight: 600 }}>
               📌 Pin to top of student dashboard
@@ -399,21 +401,11 @@ export default function AnnouncementsPage() {
           </div>
 
           {/* Submit Button */}
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <div className="row-between" style={{ justifyContent: "flex-end" }}>
             <button
               type="submit"
               disabled={busy}
-              className="btn btn-primary"
-              style={{
-                minWidth: "180px",
-                padding: "0.75rem 1.4rem",
-                fontWeight: 700,
-                fontSize: "0.95rem",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "0.45rem",
-              }}
+              className="btn btn-primary tch-send"
             >
               <Icon name="send" size={17} />
               {busy ? "Publishing to Database..." : "Publish Announcement"}
@@ -429,7 +421,7 @@ export default function AnnouncementsPage() {
           <span className="offer-ico">
             <Icon name="study" size={24} />
           </span>
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
               <h2>Active & Published Announcements</h2>
               <span className="muted" style={{ fontSize: "0.85rem", fontWeight: 600 }}>
@@ -462,7 +454,7 @@ export default function AnnouncementsPage() {
                 <div
                   key={item.id}
                   style={{
-                    padding: "1rem 1.2rem",
+                    padding: "1rem 1.15rem",
                     borderRadius: "12px",
                     background: "var(--surface)",
                     border: `1px solid ${item.isPinned ? "var(--yellow)" : "var(--line)"}`,
@@ -531,7 +523,7 @@ export default function AnnouncementsPage() {
                         </span>
                       )}
                     </div>
-                    <time style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
+                    <time style={{ fontSize: "0.78rem", color: "var(--ink-muted)", whiteSpace: "nowrap" }}>
                       {new Date(item.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                     </time>
                   </div>
@@ -549,17 +541,17 @@ export default function AnnouncementsPage() {
                     <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
                       <span>By <strong>{item.authorName}</strong></span>
                       {item.expiresAt && (
-                        <span style={{ marginLeft: "0.8rem" }}>
+                        <span style={{ marginLeft: "0.8rem", display: "inline-block" }}>
                           Expires: {new Date(item.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                         </span>
                       )}
                     </div>
 
-                    <div style={{ display: "flex", gap: "0.4rem" }}>
+                    <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
                       <button
                         type="button"
                         className="btn btn-ghost"
-                        style={{ fontSize: "0.78rem", padding: "0.3rem 0.65rem" }}
+                        style={{ fontSize: "0.78rem", padding: "0.3rem 0.65rem", minHeight: "36px" }}
                         onClick={() => handleTogglePin(item.id, item.isPinned)}
                       >
                         {item.isPinned ? "Unpin" : "Pin"}
@@ -567,7 +559,7 @@ export default function AnnouncementsPage() {
                       <button
                         type="button"
                         className="btn btn-ghost"
-                        style={{ fontSize: "0.78rem", padding: "0.3rem 0.65rem" }}
+                        style={{ fontSize: "0.78rem", padding: "0.3rem 0.65rem", minHeight: "36px" }}
                         onClick={() => handleToggleActive(item.id, item.isActive)}
                       >
                         {item.isActive ? "Hide" : "Show"}
@@ -575,7 +567,7 @@ export default function AnnouncementsPage() {
                       <button
                         type="button"
                         className="btn btn-ghost"
-                        style={{ fontSize: "0.78rem", padding: "0.3rem 0.65rem", color: "var(--crimson, #e05252)" }}
+                        style={{ fontSize: "0.78rem", padding: "0.3rem 0.65rem", minHeight: "36px", color: "var(--crimson, #e05252)" }}
                         onClick={() => handleDelete(item.id)}
                       >
                         Delete

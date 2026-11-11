@@ -45,8 +45,9 @@ function canAccessRoute(
 }
 
 /*
- * Wraps signed-in pages. The redirects here are for a smooth experience only.
- * Real protection comes from Supabase RLS and backend token checks.
+ * Wraps signed-in pages.
+ * Starts with null session on SSR & initial client render to guarantee 100% hydration matching,
+ * then mounts immediately from sessionStorage in useEffect.
  */
 export default function AppShell({
   role,
@@ -61,13 +62,12 @@ export default function AppShell({
   const isAdminRoute = pathname.startsWith("/admin");
   const isTeacherView = isTeacherRoute;
 
-  const [session, setSession] = useState<AppSession | null>(() => {
-    const cached = getSession();
-    return cached && canAccessRoute(cached, role, pathname) ? cached : null;
-  });
+  const [mounted, setMounted] = useState(false);
+  const [session, setSession] = useState<AppSession | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setMounted(true);
     const cached = getSession();
     if (cached && canAccessRoute(cached, role, pathname)) {
       setSession(cached);
@@ -93,7 +93,7 @@ export default function AppShell({
     };
   }, [role, pathname, router]);
 
-  if (!session) {
+  if (!mounted || !session) {
     return (
       <div className="center-page" aria-busy="true">
         <LatticeLoader label="Loading" pattern="spiral" color="var(--yellow)" />
@@ -137,49 +137,28 @@ export default function AppShell({
               <nav
                 className="tch-nav-switcher"
                 aria-label="Dashboard Switcher"
-                style={{
-                  display: "inline-flex",
-                  gap: "0.4rem",
-                  alignItems: "center",
-                  marginRight: "0.5rem",
-                }}
               >
                 {isTeacherView ? (
                   <Link
                     href="/student/dashboard"
                     className="btn btn-ghost small"
-                    style={{
-                      fontSize: "0.82rem",
-                      padding: "0.25rem 0.6rem",
-                      textDecoration: "none",
-                    }}
                   >
-                    Student View →
+                    Student<span className="btn-label-extra"> View</span> →
                   </Link>
                 ) : (
                   <Link
                     href="/teacher"
                     className="btn btn-ghost small"
-                    style={{
-                      fontSize: "0.82rem",
-                      padding: "0.25rem 0.6rem",
-                      textDecoration: "none",
-                    }}
                   >
-                    Teacher View →
+                    Teacher<span className="btn-label-extra"> View</span> →
                   </Link>
                 )}
                 {isAdminUser && !isAdminRoute && (
                   <Link
                     href="/admin"
                     className="btn btn-ghost small"
-                    style={{
-                      fontSize: "0.82rem",
-                      padding: "0.25rem 0.6rem",
-                      textDecoration: "none",
-                    }}
                   >
-                    Admin Panel →
+                    Admin<span className="btn-label-extra"> Panel</span> →
                   </Link>
                 )}
               </nav>

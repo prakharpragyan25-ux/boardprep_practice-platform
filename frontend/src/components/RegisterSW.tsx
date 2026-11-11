@@ -4,12 +4,26 @@ import { useEffect } from "react";
 import { CACHE_SYNC_EVENT } from "@/lib/clientCache";
 
 /*
- * Registers the service worker (public/sw.js) that provides Stale-While-Revalidate
- * page & API caching and offline fallback, and forwards background sync events to the UI.
+ * Registers the service worker (public/sw.js) for offline fallback in production.
+ * In development, unregisters and purges service worker caches so code edits and unzipped changes appear immediately.
  */
 export default function RegisterSW() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+
+    if (process.env.NODE_ENV !== "production") {
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        for (const reg of registrations) {
+          void reg.unregister();
+        }
+      });
+      if ("caches" in window) {
+        caches.keys().then((keys) => {
+          for (const key of keys) void caches.delete(key);
+        });
+      }
+      return;
+    }
 
     navigator.serviceWorker
       .register("/sw.js")

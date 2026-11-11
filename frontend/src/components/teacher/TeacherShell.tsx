@@ -14,7 +14,7 @@ import { useDashboardIntro } from "@/components/useDashboardIntro";
 import { CLASSES, ClassChoiceProvider, SUBJECT, inSel, scopeText, useStored } from "@/components/teacher/teacher";
 
 /* Shared frame for every teacher page (/teacher routes),
-    with cheerful student-dashboard header, StatOrbs, and centered class chips. */
+   with cheerful student-dashboard header, StatOrbs, and centered/scrollable class chips across mobile, tablet, and PC. */
 export default function TeacherShell({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const pathname = usePathname() ?? "";
@@ -48,18 +48,14 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   return (
     <ClassChoiceProvider value={{ sel, setSel }}>
       <div className="stack sd tch" ref={rootRef}>
-        <div 
-          className="tch-banner-note" 
-          role="status" 
-          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+        <div className="tch-banner-note" role="status">
+          <div className="tch-banner-left">
             <span className="tch-banner-dot" aria-hidden="true" />
             <span>
-              <strong>Teacher Dashboard</strong> · Active session for {session.displayName}
+              <strong>Teacher Dashboard</strong> · Session for {session.displayName}
             </span>
           </div>
-          <Link href="/student/dashboard" className="tch-switch-btn" style={{ fontSize: "0.82rem", color: "var(--ink-muted)", textDecoration: "underline" }}>
+          <Link href="/student/dashboard" className="tch-switch-btn">
             Switch to Student View →
           </Link>
         </div>
