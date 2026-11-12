@@ -240,3 +240,10 @@
     filter: none;
   }
 }
+
+/* Light theme: the loader's success mark is set inline as a signal green. Swap it
+   for the warm accent so it belongs to the oat-and-clay palette. */
+:root[data-theme="light"] .lattice-loader {
+  --ll-mark: var(--yellow) !important;
+  --ll-mark-glow: var(--yellow) !important;
+}
