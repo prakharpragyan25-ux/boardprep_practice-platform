@@ -1073,3 +1073,33 @@ html, body { overflow-x: clip; }
 /* faint study doodles behind the pages (components/BgDoodles.tsx) */
 .bg-doodles { color: var(--ink); opacity: 0.07; }
 :root[data-theme="light"] .bg-doodles { opacity: 0.09; }
+
+/* ---------- brand scrollbars ---------- */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--orange) color-mix(in srgb, var(--ink) 7%, transparent);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--orange) color-mix(in srgb, var(--ink) 7%, transparent);
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--orange);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--yellow);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}

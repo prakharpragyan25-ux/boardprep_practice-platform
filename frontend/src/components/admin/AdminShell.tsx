@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import "@/styles/student-dashboard.css";
 import "@/styles/teacher.css";
+import "@/styles/admin.css";
 import { useSession } from "@/components/session";
 import Icon, { type IconName } from "@/components/Icon";
 import StatOrb from "@/components/StatOrb";
@@ -131,20 +132,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     <AdminClassContext.Provider value={{ classFilter, setClassFilter }}>
       <div className="stack sd tch adm-shell" ref={rootRef}>
         {/* Top Status Pill Banner + Quick Switch Links */}
-        <div
-          className="tch-banner-note adm-banner-note"
-          role="status"
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "0.75rem",
-            width: "100%",
-            maxWidth: "1000px",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+        <div className="tch-banner-note adm-banner" role="status">
+          <div className="adm-banner-left">
             <span className="tch-banner-dot" aria-hidden="true" />
             <span>
               <strong>Admin Control Center</strong> · Signed in as{" "}
@@ -152,43 +141,16 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             </span>
           </div>
 
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.6rem",
-              flexWrap: "wrap",
-            }}
-          >
+          <div className="adm-banner-links">
             <Link
               href="/teacher"
-              className="adm-quick-switch"
-              style={{
-                fontSize: "0.82rem",
-                fontWeight: 700,
-                color: "var(--yellow)",
-                textDecoration: "none",
-                padding: "0.22rem 0.7rem",
-                borderRadius: "999px",
-                border: "1px solid color-mix(in srgb, var(--yellow) 45%, transparent)",
-                background: "color-mix(in srgb, var(--yellow) 12%, transparent)",
-              }}
+              className="adm-quick-switch adm-quick-switch--teacher"
             >
               Teacher View →
             </Link>
             <Link
               href="/student/dashboard"
-              className="adm-quick-switch"
-              style={{
-                fontSize: "0.82rem",
-                fontWeight: 700,
-                color: "var(--ink)",
-                textDecoration: "none",
-                padding: "0.22rem 0.7rem",
-                borderRadius: "999px",
-                border: "1px solid var(--line)",
-                background: "color-mix(in srgb, var(--ink) 8%, var(--surface))",
-              }}
+              className="adm-quick-switch adm-quick-switch--student"
             >
               Student View →
             </Link>
@@ -221,6 +183,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               splitType="chars"
               effect="rise"
               trigger="load"
+              textAlign="left"
             />
             <TextType
               as="p"
@@ -255,13 +218,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <nav
           className="tch-chips adm-module-nav"
           aria-label="Admin Panel Modules"
-          style={{
-            padding: "0.4rem",
-            borderRadius: "16px",
-            background: "color-mix(in srgb, var(--surface) 85%, transparent)",
-            border: "1px solid var(--line)",
-            justifyContent: "center",
-          }}
         >
           {ADMIN_NAV_ITEMS.map((item) => {
             const active = isRouteActive(pathname, item);
@@ -291,10 +247,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
         {/* Global Class 10 / Class 12 Scope Selector Pills */}
         <div
-          className="tch-chips"
+          className="tch-chips adm-class-filter"
           role="group"
           aria-label="Filter by CBSE Class Level"
-          style={{ marginTop: "-0.35rem" }}
         >
           {(
             [

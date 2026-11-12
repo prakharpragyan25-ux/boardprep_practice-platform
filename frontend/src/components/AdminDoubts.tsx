@@ -429,36 +429,33 @@ export default function AdminDoubts() {
 
       {/* 2-Tab Command Center Switcher */}
       <section className="card tch-block" style={{ maxWidth: "1000px" }}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "0.75rem",
-            marginBottom: "1rem",
-          }}
-        >
-          <div className="tch-chips" style={{ justifyContent: "flex-start", margin: 0, width: "auto" }}>
+        <div className="adm-toolbar">
+          <div className="tch-chips adm-filter-group">
             <button
               type="button"
-              className="tch-chip"
+              className="tch-chip adm-tab-chip"
               aria-pressed={activeCenterTab === "doubts"}
               onClick={() => setActiveCenterTab("doubts")}
             >
               <Icon name="doubt" size={17} />
-              <span>Tab 1: Doubts Escalation &amp; Moderation</span>
+              <span className="adm-label-long">
+                Tab 1: Doubts Escalation &amp; Moderation
+              </span>
+              <span className="adm-label-short">Doubts Moderation</span>
               <small className="tch-chip-count">{allDoubts.length}</small>
             </button>
 
             <button
               type="button"
-              className="tch-chip"
+              className="tch-chip adm-tab-chip"
               aria-pressed={activeCenterTab === "tutor"}
               onClick={() => setActiveCenterTab("tutor")}
             >
               <Icon name="ai" size={17} />
-              <span>Tab 2: AI Tutor Audit &amp; Quota Monitor</span>
+              <span className="adm-label-long">
+                Tab 2: AI Tutor Audit &amp; Quota Monitor
+              </span>
+              <span className="adm-label-short">AI Tutor Audit</span>
               <small className="tch-chip-count">
                 {telemetry.summary.totalQueriesAllTime}
               </small>
@@ -491,17 +488,8 @@ export default function AdminDoubts() {
         {activeCenterTab === "doubts" && (
           <div>
             {/* Filter Bar: Overdue (>48h Pending), Pending, Resolved, Discarded, Class 10/12 */}
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: "0.65rem",
-                marginBottom: "1rem",
-              }}
-            >
-              <div className="tch-chips" style={{ justifyContent: "flex-start", margin: 0, width: "auto" }}>
+            <div className="adm-filter-row" style={{ marginBottom: "1rem" }}>
+              <div className="tch-chips adm-filter-group">
                 {(
                   [
                     { id: "all", label: "All Doubts", count: allDoubts.length },
@@ -529,7 +517,7 @@ export default function AdminDoubts() {
                 ))}
               </div>
 
-              <div className="tch-chips" style={{ justifyContent: "flex-end", margin: 0, width: "auto" }}>
+              <div className="tch-chips adm-filter-group adm-filter-group--end adm-class-chips">
                 {(
                   [
                     { id: "all", label: "All Classes" },
@@ -594,7 +582,7 @@ export default function AdminDoubts() {
                       }}
                     >
                       <div className="tch-item-top">
-                        <div>
+                        <div className="adm-item-copy">
                           <strong>
                             {r.student.name || r.student.email || "Student"}
                           </strong>
@@ -710,14 +698,7 @@ export default function AdminDoubts() {
                             value={modTextDraft}
                             onChange={(e) => setModTextDraft(e.target.value)}
                           />
-                          <div
-                            style={{
-                              display: "flex",
-                              justifyContent: "flex-end",
-                              gap: "0.5rem",
-                              marginTop: "0.5rem",
-                            }}
-                          >
+                          <div className="adm-doubt-actions adm-doubt-actions--end" style={{ marginTop: "0.5rem" }}>
                             <button
                               type="button"
                               className="btn btn-secondary small"
@@ -737,6 +718,7 @@ export default function AdminDoubts() {
                         </div>
                       ) : (
                         <p
+                          className="adm-item-copy"
                           style={{
                             whiteSpace: "pre-wrap",
                             fontSize: "0.98rem",
@@ -802,7 +784,7 @@ export default function AdminDoubts() {
                                 }
                                 style={{ marginBottom: "0.5rem" }}
                               />
-                              <div style={{ display: "flex", gap: "0.5rem" }}>
+                              <div className="adm-doubt-actions">
                                 <button
                                   type="button"
                                   className="btn btn-secondary small"
@@ -824,16 +806,7 @@ export default function AdminDoubts() {
                               </div>
                             </div>
                           ) : (
-                            <div
-                              style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                marginTop: "0.5rem",
-                                flexWrap: "wrap",
-                                gap: "0.5rem",
-                              }}
-                            >
+                            <div className="adm-doubt-actions adm-doubt-actions--spread" style={{ marginTop: "0.5rem" }}>
                               <button
                                 type="button"
                                 className="btn btn-primary small"
@@ -958,14 +931,7 @@ export default function AdminDoubts() {
                   background: "color-mix(in srgb, var(--bg) 45%, transparent)",
                 }}
               >
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: "0.5rem",
-                  }}
-                >
+                <div className="adm-card-head">
                   <h3 style={{ margin: 0, fontSize: "1.05rem" }}>
                     Top Active Students by Query Volume
                   </h3>
@@ -1039,16 +1005,7 @@ export default function AdminDoubts() {
 
             {/* Read-Only Conversation Viewer for Recent tutor_messages */}
             <div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "0.5rem",
-                  marginBottom: "0.65rem",
-                }}
-              >
+              <div className="adm-card-head" style={{ marginBottom: "0.65rem" }}>
                 <h3 style={{ margin: 0, fontSize: "1.1rem" }}>
                   Read-Only Conversation Audit Viewer (
                   <code>public.tutor_messages</code>)
@@ -1085,7 +1042,7 @@ export default function AdminDoubts() {
                       }}
                     >
                       <div className="tch-item-top">
-                        <div>
+                        <div className="adm-item-copy">
                           <span
                             className={`tch-tag ${
                               msg.role === "student" ? "low" : "ok"
@@ -1113,6 +1070,7 @@ export default function AdminDoubts() {
                         </small>
                       </div>
                       <p
+                        className="adm-item-copy"
                         style={{
                           whiteSpace: "pre-wrap",
                           margin: "0.35rem 0 0",

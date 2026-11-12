@@ -563,8 +563,8 @@ export default function AdminUsersPage() {
 
       {/* Search & Filter Control Card */}
       <section className="card tch-block" style={{ maxWidth: "1000px" }}>
-        <div className="tch-block-head" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
+        <div className="tch-block-head adm-toolbar">
+          <div className="adm-block-head-text">
             <span className="tch-stat-ico" style={{ margin: 0 }}>
               <Icon name="users" size={20} />
             </span>
@@ -576,7 +576,7 @@ export default function AdminUsersPage() {
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+          <div className="adm-toolbar-group">
             <button
               type="button"
               className="btn btn-primary small"
@@ -615,30 +615,19 @@ export default function AdminUsersPage() {
         </div>
 
         {/* Search Input + Role Pills + Class Pills */}
-        <div style={{ display: "grid", gap: "0.85rem", marginBottom: "1rem" }}>
-          <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
-            <input
-              type="search"
-              className="tch-input"
-              placeholder="Search by student/teacher name, email, or registration number (e.g. CBSE10-001)..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ flex: "1 1 320px" }}
-              aria-label="Search users by name or email"
-            />
-          </div>
+        <div className="adm-filter-stack">
+          <input
+            type="search"
+            className="tch-input adm-search"
+            placeholder="Search by student/teacher name, email, or registration number (e.g. CBSE10-001)..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search users by name or email"
+          />
 
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: "0.75rem",
-            }}
-          >
+          <div className="adm-filter-row">
             {/* Role Filter Pills */}
-            <div className="tch-chips" style={{ justifyContent: "flex-start", margin: 0, width: "auto" }}>
+            <div className="tch-chips adm-filter-group">
               {ROLE_FILTERS.map((rf) => (
                 <button
                   key={rf.id}
@@ -654,7 +643,7 @@ export default function AdminUsersPage() {
             </div>
 
             {/* Class Filter Pills */}
-            <div className="tch-chips" style={{ justifyContent: "flex-end", margin: 0, width: "auto" }}>
+            <div className="tch-chips adm-filter-group adm-filter-group--end adm-class-chips">
               {(
                 [
                   { id: "all", label: "All Classes" },
@@ -936,39 +925,12 @@ export default function AdminUsersPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-user-modal-title"
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 999,
-            background: "rgba(0, 0, 0, 0.65)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "1rem",
-            backdropFilter: "blur(4px)",
-          }}
+          className="adm-modal adm-modal--blur"
         >
-          <div
-            className="card tch-block"
-            style={{
-              maxWidth: "580px",
-              width: "100%",
-              padding: "1.75rem",
-              maxHeight: "92vh",
-              overflowY: "auto",
-              boxShadow: "0 20px 45px rgba(0,0,0,0.35)",
-            }}
-          >
+          <div className="card tch-block adm-modal-card">
             {/* Modal Header */}
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "flex-start",
-                marginBottom: "1rem",
-              }}
-            >
-              <div>
+            <div className="adm-modal-head">
+              <div className="adm-item-copy">
                 <h3 id="add-user-modal-title" style={{ margin: 0, fontSize: "1.35rem" }}>
                   Add Users to Platform
                 </h3>
@@ -988,15 +950,7 @@ export default function AdminUsersPage() {
             </div>
 
             {/* Mode Switcher Tabs */}
-            <div
-              className="tch-chips"
-              style={{
-                justifyContent: "flex-start",
-                margin: "0 0 1.25rem 0",
-                borderBottom: "1px solid var(--line)",
-                paddingBottom: "0.75rem",
-              }}
-            >
+            <div className="tch-chips adm-modal-tabs">
               <button
                 type="button"
                 className="tch-chip"
@@ -1033,7 +987,7 @@ export default function AdminUsersPage() {
 
             {/* Tab 1: Single User Form */}
             {addTab === "single" ? (
-              <form onSubmit={handleCreateSingleUser} style={{ display: "grid", gap: "1rem" }}>
+              <form onSubmit={handleCreateSingleUser} className="adm-form-stack">
                 <div>
                   <label htmlFor="add-name" style={{ display: "block", fontWeight: 700, marginBottom: "0.35rem", fontSize: "0.85rem" }}>
                     Full Name <span style={{ color: "var(--orange)" }}>*</span>
@@ -1069,7 +1023,7 @@ export default function AdminUsersPage() {
                   </small>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.85rem" }}>
+                <div className="adm-form-2col">
                   <div>
                     <label htmlFor="add-role" style={{ display: "block", fontWeight: 700, marginBottom: "0.35rem", fontSize: "0.85rem" }}>
                       Role <span style={{ color: "var(--orange)" }}>*</span>
@@ -1168,14 +1122,7 @@ export default function AdminUsersPage() {
                   </small>
                 </div>
 
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    gap: "0.75rem",
-                    marginTop: "0.75rem",
-                  }}
-                >
+                <div className="adm-modal-actions">
                   <button
                     type="button"
                     className="btn btn-secondary"
@@ -1195,8 +1142,8 @@ export default function AdminUsersPage() {
               </form>
             ) : (
               /* Tab 2: Bulk CSV Import */
-              <div style={{ display: "grid", gap: "1rem" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div className="adm-form-stack">
+                <div className="adm-bulk-head">
                   <label htmlFor="bulk-csv" style={{ fontWeight: 700, fontSize: "0.85rem" }}>
                     Paste CSV Data or School Roster
                   </label>
@@ -1233,7 +1180,7 @@ export default function AdminUsersPage() {
                   }}
                 />
 
-                <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+                <div className="adm-toolbar-group">
                   <label
                     className="btn btn-secondary small"
                     style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
@@ -1264,8 +1211,8 @@ export default function AdminUsersPage() {
                 </div>
 
                 {parsedBulkUsers.length > 0 && (
-                  <div style={{ maxHeight: "160px", overflowY: "auto", border: "1px solid var(--line)", borderRadius: "8px", padding: "0.5rem" }}>
-                    <table className="tch-table" style={{ fontSize: "0.78rem", margin: 0 }}>
+                  <div className="adm-bulk-preview">
+                    <table className="tch-table">
                       <thead>
                         <tr>
                           <th>Name</th>
@@ -1292,22 +1239,13 @@ export default function AdminUsersPage() {
                   </div>
                 )}
 
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginTop: "0.5rem",
-                    flexWrap: "wrap",
-                    gap: "0.5rem",
-                  }}
-                >
+                <div className="adm-bulk-foot">
                   <span className="muted" style={{ fontSize: "0.82rem" }}>
                     {parsedBulkUsers.length > 0
                       ? `${parsedBulkUsers.length} user(s) ready to import.`
                       : "Enter or upload user roster above."}
                   </span>
-                  <div style={{ display: "flex", gap: "0.5rem" }}>
+                  <div className="adm-bulk-actions">
                     <button
                       type="button"
                       className="btn btn-secondary"
@@ -1340,32 +1278,15 @@ export default function AdminUsersPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-modal-title"
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 999,
-            background: "rgba(0, 0, 0, 0.65)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "1rem",
-          }}
+          className="adm-modal"
         >
-          <div
-            className="card tch-block"
-            style={{
-              maxWidth: "480px",
-              width: "100%",
-              padding: "1.5rem",
-              textAlign: "center",
-            }}
-          >
+          <div className="card tch-block adm-modal-card adm-modal-card--sm">
             <h3 id="confirm-modal-title" style={{ marginTop: 0, fontSize: "1.25rem" }}>
               {confirmModal.action === "reset_progress"
                 ? "Reset Student Progress?"
                 : "Delete User Account Permanently?"}
             </h3>
-            <p className="muted" style={{ lineHeight: 1.5 }}>
+            <p className="muted adm-item-copy" style={{ lineHeight: 1.5 }}>
               {confirmModal.action === "reset_progress" ? (
                 <>
                   This will clear all submitted mock test attempts, saved in-progress
@@ -1382,14 +1303,7 @@ export default function AdminUsersPage() {
                 </>
               )}
             </p>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "center",
-                gap: "0.75rem",
-                marginTop: "1.25rem",
-              }}
-            >
+            <div className="adm-modal-actions adm-modal-actions--center">
               <button
                 type="button"
                 className="btn btn-secondary"

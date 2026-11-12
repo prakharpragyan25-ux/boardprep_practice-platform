@@ -395,10 +395,7 @@ export default function AdminStoragePage() {
     <div className="tch-content">
       {/* 3 Top KPI Cards */}
       <section className="tch-sec" aria-label="Storage & Content KPIs">
-        <div
-          className="tch-stats"
-          style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}
-        >
+        <div className="tch-stats adm-stats-3">
           <div className="card tch-stat" style={{ ["--accent" as string]: "var(--yellow)" }}>
             <span className="tch-stat-ico">
               <Icon name="study" size={20} />
@@ -436,11 +433,8 @@ export default function AdminStoragePage() {
 
       {/* Main Content Audit Hub Card */}
       <section className="card tch-block" style={{ maxWidth: "1000px" }}>
-        <div
-          className="tch-block-head"
-          style={{ justifyContent: "space-between", flexWrap: "wrap" }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
+        <div className="tch-block-head adm-toolbar">
+          <div className="adm-block-head-text">
             <span className="tch-stat-ico" style={{ margin: 0 }}>
               <Icon name="mock" size={20} />
             </span>
@@ -452,7 +446,7 @@ export default function AdminStoragePage() {
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
+          <div className="adm-toolbar-group">
             {summary.orphanedFilesCount > 0 && (
               <button
                 type="button"
@@ -478,17 +472,8 @@ export default function AdminStoragePage() {
         </div>
 
         {/* Filterable Tabs + Class 10/12 Filter + Search */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "0.75rem",
-            marginBottom: "0.85rem",
-          }}
-        >
-          <div className="tch-chips" style={{ justifyContent: "flex-start", margin: 0, width: "auto" }}>
+        <div className="adm-filter-row" style={{ marginBottom: "0.85rem" }}>
+          <div className="tch-chips adm-filter-group">
             {(
               [
                 {
@@ -519,7 +504,7 @@ export default function AdminStoragePage() {
             ))}
           </div>
 
-          <div className="tch-chips" style={{ justifyContent: "flex-end", margin: 0, width: "auto" }}>
+          <div className="tch-chips adm-filter-group adm-filter-group--end adm-class-chips">
             {(
               [
                 { id: "all", label: "All" },
@@ -587,7 +572,7 @@ export default function AdminStoragePage() {
                               }
                             />
                           </div>
-                          <div style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: "0.5rem" }}>
+                          <div className="adm-edit-grid">
                             <div>
                               <label className="tch-label">Class</label>
                               <select
@@ -617,7 +602,7 @@ export default function AdminStoragePage() {
                             </div>
                           </div>
                         </div>
-                        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
+                        <div className="adm-form-actions">
                           <button
                             type="button"
                             className="btn btn-secondary small"
@@ -637,7 +622,7 @@ export default function AdminStoragePage() {
                       </div>
                     ) : (
                       <div className="tch-item-top">
-                        <div>
+                        <div className="adm-item-copy">
                           <strong>{item.title}</strong>
                           <span className="tch-class">Class {item.classLevel}</span>
                           <span className="tch-class">{item.subject}</span>
@@ -749,7 +734,7 @@ export default function AdminStoragePage() {
                               }
                             />
                           </div>
-                          <div style={{ display: "grid", gridTemplateColumns: "100px 1fr 90px", gap: "0.5rem" }}>
+                          <div className="adm-edit-grid-3">
                             <div>
                               <label className="tch-label">Class</label>
                               <select
@@ -793,7 +778,7 @@ export default function AdminStoragePage() {
                             </div>
                           </div>
                         </div>
-                        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
+                        <div className="adm-form-actions">
                           <button
                             type="button"
                             className="btn btn-secondary small"
@@ -813,7 +798,7 @@ export default function AdminStoragePage() {
                       </div>
                     ) : (
                       <div className="tch-item-top">
-                        <div>
+                        <div className="adm-item-copy">
                           <strong>{paper.title}</strong>
                           <span className="tch-class">Class {paper.classLevel}</span>
                           <span className="tch-class">{paper.subject}</span>
@@ -909,7 +894,7 @@ export default function AdminStoragePage() {
                               }
                             />
                           </div>
-                          <div style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: "0.5rem" }}>
+                          <div className="adm-edit-grid">
                             <div>
                               <label className="tch-label">Class</label>
                               <select
@@ -939,7 +924,7 @@ export default function AdminStoragePage() {
                             </div>
                           </div>
                         </div>
-                        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
+                        <div className="adm-form-actions">
                           <button
                             type="button"
                             className="btn btn-secondary small"
@@ -959,7 +944,7 @@ export default function AdminStoragePage() {
                       </div>
                     ) : (
                       <div className="tch-item-top">
-                        <div>
+                        <div className="adm-item-copy">
                           <strong>{mock.title}</strong>
                           <span className="tch-class">Class {mock.classLevel}</span>
                           <span className="tch-class">{mock.subject}</span>
@@ -1053,7 +1038,7 @@ export default function AdminStoragePage() {
                     <ul className="tch-list">
                       {orphanedFiles.map((orp) => (
                         <li key={orp.id} className="tch-item">
-                          <div>
+                          <div className="adm-item-copy">
                             <strong>{orp.name}</strong>
                             <span className="tch-class">{orp.bucket}</span>
                             {orp.classLevel && (
@@ -1111,7 +1096,7 @@ export default function AdminStoragePage() {
                     <ul className="tch-list">
                       {brokenLinks.map((brk) => (
                         <li key={brk.id} className="tch-item">
-                          <div>
+                          <div className="adm-item-copy">
                             <strong>{brk.title}</strong>
                             <span className="tch-class">
                               Class {brk.classLevel} · {brk.subject}
@@ -1156,38 +1141,11 @@ export default function AdminStoragePage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="pdf-preview-title"
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 1000,
-            background: "rgba(0, 0, 0, 0.75)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "1rem",
-          }}
+          className="adm-modal adm-modal--pdf"
         >
-          <div
-            className="card tch-block"
-            style={{
-              maxWidth: "900px",
-              width: "100%",
-              height: "85vh",
-              display: "flex",
-              flexDirection: "column",
-              padding: "1.1rem 1.3rem",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "1rem",
-                marginBottom: "0.75rem",
-              }}
-            >
-              <div>
+          <div className="card tch-block adm-pdf-card">
+            <div className="adm-pdf-head">
+              <div className="adm-item-copy">
                 <h3 id="pdf-preview-title" style={{ margin: 0, fontSize: "1.1rem" }}>
                   {previewPdf.title}
                 </h3>
@@ -1204,15 +1162,7 @@ export default function AdminStoragePage() {
               </button>
             </div>
 
-            <div
-              style={{
-                flex: 1,
-                borderRadius: "12px",
-                overflow: "hidden",
-                border: "1px solid var(--line)",
-                background: "#1a1a1a",
-              }}
-            >
+            <div className="adm-pdf-frame">
               <iframe
                 title={`PDF Preview: ${previewPdf.title}`}
                 src={`${previewPdf.url}#toolbar=0&navpanes=0&scrollbar=1`}
