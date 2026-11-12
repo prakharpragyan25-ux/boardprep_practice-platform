@@ -20,13 +20,10 @@ export async function requireTeacherOrAdminForRevision(req: BackendRequest): Pro
     }
     return { userId: user.userId };
   }
-  const devRole = req.headers["x-dev-role"];
   if (
     !supabaseIsConfigured ||
     process.env.NODE_ENV !== "production" ||
-    process.env.NEXT_PUBLIC_DEV_LOGIN === "1" ||
-    devRole === "teacher" ||
-    devRole === "admin"
+    process.env.NEXT_PUBLIC_DEV_LOGIN === "1"
   ) {
     return { userId: "local-teacher" };
   }

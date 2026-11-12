@@ -1,6 +1,5 @@
 import { getAccessToken } from "@/lib/apiAuth";
 import { getCached, invalidateClientCache, setCached, swrFetch } from "@/lib/clientCache";
-import { getSession } from "@/lib/auth";
 import { chapterName, subjectById, subjects } from "@/data/content";
 import { REVISION_SHEETS } from "@/data/revisionSheets";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
@@ -282,10 +281,8 @@ export async function uploadRevisionSheet(
 
   // 2. Upload via backend API (uses service-role key to upload to REVISION_SHEETS & save metadata)
   const token = await getAccessToken();
-  const session = getSession();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "x-dev-role": session?.admin ? "admin" : session?.role ?? "teacher",
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -382,10 +379,7 @@ export async function deleteRevisionSheet(id: string): Promise<void> {
   }
 
   const token = await getAccessToken();
-  const session = getSession();
-  const headers: Record<string, string> = {
-    "x-dev-role": session?.admin ? "admin" : session?.role ?? "teacher",
-  };
+  const headers: Record<string, string> = {};
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
