@@ -74,6 +74,21 @@ const CUSTOM_REVISION_STORE_PATH = path.join(process.cwd(), ".data", "custom-rev
 const CUSTOM_PDF_DIR = path.join(process.cwd(), ".data", "revision-pdfs");
 let memoryRevisionStore: RevisionSheetRecord[] | null = null;
 
+/**
+ * Accepts only a relative PDF path that is safe to join to a base folder or use as a
+ * storage key. Rejects absolute paths, Windows drive paths, `..` traversal segments,
+ * empty segments and anything that is not a PDF. Returns the cleaned relative path.
+ */
+export function safePdfPath(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const clean = raw.trim().replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!clean || clean.includes("\0") || !/\.pdf$/i.test(clean)) return null;
+  if (/^[a-zA-Z]:/.test(clean)) return null;
+  const parts = clean.split("/");
+  if (parts.some((part) => part === "" || part === "." || part === "..")) return null;
+  return parts.join("/");
+}
+
 function loadLocalRevisionStore(): RevisionSheetRecord[] {
   if (memoryRevisionStore) return memoryRevisionStore;
   try {
@@ -205,7 +220,9 @@ function getCandidatePaths(
     paths.push(`${classLevel}/${chapterSlug}.pdf`);
   }
 
-  return Array.from(new Set(paths.map((p) => p.replace(/^\/+/, "")))).filter(Boolean);
+  return Array.from(new Set(paths.map((p) => p.replace(/^\/+/, ""))))
+    .map((p) => safePdfPath(p))
+    .filter((p): p is string => Boolean(p));
 }
 
 async function ensureRevisionBucketExists(db: ReturnType<typeof getSupabaseAdmin>) {
@@ -446,17 +463,30 @@ export class RevisionService {
     const createdAt = new Date().toISOString();
     const safeChapterSlug = slugify(chapterSlug) || "revision-sheet";
     const uniqueSuffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    const storagePath = (
-      input.storagePath || `${classLevel}/${subjectSlug}/${safeChapterSlug}-${uniqueSuffix}.pdf`
-    ).replace(/^\/+/, "");
+    const generatedPath = `${classLevel}/${subjectSlug}/${safeChapterSlug}-${uniqueSuffix}.pdf`;
+    let storagePath: string;
+    if (input.storagePath !== undefined && input.storagePath.trim() !== "") {
+      const safeRequestedPath = safePdfPath(input.storagePath);
+      if (!safeRequestedPath) {
+        throw new HttpError(400, "Invalid storage path for the revision sheet.");
+      }
+      storagePath = safeRequestedPath;
+    } else {
+      storagePath = safePdfPath(generatedPath) ?? `pdf/${uniqueSuffix}.pdf`;
+    }
 
     // Save local PDF copy for offline/fallback preview
     if (pdfBuffer) {
       try {
-        const localFilePath = path.join(CUSTOM_PDF_DIR, storagePath);
+        const baseDir = path.resolve(CUSTOM_PDF_DIR);
+        const localFilePath = path.resolve(baseDir, storagePath);
+        if (!localFilePath.startsWith(baseDir + path.sep)) {
+          throw new HttpError(400, "Invalid storage path for the revision sheet.");
+        }
         fs.mkdirSync(path.dirname(localFilePath), { recursive: true });
         fs.writeFileSync(localFilePath, pdfBuffer);
-      } catch {
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
         // ignore local fs errors
       }
     }
@@ -637,7 +667,12 @@ export class RevisionService {
     );
 
     for (const rel of candidatePaths) {
-      const fullPath = path.join(CUSTOM_PDF_DIR, rel);
+      const safeRel = safePdfPath(rel);
+      if (!safeRel) continue;
+      const baseDir = path.resolve(CUSTOM_PDF_DIR);
+      const fullPath = path.resolve(baseDir, safeRel);
+      // Defence in depth: never read outside the local PDF folder, even if a path slips through.
+      if (!fullPath.startsWith(baseDir + path.sep)) continue;
       try {
         if (fs.existsSync(fullPath)) {
           return {

@@ -1,6 +1,5 @@
 import { getAccessToken } from "./apiAuth";
 import { getCached, invalidateClientCache, setCached, swrFetch } from "./clientCache";
-import { getSession } from "./auth";
 import { chapterName, questionById, subjectById, subjects, tests as sampleTests } from "@/data/content";
 import { extractKeywordsFromAnswer, scoreAttempt } from "./scoring";
 import type { Attempt, Question, Subject, Test } from "./types";
@@ -212,10 +211,8 @@ function buildLocalMockItem(payload: CreateMockPayload, serverTest?: Test): Stor
  */
 export async function createMock(payload: CreateMockPayload): Promise<Test> {
   const token = await getAccessToken();
-  const session = getSession();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "x-dev-role": session?.admin ? "admin" : session?.role ?? "teacher",
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -261,10 +258,7 @@ export async function createMock(payload: CreateMockPayload): Promise<Test> {
  */
 export async function deleteMock(testId: string): Promise<void> {
   const token = await getAccessToken();
-  const session = getSession();
-  const headers: Record<string, string> = {
-    "x-dev-role": session?.admin ? "admin" : session?.role ?? "teacher",
-  };
+  const headers: Record<string, string> = {};
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
@@ -419,12 +413,10 @@ export async function submitMockTest(
   answers: Record<string, string>
 ): Promise<Attempt> {
   const token = await getAccessToken();
-  const session = getSession();
   const localCustom = getLocalCustomMockById(testId);
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "x-dev-role": session?.role ?? "student",
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;

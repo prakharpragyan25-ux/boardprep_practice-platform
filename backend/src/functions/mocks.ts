@@ -42,13 +42,7 @@ async function requireTeacherOrAdmin(req: BackendRequest): Promise<{ userId: str
     }
     return { userId: user.userId };
   }
-  const devRole = req.headers["x-dev-role"];
-  if (
-    !supabaseIsConfigured ||
-    process.env.NODE_ENV !== "production" ||
-    devRole === "teacher" ||
-    devRole === "admin"
-  ) {
+  if (!supabaseIsConfigured || process.env.NODE_ENV !== "production") {
     return { userId: "local-teacher" };
   }
   throw new HttpError(401, "Sign in as a teacher or admin to upload mock tests.");
@@ -61,12 +55,12 @@ async function resolveStudentOrDemoUser(req: BackendRequest): Promise<{ userId: 
       const user = await verifyStudentToken(token);
       return { userId: user.userId };
     } catch (err) {
-      if (process.env.NODE_ENV === "production" && !req.headers["x-dev-role"]) {
+      if (process.env.NODE_ENV === "production") {
         throw err;
       }
     }
   }
-  if (!supabaseIsConfigured || process.env.NODE_ENV !== "production" || req.headers["x-dev-role"]) {
+  if (!supabaseIsConfigured || process.env.NODE_ENV !== "production") {
     return { userId: "local-student" };
   }
   const user = await authenticate(req);
