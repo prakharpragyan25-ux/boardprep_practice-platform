@@ -7,7 +7,6 @@ import { useSession } from "@/components/session";
 import QuestionRibbon from "@/components/QuestionRibbon";
 import StudentAnnouncements from "@/components/StudentAnnouncements";
 import Icon, { type IconName } from "@/components/Icon";
-import StatOrb from "@/components/StatOrb";
 import SplitText from "@/components/reactbits/SplitText/SplitText";
 import OfferFrame from "@/components/OfferFrame";
 import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
@@ -18,7 +17,6 @@ import CardDoodle, { type DoodleName } from "@/components/CardDoodle";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
-import { streakOf, xpOf } from "@/lib/stats";
 import { chapterName, subjects, testById } from "@/data/content";
 import { fetchResults, findTestTitleById, getCachedResults, getInitialMockById } from "@/lib/mocks";
 import type { Attempt } from "@/lib/types";
@@ -137,9 +135,7 @@ export default function StudyPage() {
       .sort((a, b) => a.percentage - b.percentage);
   }, [classAttempts, classChapterIds]);
 
-  const loading = attempts === null;
   const weak = topics.filter((t) => t.percentage < REVISION_THRESHOLD);
-  const streak = attempts ? streakOf(attempts) : 0;
 
   return (
     <div className="stack sd" ref={rootRef}>
@@ -147,23 +143,6 @@ export default function StudyPage() {
         <div>
           <SplitText text="Study" tag="h1" className="sd-title" splitType="chars" effect="rise" trigger="load" />
           <TextType as="p" className="muted sd-sub" text="Pick a practice area, or take today's question on the ribbon." typingSpeed={22} initialDelay={500} showCursor={false} loop={false} />
-        </div>
-        <div className="stats" aria-label="Your progress" aria-busy={loading}>
-          {loading ? (
-            <>
-              <span className="orb orb-streak skeleton" aria-hidden="true" />
-              <span className="orb orb-xp skeleton" aria-hidden="true" />
-            </>
-          ) : (
-            <>
-              <StatOrb tone="streak" value={streak} tip={`${streak} day streak. Days in a row with a test.`}>
-                <Icon name="flame" size={18} />
-              </StatOrb>
-              <StatOrb tone="xp" value={xpOf(attempts)} tip={`${xpOf(attempts)} XP. 10 points for every mark earned.`}>
-                <span className="orb-xp-l">XP</span>
-              </StatOrb>
-            </>
-          )}
         </div>
       </header>
 
