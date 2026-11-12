@@ -34,6 +34,7 @@ export default function AskAiDock() {
   const log = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const run = useRef(0);
+  const chip = useRef<{ range: Range; text: string } | null>(null);
 
   const hidden = path.startsWith("/student/ai-chat") || path.startsWith("/student/tests/");
 
@@ -42,6 +43,7 @@ export default function AskAiDock() {
     if (!q || thinking) return;
     setOpen(true);
     setPicked(null);
+    chip.current = null;
     setText("");
     setNote("");
     setMsgs((m) => [...m, { id: ++counter, from: "me", text: q }]);
@@ -57,28 +59,74 @@ export default function AskAiDock() {
   useEffect(() => {
     if (hidden) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let frame = 0;
+
+    // keep the chip pinned to the selected text, and hide it once that text scrolls off screen
+    const place = () => {
+      const pickedRange = chip.current;
+      if (!pickedRange) return;
+      const { range, text } = pickedRange;
+      if (!range.commonAncestorContainer.isConnected) {
+        chip.current = null;
+        setPicked(null);
+        return;
+      }
+      const r = range.getBoundingClientRect();
+      const vv = window.visualViewport;
+      const viewTop = vv?.offsetTop ?? 0;
+      const viewBottom = viewTop + (vv?.height ?? window.innerHeight);
+      if (r.bottom <= viewTop || r.top >= viewBottom) {
+        setPicked(null);
+        return;
+      }
+      const x = Math.min(Math.max(r.left + r.width / 2, 80), window.innerWidth - 80);
+      const y = r.top < 70 ? r.bottom + 54 : r.top - 10;
+      setPicked({ text, x, y: Math.min(y, viewBottom - 8) });
+    };
+
     const check = () => {
       const sel = window.getSelection();
       const value = sel?.toString().replace(/\s+/g, " ").trim() ?? "";
       const anchor = sel?.anchorNode instanceof Element ? sel.anchorNode : sel?.anchorNode?.parentElement;
       if (!sel || sel.rangeCount === 0 || value.length < MIN || value.length > MAX || anchor?.closest("input, textarea, [contenteditable], .ask-dock, .ask-sheet")) {
+        chip.current = null;
         setPicked(null);
         return;
       }
-      const r = sel.getRangeAt(0).getBoundingClientRect();
-      const x = Math.min(Math.max(r.left + r.width / 2, 80), window.innerWidth - 80);
-      setPicked({ text: value, x, y: r.top < 70 ? r.bottom + 54 : r.top - 10 });
+      chip.current = { range: sel.getRangeAt(0).cloneRange(), text: value };
+      place();
     };
     const later = () => {
       clearTimeout(timer);
       timer = setTimeout(check, 180);
     };
+    const follow = () => {
+      if (!chip.current) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(place);
+    };
     document.addEventListener("selectionchange", later);
+    // capture catches scrolling inside inner containers too, not just the page itself
+    window.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", follow);
+    window.visualViewport?.addEventListener("scroll", follow);
+    window.visualViewport?.addEventListener("resize", follow);
     return () => {
       clearTimeout(timer);
+      cancelAnimationFrame(frame);
       document.removeEventListener("selectionchange", later);
+      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("resize", follow);
+      window.visualViewport?.removeEventListener("scroll", follow);
+      window.visualViewport?.removeEventListener("resize", follow);
     };
   }, [hidden]);
+
+  // a new page means a new selection: never carry the chip across a route change
+  useEffect(() => {
+    chip.current = null;
+    setPicked(null);
+  }, [path]);
 
   // the open panel: focus the box, close on Escape, stop the page behind from scrolling
   useEffect(() => {
