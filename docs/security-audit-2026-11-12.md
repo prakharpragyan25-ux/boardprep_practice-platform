@@ -159,17 +159,17 @@ The trigger creates a `public.profiles` row with `role = 'admin'`, and all RLS p
 
 ---
 
-## 3. High severity (not fixed on this branch)
+## 3. High severity ✅ Fixed on this branch
 
-| # | Finding | Where | Impact |
-|---|---------|-------|--------|
-| H1 | Unauthenticated signing of private storage files — client supplies `bucket`, `path` and `pdfUrl`; the service-role key signs any object | `backend/src/services/revisionService.ts` (`getSignedRevisionPdfUrlUncached`), `/api/revision/pdf`, `/api/revision/view` | Any private object in candidate buckets can be read by anyone |
-| H2 | Teachers can use full admin user management (`requireAdminAccess` also accepts `role === "teacher"`) | `backend/src/functions/adminUsers.ts` | A teacher can list users, create admins, change roles, suspend/delete accounts |
-| H3 | Profile RLS only pins `role`; `email`, `reg_no`, `class_level`, `section` are freely updatable and have no unique constraints | `database/policies/security_policies.sql`, `database/migrations/initial_schema.sql` | Identity/email spoofing, duplicate accounts, class/section tampering |
-| H4 | Client cache and service worker are not user-scoped; logout does not clear `localStorage`, CacheStorage or the 60 s access-token cache | `frontend/src/lib/clientCache.ts`, `frontend/src/lib/apiAuth.ts`, `frontend/src/lib/auth.ts`, `frontend/public/sw.js` | On a shared device the next student can see the previous student's data |
-| H5 | QOTD answer leaked by `/api/qotd/answer` (unauthenticated; returns `correctAnswer` for any answer) | `backend/src/functions/qotd.ts`, `backend/src/services/qotdService.ts` | Students can fetch answers before attempting |
-| H6 | AI tutor is open to anonymous users (`demo-user` fallback) | `backend/src/functions/tutor.ts` | Anyone can burn Gemini credits and pollute demo history |
-| H7 | Draft/unpublished tests readable by ID — `getTestById` does not filter `is_published` | `backend/src/services/mockService.ts` (`getTestById`) | Anyone with a test UUID can read an unpublished test and its questions |
+| # | Finding | Where | Impact | Status |
+|---|---------|-------|--------|--------|
+| H1 | Unauthenticated signing of private storage files — client supplies `bucket`, `path` and `pdfUrl`; the service-role key signs any object | `backend/src/services/revisionService.ts` (`getSignedRevisionPdfUrlUncached`), `/api/revision/pdf`, `/api/revision/view` | Any private object in candidate buckets can be read by anyone | ✅ Fixed — client paths are sanitised, only known/DB paths are signed, buckets are allow-listed, and external `pdfUrl` redirects are rejected |
+| H2 | Teachers can use full admin user management (`requireAdminAccess` also accepts `role === "teacher"`) | `backend/src/functions/adminUsers.ts` | A teacher can list users, create admins, change roles, suspend/delete accounts | ✅ Fixed — `/api/admin/*` now requires a real admin (or the admin key) |
+| H3 | Profile RLS only pins `role`; `email`, `reg_no`, `class_level`, `section` are freely updatable and have no unique constraints | `database/policies/security_policies.sql`, `database/migrations/harden_profile_rls.sql` | Identity/email spoofing, duplicate accounts, class/section tampering | ✅ Fixed — `email`/`reg_no` are immutable to clients; case-insensitive unique indexes added |
+| H4 | Client cache and service worker are not user-scoped; logout does not clear `localStorage`, CacheStorage or the 60 s access-token cache | `frontend/src/lib/clientCache.ts`, `frontend/src/lib/apiAuth.ts`, `frontend/src/lib/auth.ts`, `frontend/public/sw.js` | On a shared device the next student can see the previous student's data | ✅ Fixed — caches are namespaced by user, authenticated pages/API responses are not SW-cached, and sign-out clears everything |
+| H5 | QOTD answer leaked by `/api/qotd/answer` (unauthenticated; returns `correctAnswer` for any answer) | `backend/src/functions/qotd.ts` | Students can fetch answers before attempting | ✅ Fixed — evaluation requires a signed-in user in production |
+| H6 | AI tutor is open to anonymous users (`demo-user` fallback) | `backend/src/functions/tutor.ts` | Anyone can burn Gemini credits and pollute demo history | ✅ Fixed — production requires a signed-in user; offline demo still works |
+| H7 | Draft/unpublished tests readable by ID — `getTestById` does not filter `is_published` | `backend/src/services/mockService.ts` (`getTestById`) | Anyone with a test UUID can read an unpublished test and its questions | ✅ Fixed — DB lookups now require `is_published = true` |
 
 ---
 
@@ -180,8 +180,8 @@ The trigger creates a `public.profiles` row with `role = 'admin'`, and all RLS p
 - **Admin login hardening** — rate-limit key uses spoofable `X-Forwarded-For`, the map is unbounded, and malformed cookies can throw in `decodeURIComponent` (`backend/src/app/api/admin/login/route.ts`, `backend/src/config/adminKey.ts`).
 - **Unauthenticated cache control** — `POST /api/cache/status` forces a DB sync and `GET` leaks cache internals (`backend/src/app/api/cache/status/route.ts`).
 - **PII in plaintext** — `.data/server-cache-snapshot.json` stores emails, attempts and profiles (`backend/src/lib/serverCache.ts`).
-- **`SECURITY DEFINER` functions without `SET search_path`** — `is_admin`, `is_teacher`, `is_teacher_or_admin` in `initial_schema.sql` / `security_policies.sql`.
-- **Open redirect** via `pdfUrl` on `/api/revision/pdf`.
+- **`SECURITY DEFINER` functions without `SET search_path`** — ✅ fixed for `is_admin`, `is_teacher`, `is_teacher_or_admin` in `security_policies.sql` and `harden_profile_rls.sql`.
+- **Open redirect** via `pdfUrl` on `/api/revision/pdf` — ✅ fixed; only same-origin paths are returned.
 - **Token/role cache lag** — verified-token cache holds a role for up to 3 minutes after a role change/suspension (`backend/src/config/supabaseAdmin.ts`).
 - **In-memory rate limits** reset on restart and do not work across instances.
 - **Admin key sent/compared client-side?** Checked: the admin key is only posted to the backend and stored in an HttpOnly cookie — no issue found.
@@ -192,7 +192,7 @@ The trigger creates a `public.profiles` row with `role = 'admin'`, and all RLS p
 
 1. **Profile PATCH deletes its own cache entry** — it writes the profile cache, then invalidates tags `users`/`auth`, which removes that same entry (`backend/src/functions/profile.ts`). Class switches can read stale DB data until the async write lands.
 2. **Service worker stale data after mutations** — a mutation only clears cache keys whose path starts with the mutation URL (`frontend/public/sw.js`); `/api/results`, dashboards and `/api/mocks` can stay stale for up to 30 minutes.
-3. **Client cache not user-scoped and survives logout** — same root cause as H4.
+3. **Client cache not user-scoped and survives logout** — ✅ fixed (H4).
 4. **Revision publish state not persisted** — `updateStorageContentItem` keeps unpublished revision sheets only in memory (`memoryUnpublishedIds`) and writes `subject_id = subject name` instead of the slug (`backend/src/functions/adminStorage.ts`); state is lost on restart.
 5. **`getAttemptById` skips the ownership filter for non-UUID users** (`backend/src/services/mockService.ts`) — demo mode can read any attempt by id.
 6. **Demo fallbacks leak into real mode** — `demo-user`, `local-student`, `local-teacher`, `fallbackUsers` hide configuration mistakes and return fake data.
@@ -246,22 +246,31 @@ The trigger creates a `public.profiles` row with `role = 'admin'`, and all RLS p
 ## 8. Files changed by the fixes
 
 ```
-backend/src/functions/mocks.ts                     # remove x-dev-role trust
-backend/src/functions/revision.ts                  # remove x-dev-role trust
-backend/src/services/revisionService.ts            # safePdfPath + sandboxing
-frontend/src/lib/mocks.ts                          # stop sending x-dev-role
-frontend/src/lib/revisionClient.ts                 # stop sending x-dev-role
-database/migrations/sync_profiles_to_auth_users.sql# force role='student'
-database/migrations/harden_new_user_role.sql       # new migration for live DBs
-database/migrate.mjs                               # register new migration
+backend/src/functions/mocks.ts                     # C3: remove x-dev-role trust
+backend/src/functions/revision.ts                  # C3: remove x-dev-role trust
+backend/src/services/revisionService.ts            # C1/C2/H1: safe paths, sandboxing, allow-listed signing
+backend/src/functions/adminUsers.ts                # H2: teacher no longer gets admin APIs
+backend/src/functions/qotd.ts                      # H5: require a signed-in user for evaluation
+backend/src/functions/tutor.ts                     # H6: require a signed-in user in production
+backend/src/services/mockService.ts                # H7: only published tests by ID
+frontend/src/lib/mocks.ts                          # C3: stop sending x-dev-role
+frontend/src/lib/revisionClient.ts                 # C3: stop sending x-dev-role
+frontend/src/lib/clientCache.ts                    # H4: user-scoped cache + full clear
+frontend/src/lib/apiAuth.ts                        # H4: token cache tied to user id
+frontend/src/lib/auth.ts                           # H4: set scope, clear caches on sign-out
+frontend/public/sw.js                              # H4: scoped API cache, no private page cache
+database/migrations/sync_profiles_to_auth_users.sql# C5: force role='student'
+database/migrations/harden_new_user_role.sql       # C5: migration for live DBs
+database/migrations/harden_profile_rls.sql         # H3: immutable identity fields + unique indexes
+database/migrate.mjs                               # register new migrations
+database/policies/security_policies.sql            # H3: hardened profile policy
 docs/security-audit-2026-11-12.md                  # this report
 ```
 
 ## 9. Suggested next steps (after this branch)
 
-1. Lock down storage signing (H1) and `/api/admin/users` (H2).
-2. Require auth on tutor/QOTD/revision (H5, H6).
-3. Filter `is_published` in `getTestById` (H7).
-4. Tighten profile RLS and add unique indexes (H3).
-5. Fix cache/logout isolation and service-worker invalidation (H4, functional bugs 1–3).
-6. Add CI and regression tests (section 6).
+1. Add CI and regression tests: path traversal, role escalation, cross-user cache isolation, unpublished test access.
+2. Fix the remaining functional bugs in section 5 (profile cache self-invalidation, SW mutation invalidation, revision publish state, attempt ownership for non-UUID users, client-supplied `customTest`).
+3. Move demo mode behind a server-only variable (C4 operational warning).
+4. Add security headers (CSP report-only first), Redis-backed rate limits, and audit logging.
+5. Review the plaintext server cache snapshot for retention/PII concerns.

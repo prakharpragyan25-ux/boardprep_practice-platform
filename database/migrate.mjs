@@ -17,5 +17,6 @@ await runSqlFiles({
     'revision_sheets.sql',
     'announcements_and_qotd.sql',
     'harden_new_user_role.sql',
+    'harden_profile_rls.sql',
   ],
 });

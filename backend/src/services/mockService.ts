@@ -992,6 +992,7 @@ async function getTestByIdUncached(testId: string): Promise<Test> {
     .from("tests")
     .select("id, title, class_level, subject_id, type, duration_minutes, is_published, created_at")
     .eq("id", testId)
+    .eq("is_published", true)
     .maybeSingle();
 
   if (testErr) throw testErr;

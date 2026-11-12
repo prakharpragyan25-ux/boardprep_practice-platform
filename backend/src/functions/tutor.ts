@@ -1,4 +1,4 @@
-import { bearerToken, verifyStudentToken } from "../config/supabaseAdmin";
+import { backendSupabaseConfigured, bearerToken, verifyStudentToken } from "../config/supabaseAdmin";
 import {
   answerQuestion,
   clearHistory,
@@ -43,15 +43,15 @@ export async function handleTutor(req: BackendRequest): Promise<BackendResponse>
       }
 
       case "POST": {
-        const token = bearerToken(req.headers["authorization"]);
-        let userId = "demo-user";
-        if (token) {
-          try {
-            const user = await verifyStudentToken(token);
-            userId = user.userId;
-          } catch {
-            // allow fallback for demo / test mode
-          }
+        // Signed-in users only in production. Offline/local demo mode keeps the
+        // in-memory demo user so the app still works without Supabase configured.
+        let userId: string;
+        try {
+          const user = await authenticate(req);
+          userId = user.userId;
+        } catch (err) {
+          if (process.env.NODE_ENV === "production" && backendSupabaseConfigured) throw err;
+          userId = "demo-user";
         }
         const parsed = validateQuestion(asObject(req.body));
         if (!parsed.ok) return fail(400, parsed.error);

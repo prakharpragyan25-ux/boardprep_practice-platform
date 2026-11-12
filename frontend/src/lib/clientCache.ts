@@ -14,6 +14,25 @@
 export const CACHE_SYNC_EVENT = "boardprep:cache-sync";
 const STORAGE_PREFIX = "bp.swr.v1:";
 
+/*
+ * Every cache entry is namespaced by the signed-in user. Without this, a second user
+ * on the same browser could read the previous user's profile, results and mocks.
+ */
+let activeCacheScope = "anon";
+
+export function setCacheScope(scope: string | null | undefined) {
+  const cleaned = (scope ?? "").trim().replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80);
+  activeCacheScope = cleaned || "anon";
+}
+
+export function getCacheScope(): string {
+  return activeCacheScope;
+}
+
+function scopedKey(key: string): string {
+  return `${activeCacheScope}:${key}`;
+}
+
 /** Default fresh window: 2.5 minutes (150_000 ms). */
 export const DEFAULT_FRESH_TTL_MS = 150 * 1000;
 /** Default max stale window: 30 minutes (1_800_000 ms) so revisiting after 2-3 mins always has cached data. */
@@ -91,6 +110,10 @@ function writeToStorage<T>(key: string, entry: ClientCacheEntry<T>) {
  * Ideal for `useState(() => getCached(key))` so revisited pages render immediately.
  */
 export function getCachedEntry<T>(key: string, now = Date.now()): ClientCacheEntry<T> | null {
+  return getCachedEntryRaw<T>(scopedKey(key), now);
+}
+
+function getCachedEntryRaw<T>(key: string, now: number): ClientCacheEntry<T> | null {
   let entry = memoryCache.get(key) as ClientCacheEntry<T> | undefined;
   if (!entry) {
     const stored = readFromStorage<T>(key);
@@ -125,6 +148,15 @@ export function setCached<T>(
   data: T,
   options?: { ttlMs?: number; staleTtlMs?: number; persist?: boolean; silent?: boolean }
 ): ClientCacheEntry<T> {
+  return setCachedRaw(scopedKey(key), data, options, key);
+}
+
+function setCachedRaw<T>(
+  key: string,
+  data: T,
+  options?: { ttlMs?: number; staleTtlMs?: number; persist?: boolean; silent?: boolean },
+  eventKey = key
+): ClientCacheEntry<T> {
   const now = Date.now();
   const ttlMs = options?.ttlMs ?? DEFAULT_FRESH_TTL_MS;
   const staleTtlMs = options?.staleTtlMs ?? DEFAULT_STALE_TTL_MS;
@@ -140,18 +172,19 @@ export function setCached<T>(
   }
   if (!options?.silent && isBrowser()) {
     window.dispatchEvent(
-      new CustomEvent(CACHE_SYNC_EVENT, { detail: { key, data, updatedAt: now } })
+      new CustomEvent(CACHE_SYNC_EVENT, { detail: { key: eventKey, data, updatedAt: now } })
     );
   }
   return entry;
 }
 
 /**
- * Invalidates specific keys or key prefixes from both memory and localStorage.
+ * Invalidates specific keys or key prefixes for the active user from both memory and localStorage.
  */
 export function invalidateClientCache(...prefixesOrKeys: string[]) {
+  const prefixes = prefixesOrKeys.map((p) => scopedKey(p));
   for (const k of Array.from(memoryCache.keys())) {
-    if (prefixesOrKeys.some((p) => k === p || k.startsWith(p))) {
+    if (prefixes.some((p) => k === p || k.startsWith(p))) {
       memoryCache.delete(k);
       lastRevalidateAttempt.delete(k);
     }
@@ -163,13 +196,32 @@ export function invalidateClientCache(...prefixesOrKeys: string[]) {
         const storageKey = localStorage.key(i);
         if (!storageKey || !storageKey.startsWith(STORAGE_PREFIX)) continue;
         const logicalKey = storageKey.slice(STORAGE_PREFIX.length);
-        if (prefixesOrKeys.some((p) => logicalKey === p || logicalKey.startsWith(p))) {
+        if (prefixes.some((p) => logicalKey === p || logicalKey.startsWith(p))) {
           toRemove.push(storageKey);
         }
       }
       toRemove.forEach((k) => localStorage.removeItem(k));
     } catch {}
   }
+}
+
+/**
+ * Wipes every cached entry for every user. Called on sign-out (and when a session is
+ * discarded) so a second student on the same device never sees the first one's data.
+ */
+export function clearClientCache() {
+  memoryCache.clear();
+  inFlightRequests.clear();
+  lastRevalidateAttempt.clear();
+  if (!isBrowser()) return;
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const storageKey = localStorage.key(i);
+      if (storageKey && storageKey.startsWith(STORAGE_PREFIX)) toRemove.push(storageKey);
+    }
+    toRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {}
 }
 
 function hasDataChanged(prev: unknown, next: unknown): boolean {
@@ -188,7 +240,8 @@ async function revalidateKey<T>(
   fetcher: () => Promise<T>,
   options?: SwrOptions<T>
 ): Promise<T> {
-  const existing = inFlightRequests.get(key) as Promise<T> | undefined;
+  const cacheKey = scopedKey(key);
+  const existing = inFlightRequests.get(cacheKey) as Promise<T> | undefined;
   if (existing) {
     return existing.then((fresh) => {
       options?.onUpdate?.(fresh);
@@ -196,29 +249,34 @@ async function revalidateKey<T>(
     });
   }
 
-  lastRevalidateAttempt.set(key, Date.now());
+  lastRevalidateAttempt.set(cacheKey, Date.now());
 
   const promise = (async () => {
     try {
-      const prevEntry = getCachedEntry<T>(key);
+      const prevEntry = getCachedEntryRaw<T>(cacheKey, Date.now());
       const fresh = await fetcher();
       const changed = !prevEntry || hasDataChanged(prevEntry.data, fresh);
-      setCached(key, fresh, {
-        ttlMs: options?.ttlMs,
-        staleTtlMs: options?.staleTtlMs,
-        persist: options?.persist,
-        silent: !changed,
-      });
+      setCachedRaw(
+        cacheKey,
+        fresh,
+        {
+          ttlMs: options?.ttlMs,
+          staleTtlMs: options?.staleTtlMs,
+          persist: options?.persist,
+          silent: !changed,
+        },
+        key
+      );
       if (changed || options?.forceNetwork) {
         options?.onUpdate?.(fresh);
       }
       return fresh;
     } finally {
-      inFlightRequests.delete(key);
+      inFlightRequests.delete(cacheKey);
     }
   })();
 
-  inFlightRequests.set(key, promise);
+  inFlightRequests.set(cacheKey, promise);
   return promise;
 }
 
@@ -236,11 +294,12 @@ export async function swrFetch<T>(
   options?: SwrOptions<T>
 ): Promise<T> {
   const now = Date.now();
-  const cached = getCachedEntry<T>(key, now);
+  const cacheKey = scopedKey(key);
+  const cached = getCachedEntryRaw<T>(cacheKey, now);
 
   if (cached && !options?.forceNetwork) {
     const minInterval = options?.minRevalidateIntervalMs ?? DEFAULT_MIN_REVALIDATE_MS;
-    const lastAttempt = lastRevalidateAttempt.get(key) ?? 0;
+    const lastAttempt = lastRevalidateAttempt.get(cacheKey) ?? 0;
     const isStale = now > cached.freshUntil;
     const canRevalidate = now - lastAttempt >= minInterval;
 

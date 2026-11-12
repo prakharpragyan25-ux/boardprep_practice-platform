@@ -15,9 +15,9 @@ if (self.location.hostname === "localhost" || self.location.hostname === "127.0.
  * and GET /api/* responses so revisiting a page after 2-3 minutes displays the cached
  * page immediately and silently syncs with the latest server version in the background.
  */
-const STATIC_CACHE = "boardprep-static-v2";
-const PAGE_CACHE = "boardprep-pages-v2";
-const API_CACHE = "boardprep-api-v2";
+const STATIC_CACHE = "boardprep-static-v3";
+const PAGE_CACHE = "boardprep-pages-v3";
+const API_CACHE = "boardprep-api-v3";
 const OFFLINE = "/offline";
 
 // Freshness window: 3 minutes; max stale window: 30 minutes
@@ -46,11 +46,16 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([STATIC_CACHE, PAGE_CACHE, API_CACHE]);
+      const keep = new Set([STATIC_CACHE, PAGE_CACHE]);
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((k) => k.startsWith("boardprep-") && !keep.has(k))
+          .filter(
+            (k) =>
+              k.startsWith("boardprep-") &&
+              !keep.has(k) &&
+              !k.startsWith(`${API_CACHE}:`),
+          )
           .map((k) => caches.delete(k)),
       );
       await self.clients.claim();
@@ -99,23 +104,44 @@ function getCacheAgeMs(cachedResponse) {
   return ts > 0 ? Date.now() - ts : 0;
 }
 
+/* API responses and authenticated pages are cached per signed-in user. */
+function cacheScope(req) {
+  const raw = req.headers.get("x-boardprep-scope") || "anon";
+  return String(raw).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80) || "anon";
+}
+
+function apiCacheName(req) {
+  return `${API_CACHE}:${cacheScope(req)}`;
+}
+
+function isPrivatePage(pathname) {
+  return /^\/(student|teacher|admin|login)(\/|$)/.test(pathname);
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // If a mutation (POST/PUT/PATCH/DELETE) hits /api/*, clear the API_CACHE for that resource
+  // If a mutation (POST/PUT/PATCH/DELETE) hits /api/*, clear that resource from every
+  // user-scoped API cache (a write can affect more than the current user's view).
   if (req.method !== "GET") {
     if (url.pathname.startsWith("/api/")) {
       event.waitUntil(
-        caches.open(API_CACHE).then(async (cache) => {
-          const keys = await cache.keys();
+        (async () => {
+          const cacheNames = (await caches.keys()).filter((k) => k.startsWith(`${API_CACHE}:`));
           await Promise.all(
-            keys
-              .filter((k) => new URL(k.url).pathname.startsWith(url.pathname))
-              .map((k) => cache.delete(k)),
+            cacheNames.map(async (cacheName) => {
+              const cache = await caches.open(cacheName);
+              const keys = await cache.keys();
+              await Promise.all(
+                keys
+                  .filter((k) => new URL(k.url).pathname.startsWith(url.pathname))
+                  .map((k) => cache.delete(k)),
+              );
+            }),
           );
-        }),
+        })(),
       );
     }
     return;
@@ -135,18 +161,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Authenticated API responses must never be stored in the shared service-worker cache.
+  if (url.pathname.startsWith("/api/") && req.headers.has("authorization")) return;
+
   // 2. API GET requests: Stale-While-Revalidate (serves cached copy immediately when within window and syncs in background)
   if (url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/admin/login")) {
     event.respondWith(
       (async () => {
-        const cache = await caches.open(API_CACHE);
+        const cacheName = apiCacheName(req);
+        const cache = await caches.open(cacheName);
         const cached = await cache.match(req);
         const ageMs = getCacheAgeMs(cached);
 
         const networkPromise = fetch(req)
           .then(async (res) => {
             if (res && res.ok) {
-              await putWithTimestamp(API_CACHE, req, res.clone());
+              await putWithTimestamp(cacheName, req, res.clone());
               if (cached) {
                 void notifyClientsOfSync(req.url, "api");
               }
@@ -171,6 +201,10 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
+
+  // Authenticated pages contain per-user HTML/RSC data; never cache them in a shared
+  // browser profile cache. They are still served normally from the network.
+  if (isPrivatePage(url.pathname)) return;
 
   // 3. Page navigations & Next.js RSC transitions: Stale-While-Revalidate
   const isRsc = url.searchParams.has("_rsc") || req.headers.get("RSC") === "1";

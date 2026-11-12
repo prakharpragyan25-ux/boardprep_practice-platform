@@ -1,5 +1,6 @@
 import type { AppRole, AppSession } from "./types";
 import { supabase, supabaseConfigured } from "./supabase";
+import { clearClientCache, setCacheScope } from "./clientCache";
 
 /*
  * Sign-in. The school registration number is checked against the school's list, Supabase emails a 6-digit code,
@@ -50,6 +51,7 @@ function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T | null> 
 function saveSession(session: AppSession): Result {
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    setCacheScope(session.userId);
   } catch {
     return {
       ok: false,
@@ -365,7 +367,9 @@ export function getSession(): AppSession | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as AppSession) : null;
+    const session = raw ? (JSON.parse(raw) as AppSession) : null;
+    setCacheScope(session?.userId ?? null);
+    return session;
   } catch {
     return null;
   }
@@ -432,6 +436,13 @@ function clearLocal() {
   } catch {
     /* nothing to clear */
   }
+  setCacheScope(null);
+  clearClientCache();
+  try {
+    localStorage.removeItem(CLASS_KEY);
+  } catch {
+    /* nothing to clear */
+  }
 }
 
 export function signOut() {
@@ -439,5 +450,23 @@ export function signOut() {
     void fetch("/api/admin/login", { method: "DELETE" }).catch(() => undefined);
   }
   clearLocal();
+
+  // Service-worker caches are separate from the in-memory/localStorage cache.
+  if (typeof window !== "undefined" && "caches" in window) {
+    void caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.filter((k) => k.startsWith("boardprep-")).map((k) => caches.delete(k))
+        )
+      )
+      .catch(() => undefined);
+  }
+
+  // The access token is cached for 60 s inside apiAuth; drop it on sign-out.
+  void import("./apiAuth")
+    .then((m) => m.clearCachedAccessToken())
+    .catch(() => undefined);
+
   if (authIsLive) void supabase().auth.signOut();
 }

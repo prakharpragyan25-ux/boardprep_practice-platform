@@ -43,7 +43,8 @@ export type AdminUserRecord = {
 
 /**
  * Verifies that the request comes from an authenticated Admin (via adminKey cookie,
- * dev shortcut token, or a Supabase user with role === 'admin' or teacher/admin in dev).
+ * dev shortcut token, or a Supabase user with role === 'admin').
+ * Teachers are deliberately NOT accepted here: they have their own teacher APIs.
  */
 export async function requireAdminAccess(
   req: BackendRequest
@@ -64,8 +65,8 @@ export async function requireAdminAccess(
   if (token && backendSupabaseConfigured) {
     try {
       const user = await verifyStudentToken(token);
-      if (user.role === "admin" || user.role === "teacher") {
-        return { userId: user.userId, role: user.role };
+      if (user.role === "admin") {
+        return { userId: user.userId, role: "admin" };
       }
       if (
         process.env.NODE_ENV !== "production" ||
