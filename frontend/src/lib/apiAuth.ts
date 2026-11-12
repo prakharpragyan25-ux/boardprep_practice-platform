@@ -2,7 +2,7 @@ import { authIsLive, getSession } from "./auth";
 import { getCached, invalidateClientCache, setCached, swrFetch } from "./clientCache";
 import { supabase } from "./supabase";
 
-let cachedToken: { token: string | null; expiresAt: number } | null = null;
+let cachedToken: { token: string | null; expiresAt: number; userId: string | null } | null = null;
 const TOKEN_CACHE_TTL_MS = 60 * 1000; // 60 seconds in-memory token cache
 
 export function clearCachedAccessToken() {
@@ -16,7 +16,8 @@ export async function getAccessToken(): Promise<string | null> {
   }
 
   const now = Date.now();
-  if (cachedToken && now < cachedToken.expiresAt) {
+  const activeUserId = session?.userId ?? null;
+  if (cachedToken && now < cachedToken.expiresAt && cachedToken.userId === activeUserId) {
     return cachedToken.token;
   }
 
@@ -29,7 +30,11 @@ export async function getAccessToken(): Promise<string | null> {
       ]);
       const liveToken = result?.data.session?.access_token ?? null;
       if (liveToken) {
-        cachedToken = { token: liveToken, expiresAt: now + TOKEN_CACHE_TTL_MS };
+        cachedToken = {
+          token: liveToken,
+          expiresAt: now + TOKEN_CACHE_TTL_MS,
+          userId: result?.data.session?.user?.id ?? activeUserId,
+        };
         return liveToken;
       }
     } catch {
@@ -79,6 +84,7 @@ async function rawNetworkFetch<T>(
       credentials: "same-origin",
       cache: method === "GET" ? "default" : "no-store",
       headers: {
+        "x-boardprep-scope": getSession()?.userId ?? "anon",
         ...(effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {}),
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       },

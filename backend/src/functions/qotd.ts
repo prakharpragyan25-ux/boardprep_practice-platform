@@ -1,4 +1,4 @@
-import { HttpError } from "../config/supabaseAdmin";
+import { backendSupabaseConfigured, HttpError } from "../config/supabaseAdmin";
 import { requireTeacherOrAdmin } from "./adminDoubts";
 import {
   createQotd,
@@ -11,7 +11,7 @@ import {
   updateQotd,
   type QotdInput,
 } from "../services/qotdService";
-import { asObject, fail, ok, toResponse, type BackendRequest, type BackendResponse } from "./http";
+import { asObject, authenticate, fail, ok, toResponse, type BackendRequest, type BackendResponse } from "./http";
 
 export async function handleQotd(req: BackendRequest): Promise<BackendResponse> {
   try {
@@ -41,6 +41,15 @@ export async function handleQotd(req: BackendRequest): Promise<BackendResponse> 
       case "POST": {
         // Check if this is an answer evaluation request
         if (req.query?.action === "answer" || body.action === "answer" || (body.qotdId && body.studentAnswer !== undefined)) {
+          // Only signed-in users may evaluate an answer; otherwise the correct answer
+          // is handed out before the student has attempted the question.
+          try {
+            await authenticate(req);
+          } catch (err) {
+            if (process.env.NODE_ENV === "production" && backendSupabaseConfigured) throw err;
+            // Local/offline demo mode keeps working without a live Supabase session.
+          }
+
           const qotdId = String(body.qotdId || req.query?.id || "");
           const studentAnswer = String(body.studentAnswer || "");
           if (!qotdId) return fail(400, "Missing Question of the Day ID (qotdId).");

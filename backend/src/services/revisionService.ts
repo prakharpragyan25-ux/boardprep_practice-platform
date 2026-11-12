@@ -89,6 +89,18 @@ export function safePdfPath(raw: string | null | undefined): string | null {
   return parts.join("/");
 }
 
+/**
+ * Only same-origin absolute paths are safe to hand back to the browser. This blocks
+ * protocol-relative (`//evil.com`) and absolute (`https://evil.com`) open redirects.
+ */
+function safeBrowserUrl(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const value = raw.trim();
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  if (value.includes("\\") || /[\u0000-\u001f]/.test(value)) return null;
+  return value;
+}
+
 function loadLocalRevisionStore(): RevisionSheetRecord[] {
   if (memoryRevisionStore) return memoryRevisionStore;
   try {
@@ -599,8 +611,14 @@ export class RevisionService {
     if (target) {
       saveLocalRevisionStore(localItems.filter((i) => i.id !== trimmed));
       try {
-        const localFilePath = path.join(CUSTOM_PDF_DIR, target.storagePath);
-        if (fs.existsSync(localFilePath)) fs.unlinkSync(localFilePath);
+        const safeTargetPath = safePdfPath(target.storagePath);
+        if (safeTargetPath) {
+          const baseDir = path.resolve(CUSTOM_PDF_DIR);
+          const localFilePath = path.resolve(baseDir, safeTargetPath);
+          if (localFilePath.startsWith(baseDir + path.sep) && fs.existsSync(localFilePath)) {
+            fs.unlinkSync(localFilePath);
+          }
+        }
       } catch {}
     }
 
@@ -634,9 +652,12 @@ export class RevisionService {
       } catch {}
 
       if (storagePathToRemove) {
-        try {
-          await db.storage.from(REVISION_BUCKET_NAME).remove([storagePathToRemove]);
-        } catch {}
+        const safeRemovePath = safePdfPath(storagePathToRemove);
+        if (safeRemovePath) {
+          try {
+            await db.storage.from(REVISION_BUCKET_NAME).remove([safeRemovePath]);
+          } catch {}
+        }
       }
     }
 
@@ -705,8 +726,9 @@ export class RevisionService {
     const chapterSlug = (input.chapterSlug ?? "").trim();
     const classLevel = (Number(input.classLevel ?? 10) === 12 ? 12 : 10) as 10 | 12;
     const subjectSlug = (input.subjectSlug ?? "general").trim();
-    const storagePathInput = (input.storagePath ?? "").trim();
+    const storagePathInput = safePdfPath(input.storagePath ?? "") ?? "";
     const pdfUrl = (input.pdfUrl ?? "").trim();
+    const safePdfUrl = safeBrowserUrl(pdfUrl);
 
     const localMatch = loadLocalRevisionStore().find(
       (i) =>
@@ -721,51 +743,49 @@ export class RevisionService {
         ? chapterSlug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
         : "Revision Sheet");
 
-    const fallbackUrl =
-      pdfUrl.startsWith("/") && !pdfUrl.startsWith("/api/revision/pdf")
-        ? pdfUrl
-        : `/revision/cheat-sheets/${classLevel}/${subjectSlug || "general"}/${chapterSlug || "sheet"}.pdf`;
+    const localPdfUrl =
+      localMatch?.pdfUrl && !localMatch.pdfUrl.startsWith("/api/")
+        ? safeBrowserUrl(localMatch.pdfUrl)
+        : null;
 
-    // If an external non-Supabase URL was supplied, return directly
-    if (/^https?:\/\//i.test(pdfUrl) && !pdfUrl.includes("/storage/v1/object/")) {
-      return {
-        title,
-        signedUrl: pdfUrl,
-        url: pdfUrl,
-        source: "direct",
-      };
-    }
+    const fallbackUrl =
+      (safePdfUrl && !safePdfUrl.startsWith("/api/revision/pdf") ? safePdfUrl : null) ??
+      localPdfUrl ??
+      `/revision/cheat-sheets/${classLevel}/${subjectSlug || "general"}/${chapterSlug || "sheet"}.pdf`;
 
     if (backendSupabaseConfigured) {
       try {
         const db = getSupabaseAdmin();
 
-        // If pdfUrl is a direct Supabase Storage URL, parse the bucket and path
+        // If pdfUrl is a direct Supabase Storage URL, parse the bucket and path.
+        // Only buckets this server actually owns may be signed.
         const supabaseUrlMatch = pdfUrl.match(/\/storage\/v1\/object\/(?:public|sign)\/([^/]+)\/(.+?)(?:\?.*)?$/);
         if (supabaseUrlMatch) {
           const bucket = decodeURIComponent(supabaseUrlMatch[1]);
-          const storagePath = decodeURIComponent(supabaseUrlMatch[2]).replace(/^\/+/, "");
-          try {
-            const { data: signed, error: signErr } = await db.storage.from(bucket).createSignedUrl(storagePath, 3600);
-            if (!signErr && signed?.signedUrl) {
-              return {
-                title,
-                signedUrl: signed.signedUrl,
-                url: signed.signedUrl,
-                bucket,
-                storagePath,
-                source: "supabase-signed",
-              };
-            }
-          } catch {}
+          const storagePath = safePdfPath(decodeURIComponent(supabaseUrlMatch[2]));
+          if (storagePath && getCandidateBuckets().includes(bucket)) {
+            try {
+              const { data: signed, error: signErr } = await db.storage.from(bucket).createSignedUrl(storagePath, 3600);
+              if (!signErr && signed?.signedUrl) {
+                return {
+                  title,
+                  signedUrl: signed.signedUrl,
+                  url: signed.signedUrl,
+                  bucket,
+                  storagePath,
+                  source: "supabase-signed",
+                };
+              }
+            } catch {}
+          }
         }
 
         const candidatePaths = getCandidatePaths(
           chapterSlug || localMatch?.chapterSlug || "",
           classLevel,
           subjectSlug || localMatch?.subjectSlug || "",
-          pdfUrl,
-          storagePathInput || localMatch?.storagePath
+          localPdfUrl ?? undefined,
+          localMatch?.storagePath
         );
 
         // Check public.revision_sheets first
@@ -779,36 +799,42 @@ export class RevisionService {
             rQuery = rQuery.eq("class_level", classLevel).eq("chapter_slug", chapterSlug);
           }
           const { data: revRow } = await rQuery.limit(1).maybeSingle();
-          if (revRow?.storage_path) {
-            const clean = String(revRow.storage_path).replace(/^\/+/, "");
-            candidatePaths.unshift(clean);
-            const targetBucket = String(revRow.storage_bucket || REVISION_BUCKET_NAME);
-            const { data: signed, error: signErr } = await db.storage
-              .from(targetBucket)
-              .createSignedUrl(clean, 3600);
-            if (!signErr && signed?.signedUrl) {
-              return {
-                title: String(revRow.title || title),
-                signedUrl: signed.signedUrl,
-                url: signed.signedUrl,
-                bucket: targetBucket,
-                storagePath: clean,
-                source: "supabase-signed",
-              };
+          const cleanRowPath = safePdfPath(revRow?.storage_path ? String(revRow.storage_path) : "");
+          if (cleanRowPath) {
+            candidatePaths.unshift(cleanRowPath);
+            const targetBucket = String(revRow?.storage_bucket || REVISION_BUCKET_NAME).trim();
+            if (getCandidateBuckets().includes(targetBucket)) {
+              const { data: signed, error: signErr } = await db.storage
+                .from(targetBucket)
+                .createSignedUrl(cleanRowPath, 3600);
+              if (!signErr && signed?.signedUrl) {
+                return {
+                  title: String(revRow?.title || title),
+                  signedUrl: signed.signedUrl,
+                  url: signed.signedUrl,
+                  bucket: targetBucket,
+                  storagePath: cleanRowPath,
+                  source: "supabase-signed",
+                };
+              }
             }
           }
         } catch {}
 
         // Also check public.papers
         try {
-          const { data: paperRow } = await db
-            .from("papers")
-            .select("storage_path")
-            .eq("class_level", classLevel)
-            .ilike("storage_path", `%${chapterSlug}%`)
-            .maybeSingle();
-          if (paperRow?.storage_path) {
-            candidatePaths.unshift(paperRow.storage_path.replace(/^\/+/, ""));
+          const likeChapter = chapterSlug.replace(/[%_\\]/g, "");
+          if (likeChapter) {
+            const { data: paperRow } = await db
+              .from("papers")
+              .select("storage_path")
+              .eq("class_level", classLevel)
+              .ilike("storage_path", `%${likeChapter}%`)
+              .maybeSingle();
+            const paperPath = safePdfPath(paperRow?.storage_path ? String(paperRow.storage_path) : "");
+            if (paperPath) {
+              candidatePaths.unshift(paperPath);
+            }
           }
         } catch {}
 
@@ -816,7 +842,9 @@ export class RevisionService {
 
         // Search through candidate buckets (starting with REVISION_SHEETS) and paths
         for (const bucket of candidateBuckets) {
-          for (const cleanPath of candidatePaths) {
+          for (const rawPath of candidatePaths) {
+            const cleanPath = safePdfPath(rawPath);
+            if (!cleanPath) continue;
             try {
               const { data: signed, error: signErr } = await db.storage.from(bucket).createSignedUrl(cleanPath, 3600);
               if (!signErr && signed?.signedUrl) {

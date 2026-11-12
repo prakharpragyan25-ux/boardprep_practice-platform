@@ -21,7 +21,7 @@ BEGIN
         WHERE id = auth.uid() AND role = 'admin'
     );
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
 CREATE OR REPLACE FUNCTION public.is_teacher()
 RETURNS BOOLEAN AS $$
@@ -31,7 +31,7 @@ BEGIN
         WHERE id = auth.uid() AND role = 'teacher'
     );
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
 CREATE OR REPLACE FUNCTION public.is_teacher_or_admin()
 RETURNS BOOLEAN AS $$
@@ -41,7 +41,7 @@ BEGIN
         WHERE id = auth.uid() AND role IN ('teacher', 'admin')
     );
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- 3. POLICIES: PROFILES
 -- Students can read their own profile; teachers and admins can read all
@@ -50,14 +50,17 @@ CREATE POLICY "Users can read own profile"
     ON public.profiles FOR SELECT
     USING (auth.uid() = id OR public.is_teacher_or_admin());
 
--- Students can update only their full_name and class_level (NOT role)
+-- Students can update their own full_name, class_level and section.
+-- Role, email and reg_no are identity fields and must never be changed by the client.
 DROP POLICY IF EXISTS "Users can update own basic profile" ON public.profiles;
 CREATE POLICY "Users can update own basic profile"
     ON public.profiles FOR UPDATE
     USING (auth.uid() = id)
     WITH CHECK (
-        auth.uid() = id 
-        AND role = (SELECT role FROM public.profiles WHERE id = auth.uid())
+        auth.uid() = id
+        AND role = (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid())
+        AND email IS NOT DISTINCT FROM (SELECT p.email FROM public.profiles p WHERE p.id = auth.uid())
+        AND reg_no IS NOT DISTINCT FROM (SELECT p.reg_no FROM public.profiles p WHERE p.id = auth.uid())
     );
 
 -- 4. POLICIES: SYLLABUS & CONTENT (Subjects, Chapters, Questions, Tests)
