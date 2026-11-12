@@ -3,6 +3,8 @@
 
 /* header */
 .sd-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+/* no stat badges here any more, so don't pull the header up against the ribbon */
+.sd > .sd-head { margin-bottom: 0; }
 .sd-title { font-size: clamp(1.6rem, 4vw, 2rem); margin: 0; }
 .sd-sub { margin: 0.3rem 0 0; }
 .sd .stat { gap: 0.5rem; padding: 0.4rem 0.95rem; min-height: 40px; }
