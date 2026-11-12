@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
-import ClassSwitch from "@/components/ClassSwitch";
+
 import LiteToggle from "@/components/LiteToggle";
 import CountUp from "@/components/reactbits/CountUp/CountUp";
 import { useClassLevel } from "@/lib/useClassLevel";
@@ -70,7 +70,7 @@ export default function ProfilePage() {
               Section {section}
             </span>
           </div>
-          <ClassSwitch value={classLevel} onChange={setClassLevel} />
+         
         </div>
         <p className="muted" style={{ margin: "0.6rem 0 0" }}>
           {attempts === null
