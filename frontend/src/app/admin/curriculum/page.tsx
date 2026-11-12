@@ -338,11 +338,8 @@ export default function AdminCurriculumPage() {
     <div className="tch-content">
       {/* Class Level Switcher & Subject Tabs Card */}
       <section className="card tch-block" style={{ maxWidth: "1000px" }}>
-        <div
-          className="tch-block-head"
-          style={{ justifyContent: "space-between", flexWrap: "wrap" }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
+        <div className="tch-block-head adm-toolbar">
+          <div className="adm-block-head-text">
             <span className="tch-stat-ico" style={{ margin: 0 }}>
               <Icon name="book" size={20} />
             </span>
@@ -364,17 +361,8 @@ export default function AdminCurriculumPage() {
         </div>
 
         {/* Class 10 vs Class 12 Switcher */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "0.75rem",
-            marginBottom: "1rem",
-          }}
-        >
-          <div className="tch-chips" style={{ justifyContent: "flex-start", margin: 0, width: "auto" }}>
+        <div className="adm-filter-row" style={{ marginBottom: "1rem" }}>
+          <div className="tch-chips adm-filter-group">
             {(
               [
                 { id: "10", label: "CBSE Class 10 Syllabus" },
@@ -401,17 +389,9 @@ export default function AdminCurriculumPage() {
 
         {/* Subject Tabs: Maths, Science, Social Science, Hindi, English, AI */}
         <div
-          className="tch-chips"
+          className="tch-chips adm-subject-tabs"
           role="tablist"
           aria-label="CBSE Subjects"
-          style={{
-            justifyContent: "flex-start",
-            padding: "0.45rem",
-            borderRadius: "14px",
-            background: "color-mix(in srgb, var(--bg) 50%, transparent)",
-            border: "1px solid var(--line)",
-            marginBottom: "1.1rem",
-          }}
         >
           {SUBJECT_TABS.map((tab) => {
             const count = subjects
@@ -487,13 +467,7 @@ export default function AdminCurriculumPage() {
                 >
                   {isEditing ? (
                     <div style={{ display: "grid", gap: "0.75rem", width: "100%" }}>
-                      <div
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "110px 1fr",
-                          gap: "0.75rem",
-                        }}
-                      >
+                      <div className="adm-edit-grid">
                         <div>
                           <label className="tch-label" htmlFor={`num-${ch.id}`}>
                             Chapter #
@@ -551,13 +525,7 @@ export default function AdminCurriculumPage() {
                         />
                       </div>
 
-                      <div
-                        style={{
-                          display: "flex",
-                          justifyContent: "flex-end",
-                          gap: "0.5rem",
-                        }}
-                      >
+                      <div className="adm-form-actions">
                         <button
                           type="button"
                           className="btn btn-secondary small"
@@ -579,7 +547,7 @@ export default function AdminCurriculumPage() {
                   ) : (
                     <>
                       <div className="tch-item-top">
-                        <div>
+                        <div className="adm-item-copy">
                           <span
                             className="tch-tag low"
                             style={{ marginRight: "0.55rem" }}
@@ -652,13 +620,7 @@ export default function AdminCurriculumPage() {
                           ch.keywords.map((kw) => (
                             <span
                               key={kw}
-                              className="tch-tag"
-                              style={{
-                                fontSize: "0.74rem",
-                                padding: "2px 9px",
-                                background:
-                                  "color-mix(in srgb, var(--yellow) 12%, transparent)",
-                              }}
+                              className="tch-tag adm-kw-tag"
                             >
                               #{kw}
                             </span>
@@ -680,26 +642,16 @@ export default function AdminCurriculumPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-chapter-title"
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 999,
-            background: "rgba(0, 0, 0, 0.65)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "1rem",
-          }}
+          className="adm-modal"
         >
           <form
-            className="card tch-block"
+            className="card tch-block adm-modal-card adm-modal-card--md"
             onSubmit={handleCreateChapter}
-            style={{ maxWidth: "540px", width: "100%", padding: "1.5rem" }}
           >
             <h3 id="add-chapter-title" style={{ marginTop: 0 }}>
               Add New Syllabus Chapter
             </h3>
-            <p className="muted" style={{ marginTop: "0.2rem" }}>
+            <p className="muted adm-item-copy" style={{ marginTop: "0.2rem" }}>
               Add a chapter to <code>public.chapters</code> and configure its AI Tutor syllabus-matching keywords.
             </p>
 
@@ -763,12 +715,8 @@ export default function AdminCurriculumPage() {
             </div>
 
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "120px 1fr",
-                gap: "0.75rem",
-                marginTop: "0.5rem",
-              }}
+              className="adm-edit-grid adm-edit-grid--wide"
+              style={{ marginTop: "0.5rem" }}
             >
               <div>
                 <label className="tch-label" htmlFor="new-num">
@@ -831,12 +779,8 @@ export default function AdminCurriculumPage() {
             </div>
 
             <div
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: "0.65rem",
-                marginTop: "1.25rem",
-              }}
+              className="adm-modal-actions"
+              style={{ gap: "0.65rem", marginTop: "1.25rem" }}
             >
               <button
                 type="button"
@@ -864,42 +808,17 @@ export default function AdminCurriculumPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="del-chap-title"
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 999,
-            background: "rgba(0, 0, 0, 0.65)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "1rem",
-          }}
+          className="adm-modal"
         >
-          <div
-            className="card tch-block"
-            style={{
-              maxWidth: "460px",
-              width: "100%",
-              padding: "1.5rem",
-              textAlign: "center",
-            }}
-          >
+          <div className="card tch-block adm-modal-card adm-modal-card--sm">
             <h3 id="del-chap-title" style={{ marginTop: 0 }}>
               Delete Chapter &ldquo;{deleteTarget.chapter_title}&rdquo;?
             </h3>
-            <p className="muted">
+            <p className="muted adm-item-copy">
               The server will verify that no active mock tests or revision sheets
               reference <code>{deleteTarget.id}</code> before deleting it.
             </p>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "center",
-                gap: "0.65rem",
-                marginTop: "1.25rem",
-                flexWrap: "wrap",
-              }}
-            >
+            <div className="adm-modal-actions adm-modal-actions--center" style={{ gap: "0.65rem" }}>
               <button
                 type="button"
                 className="btn btn-secondary"
