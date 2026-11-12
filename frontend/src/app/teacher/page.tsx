@@ -18,7 +18,7 @@ import {
 import { loadAllDoubts, loadCachedAllDoubts, type Doubt } from "@/lib/doubts";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
-type Tone = "emerald" | "blue" | "sand" | "copper";
+type Tone = "emerald" | "blue" | "sand" | "copper" | "highlight";
 
 export default function TeacherHomePage() {
   const { sel } = useClassChoice();
@@ -116,7 +116,7 @@ export default function TeacherHomePage() {
       title: "Upload Mock Tests",
       note: "Publish timed MCQ and AI-evaluated mock papers for Class 10 or 12",
       icon: "upload",
-      tone: "blue",
+      tone: "highlight",
       doodle: "clip",
       badge: "Mocks",
     },
@@ -134,7 +134,7 @@ export default function TeacherHomePage() {
       title: "Student Doubts",
       note: `${openDoubts.length} open ${openDoubts.length === 1 ? "doubt" : "doubts"} waiting for your answer`,
       icon: "doubt",
-      tone: "blue",
+      tone: "highlight",
       doodle: "pencil",
     },
     {

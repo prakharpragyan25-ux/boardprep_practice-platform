@@ -23,17 +23,17 @@ import type { Attempt } from "@/lib/types";
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
 
-type Tone = "emerald" | "blue" | "sand" | "copper";
+type Tone = "emerald" | "blue" | "sand" | "copper" | "highlight";
 
 const offerings: { href: string; label: string; note: string; icon: IconName; tone: Tone; doodle: DoodleName }[] = [
   { href: "/student/pyqs", label: "Previous-year papers", note: "Original CBSE PDFs", icon: "questions", tone: "emerald", doodle: "book" },
-  { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", tone: "blue", doodle: "clip" },
+  { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", tone: "highlight", doodle: "clip" },
   { href: "/student/revision", label: "Revision", note: "Cheat sheets and short videos", icon: "revision", tone: "sand", doodle: "bulb" },
   { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", tone: "copper", doodle: "chart" },
 ];
 
 const learn: typeof offerings = [
-  { href: "/student/doubts", label: "Doubts", note: "Write what you could not understand", icon: "doubt", tone: "sand", doodle: "pencil" },
+  { href: "/student/doubts", label: "Doubts", note: "Write what you could not understand", icon: "doubt", tone: "highlight", doodle: "pencil" },
   { href: "/student/books", label: "Digital books", note: "Read your books on screen", icon: "book", tone: "blue", doodle: "book" },
 ];
 
