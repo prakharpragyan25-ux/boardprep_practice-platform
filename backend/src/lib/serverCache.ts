@@ -54,6 +54,29 @@ const DEFAULT_SWR_MS = 10 * 60 * 1000; // +10 minutes stale-while-revalidate
 const MAX_CACHE_ENTRIES = 3000;
 const DISK_SNAPSHOT_PATH = path.join(process.cwd(), ".data", "server-cache-snapshot.json");
 
+/**
+ * Values under these prefixes contain personal data, answer keys or credentials and must
+ * never be written to the plaintext disk snapshot. They stay in RAM only.
+ */
+const DISK_DENYLIST = [
+  "auth:",
+  "users:",
+  "profile:",
+  "profiles:",
+  "attempt:",
+  "attempts:",
+  "progress:",
+  "results:",
+  "doubts:",
+  "tutor:",
+  "qotd:",
+];
+
+const isDiskSensitiveKey = (key: string) => DISK_DENYLIST.some((prefix) => key.startsWith(prefix));
+
+/** Set SERVER_CACHE_DISK=0 to disable the on-disk snapshot entirely. */
+const diskPersistenceDisabled = () => process.env.SERVER_CACHE_DISK === "0";
+
 class ServerCacheManager {
   private store = new Map<string, CacheEntry>();
   private inFlight = new Map<string, Promise<unknown>>();
@@ -74,13 +97,19 @@ class ServerCacheManager {
   private loadFromDisk() {
     if (this.diskLoaded) return;
     this.diskLoaded = true;
+    if (diskPersistenceDisabled()) return;
     try {
       if (!fs.existsSync(DISK_SNAPSHOT_PATH)) return;
       const raw = fs.readFileSync(DISK_SNAPSHOT_PATH, "utf8");
       const parsed = JSON.parse(raw) as Record<string, SerializedCacheEntry>;
       if (!parsed || typeof parsed !== "object") return;
       const now = Date.now();
+      let containsLegacyPii = false;
       for (const [k, item] of Object.entries(parsed)) {
+        if (isDiskSensitiveKey(k)) {
+          containsLegacyPii = true;
+          continue;
+        }
         if (!item || typeof item.staleUntil !== "number" || now > item.staleUntil) continue;
         this.store.set(k, {
           value: item.value,
@@ -91,6 +120,14 @@ class ServerCacheManager {
           tags: new Set(Array.isArray(item.tags) ? item.tags : []),
           persistToDisk: true,
         });
+      }
+      // Purge snapshots written by older versions that included PII.
+      if (containsLegacyPii) {
+        try {
+          fs.unlinkSync(DISK_SNAPSHOT_PATH);
+        } catch {
+          // ignore
+        }
       }
     } catch {
       // ignore disk snapshot read errors
@@ -109,13 +146,14 @@ class ServerCacheManager {
   }
 
   private flushToDisk() {
+    if (diskPersistenceDisabled()) return;
     try {
       const now = Date.now();
       const serializable: Record<string, SerializedCacheEntry> = {};
       for (const [k, entry] of this.store.entries()) {
         if (!entry.persistToDisk || now > entry.staleUntil) continue;
-        // Skip storing temporary auth tokens on disk for security
-        if (k.startsWith("auth:token:")) continue;
+        // Never write credentials or personal data to a plaintext file.
+        if (isDiskSensitiveKey(k)) continue;
         serializable[k] = {
           value: entry.value,
           createdAt: entry.createdAt,
@@ -125,8 +163,14 @@ class ServerCacheManager {
           tags: Array.from(entry.tags),
         };
       }
-      fs.mkdirSync(path.dirname(DISK_SNAPSHOT_PATH), { recursive: true });
-      fs.writeFileSync(DISK_SNAPSHOT_PATH, JSON.stringify(serializable), "utf8");
+      fs.mkdirSync(path.dirname(DISK_SNAPSHOT_PATH), { recursive: true, mode: 0o700 });
+      fs.writeFileSync(DISK_SNAPSHOT_PATH, JSON.stringify(serializable), { encoding: "utf8", mode: 0o600 });
+      // `mode` only applies when the file is created; make sure an existing file is tightened too.
+      try {
+        fs.chmodSync(DISK_SNAPSHOT_PATH, 0o600);
+      } catch {
+        // chmod is not supported on every platform
+      }
     } catch {
       // ignore read-only fs errors
     }

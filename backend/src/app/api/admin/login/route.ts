@@ -13,7 +13,26 @@ import {
 export const dynamic = "force-dynamic";
 
 const noStore = { "Cache-Control": "no-store" };
-const clientIp = (req: Request) => (req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
+
+/**
+ * Best-effort client address for rate limiting.
+ *
+ * `X-Forwarded-For` is client-controlled unless a trusted proxy overwrites it, so this is
+ * only a hint. The per-address limit is paired with a global limit in adminKey.ts so an
+ * attacker cannot bypass brute-force protection by rotating a spoofed header.
+ */
+const clientIp = (req: Request) => {
+  const realIp = (req.headers.get("x-real-ip") ?? "").trim();
+  const forwarded = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  const candidate = realIp || forwarded;
+  if (!candidate) return "unknown";
+  // Strip a bracketed IPv6 wrapper and an IPv4 port ("1.2.3.4:5678"), then reject non-IP values.
+  const unbracketed = candidate.replace(/^\[|\]$/g, "").slice(0, 64);
+  const cleaned = /^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(unbracketed)
+    ? unbracketed.replace(/:\d+$/, "")
+    : unbracketed;
+  return /^[0-9a-fA-F:.]{3,64}$/.test(cleaned) ? cleaned : "unknown";
+};
 
 /** Is there a valid admin-key session? Used to keep the signed-in screen honest. */
 export async function GET(req: Request) {

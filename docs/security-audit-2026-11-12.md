@@ -2,10 +2,10 @@
 
 **Date:** 2026-11-12
 **Repository:** school-practice-platform
-**Branch with fixes:** `critical-vulnerabilites-fix`
+**Branch with fixes:** `critical-vulnerabilites-fix` (critical + high) and `medium-low-vulnerabilities-fix` (medium/low)
 **Scope:** backend API (`backend/`), frontend (`frontend/`), database migrations/policies (`database/`), service worker and client caching.
 
-> **Out of scope by request:** the demo/admin `009` login (`NEXT_PUBLIC_DEV_LOGIN` / the `009`, `admin`, `teacher` shortcut tokens) is intentional for testing and was **not changed**. Everything below is reported as-is; the critical items marked ✅ are fixed on this branch, the rest are recommendations.
+> **Out of scope by request:** the demo/admin `009` login (`NEXT_PUBLIC_DEV_LOGIN` / the `009`, `admin`, `teacher` shortcut tokens) is intentional for testing and was **not changed**. Everything below is reported as-is; findings marked ✅ are fixed (critical/high on `critical-vulnerabilites-fix`, medium/low on `medium-low-vulnerabilities-fix`).
 
 ---
 
@@ -21,7 +21,7 @@ Four critical vulnerabilities were confirmed and fixed on this branch:
 | C5 | Signup role escalation through `raw_user_meta_data.role` | Critical | ✅ Fixed |
 | C4 | Demo/admin `009` login enabled by launchers | Critical (by design) | ⚠️ Intentionally left alone |
 
-The remaining High/Medium/Low findings, functional bugs and general hardening suggestions are listed in sections 3–7. They are **not** changed on this branch.
+The remaining High/Medium/Low findings, functional bugs and general hardening suggestions are listed in sections 3–7. High and Medium/Low findings are fixed on their respective branches; functional bugs remain recommendations.
 
 ---
 
@@ -173,18 +173,20 @@ The trigger creates a `public.profiles` row with `role = 'admin'`, and all RLS p
 
 ---
 
-## 4. Medium / low severity (not fixed on this branch)
+## 4. Medium / low severity ✅ Fixed on this branch
 
-- **No security headers** — no CSP, HSTS, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy` or `Permissions-Policy` (`frontend/next.config.ts`, no `middleware.ts`).
-- **Storage policies allow `anon` read** on private buckets (`database/policies/revision_policies.sql`).
-- **Admin login hardening** — rate-limit key uses spoofable `X-Forwarded-For`, the map is unbounded, and malformed cookies can throw in `decodeURIComponent` (`backend/src/app/api/admin/login/route.ts`, `backend/src/config/adminKey.ts`).
-- **Unauthenticated cache control** — `POST /api/cache/status` forces a DB sync and `GET` leaks cache internals (`backend/src/app/api/cache/status/route.ts`).
-- **PII in plaintext** — `.data/server-cache-snapshot.json` stores emails, attempts and profiles (`backend/src/lib/serverCache.ts`).
-- **`SECURITY DEFINER` functions without `SET search_path`** — ✅ fixed for `is_admin`, `is_teacher`, `is_teacher_or_admin` in `security_policies.sql` and `harden_profile_rls.sql`.
-- **Open redirect** via `pdfUrl` on `/api/revision/pdf` — ✅ fixed; only same-origin paths are returned.
-- **Token/role cache lag** — verified-token cache holds a role for up to 3 minutes after a role change/suspension (`backend/src/config/supabaseAdmin.ts`).
-- **In-memory rate limits** reset on restart and do not work across instances.
-- **Admin key sent/compared client-side?** Checked: the admin key is only posted to the backend and stored in an HttpOnly cookie — no issue found.
+| # | Finding | Where | Fix |
+|---|---------|-------|-----|
+| M1 | No security headers — no CSP, HSTS, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy`, `Permissions-Policy` or `X-Content-Type-Options` | `frontend/next.config.ts` | ✅ Added a strict CSP (`default-src 'self'`, Supabase-only `connect-src`, `frame-ancestors 'none'`, `object-src 'none'`), HSTS (production), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` and COOP on every route |
+| M2 | Storage policies allowed the `anon` role to read private buckets | `database/policies/revision_policies.sql`, new `database/migrations/harden_storage_policies.sql` | ✅ Read access is now `authenticated` only; a migration re-creates the policy for already-migrated databases |
+| M3 | Admin login hardening — spoofable `X-Forwarded-For`, unbounded failure map, malformed cookies could throw in `decodeURIComponent` | `backend/src/app/api/admin/login/route.ts`, `backend/src/config/adminKey.ts` | ✅ IP parsing is sanitised, the failure map is pruned/capped (5,000 entries), a global cap blocks header-rotation brute force, and malformed cookies return “no session” instead of throwing |
+| M4 | Unauthenticated cache control — `GET` leaked cache internals and `POST` forced a database sync | `backend/src/app/api/cache/status/route.ts` | ✅ Both methods now require admin access (admin cookie, admin key, or a verified admin token) |
+| M5 | PII in plaintext — `.data/server-cache-snapshot.json` stored emails, profiles, attempts, tokens and QOTD answers | `backend/src/lib/serverCache.ts` | ✅ Sensitive keys (`auth:`, `users:`, `profile:`, `attempts:`, `results:`, `doubts:`, `tutor:`, `qotd:`, …) are never written to disk, legacy snapshots containing them are purged on load, the file is written `0600`, and `SERVER_CACHE_DISK=0` disables persistence |
+| M6 | Token/role cache lag — a verified token kept its role for up to 3 minutes after demotion/suspension | `backend/src/config/supabaseAdmin.ts` | ✅ Verification cache reduced to 30 s with no stale serving; admin role/suspension changes already invalidate the `auth` tag |
+| M7 | In-memory rate limits reset on restart and do not work across instances | `backend/src/config/adminKey.ts` | ⚠️ Partially mitigated — map is now bounded and a global cap stops header-rotation bypass. A multi-instance deployment still needs Redis/Upstash for shared counters |
+| — | `SECURITY DEFINER` functions without `SET search_path` | `database/policies/security_policies.sql` | ✅ Fixed — `is_admin`, `is_teacher`, `is_teacher_or_admin` use `SET search_path = public, pg_temp` |
+| — | Open redirect via `pdfUrl` on `/api/revision/pdf` | `backend/src/services/revisionService.ts` | ✅ Fixed — only same-origin paths are returned |
+| — | Admin key sent/compared client-side | — | ✅ No issue found — the key is only posted to the backend and stored in an HttpOnly cookie |
 
 ---
 
@@ -237,7 +239,8 @@ The trigger creates a `public.profiles` row with `role = 'admin'`, and all RLS p
 ## 7. Verification performed
 
 - `npm audit --omit=dev` → **0 vulnerabilities** in both `frontend/` and `backend/`.
-- `npx tsc --noEmit` → see commit notes / run locally to confirm.
+- `npx tsc --noEmit` → passes in both `frontend/` and `backend/`.
+- `npx next build` → passes in both `frontend/` and `backend/` (validates the new headers and the admin-only cache route).
 - Grep for `x-dev-role` in `backend/src` and `frontend/src` → no matches.
 - Manual review of the five critical paths above.
 
@@ -262,15 +265,24 @@ frontend/public/sw.js                              # H4: scoped API cache, no pr
 database/migrations/sync_profiles_to_auth_users.sql# C5: force role='student'
 database/migrations/harden_new_user_role.sql       # C5: migration for live DBs
 database/migrations/harden_profile_rls.sql         # H3: immutable identity fields + unique indexes
+database/migrations/harden_storage_policies.sql    # M2: authenticated-only storage reads
 database/migrate.mjs                               # register new migrations
 database/policies/security_policies.sql            # H3: hardened profile policy
+database/policies/revision_policies.sql            # M2: authenticated-only storage reads
+frontend/next.config.ts                            # M1: CSP, HSTS, frame/referrer/permissions headers
+backend/src/app/api/admin/login/route.ts           # M3: sanitised client IP
+backend/src/config/adminKey.ts                     # M3/M7: safe cookie parse, bounded + global limits
+backend/src/app/api/cache/status/route.ts          # M4: admin-only cache status/sync
+backend/src/lib/serverCache.ts                     # M5: no PII on disk, 0600 snapshot
+backend/src/config/supabaseAdmin.ts                # M6: 30 s role cache, no stale serving
 docs/security-audit-2026-11-12.md                  # this report
 ```
 
 ## 9. Suggested next steps (after this branch)
 
-1. Add CI and regression tests: path traversal, role escalation, cross-user cache isolation, unpublished test access.
+1. Add CI and regression tests: path traversal, role escalation, cross-user cache isolation, unpublished test access, cache-status authorisation.
 2. Fix the remaining functional bugs in section 5 (profile cache self-invalidation, SW mutation invalidation, revision publish state, attempt ownership for non-UUID users, client-supplied `customTest`).
 3. Move demo mode behind a server-only variable (C4 operational warning).
-4. Add security headers (CSP report-only first), Redis-backed rate limits, and audit logging.
-5. Review the plaintext server cache snapshot for retention/PII concerns.
+4. Replace the in-memory rate limits with a shared store (Redis/Upstash) so they survive restarts and work across instances.
+5. Review the plaintext server cache snapshot retention (PII is no longer persisted, but non-PII content remains).
+6. Add audit logging for admin actions and a data-retention/delete flow for minors' records.
