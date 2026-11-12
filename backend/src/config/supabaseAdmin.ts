@@ -52,8 +52,9 @@ export function isDevShortcutAllowed(): boolean {
 
 /**
  * Verifies a JWT from a student, teacher, or admin, and looks up their profile row.
- * Uses server-side caching (3 min fresh + 5 min SWR) to avoid hitting Supabase Auth
- * and `public.profiles` on every single API request.
+ * Uses a short server-side cache (30 s, no stale serving) so a role change or suspension
+ * takes effect quickly. The role is cached, so longer windows would let a demoted or
+ * suspended user keep their old privileges.
  * Throws HttpError(401) on invalid tokens.
  */
 export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUser> {
@@ -114,8 +115,8 @@ export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUs
       };
     },
     {
-      ttlMs: 3 * 60 * 1000,
-      staleWhileRevalidateMs: 5 * 60 * 1000,
+      ttlMs: 30 * 1000,
+      staleWhileRevalidateMs: 0,
       tags: ["auth", "users"],
     }
   );

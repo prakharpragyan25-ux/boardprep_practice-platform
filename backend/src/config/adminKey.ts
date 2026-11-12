@@ -14,6 +14,10 @@ export const ADMIN_KEY_USER = "admin-key";
 const SESSION_MS = 8 * 60 * 60 * 1000;
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
+/** Upper bound on tracked addresses so a spoofed X-Forwarded-For flood cannot exhaust memory. */
+const MAX_TRACKED_IPS = 5000;
+/** Global cap. Per-address limits alone are bypassable by rotating a spoofed X-Forwarded-For. */
+const MAX_GLOBAL_FAILS = 100;
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const configuredKey = () => (process.env.ADMIN_ACCESS_KEY ?? "").trim();
@@ -45,7 +49,13 @@ export function verifyAdminToken(token: string | undefined | null, now = Date.no
 
 export function adminCookieValue(cookieHeader: string | undefined | null): string | null {
   const match = new RegExp(`(?:^|;\\s*)${ADMIN_COOKIE}=([^;]+)`).exec(cookieHeader ?? "");
-  return match ? decodeURIComponent(match[1]) : null;
+  if (!match) return null;
+  try {
+    // A malformed percent-escape must not throw a 500 out of an auth check.
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
 }
 
 export const hasAdminSession = (cookieHeader: string | undefined | null) => verifyAdminToken(adminCookieValue(cookieHeader));
@@ -53,16 +63,43 @@ export const hasAdminSession = (cookieHeader: string | undefined | null) => veri
 // wrong tries per address, kept in memory (one server). Five wrong tries lock that address for 15 minutes.
 const fails = new Map<string, { n: number; until: number }>();
 
+function pruneFailures(now: number) {
+  for (const [key, entry] of fails) {
+    if (entry.until <= now) fails.delete(key);
+  }
+  // Map preserves insertion order, so this evicts the oldest tracked addresses first.
+  while (fails.size >= MAX_TRACKED_IPS) {
+    const oldest = fails.keys().next();
+    if (oldest.done) break;
+    fails.delete(oldest.value);
+  }
+}
+
 export function adminAttemptAllowed(ip: string, now = Date.now()): boolean {
+  pruneFailures(now);
+  const global = fails.get("__global__");
+  if (global && global.until > now && global.n >= MAX_GLOBAL_FAILS) return false;
   const f = fails.get(ip);
   return !f || f.until <= now || f.n < MAX_FAILS;
 }
 
 export function recordAdminFailure(ip: string, now = Date.now()) {
+  pruneFailures(now);
   const f = fails.get(ip);
   const fresh = !f || f.until <= now;
   const n = fresh ? 1 : f.n + 1;
   fails.set(ip, { n, until: now + LOCK_MS });
+
+  const global = fails.get("__global__");
+  const globalFresh = !global || global.until <= now;
+  fails.set("__global__", {
+    n: globalFresh ? 1 : global.n + 1,
+    until: now + LOCK_MS,
+  });
 }
 
-export const clearAdminFailures = (ip: string) => void fails.delete(ip);
+export const clearAdminFailures = (ip: string, now = Date.now()) => {
+  fails.delete(ip);
+  const global = fails.get("__global__");
+  if (global && global.until <= now) fails.delete("__global__");
+};
