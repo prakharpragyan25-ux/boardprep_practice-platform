@@ -517,7 +517,7 @@ export default function AdminDoubts() {
                 ))}
               </div>
 
-              <div className="tch-chips adm-filter-group adm-filter-group--end">
+              <div className="tch-chips adm-filter-group adm-filter-group--end adm-class-chips">
                 {(
                   [
                     { id: "all", label: "All Classes" },

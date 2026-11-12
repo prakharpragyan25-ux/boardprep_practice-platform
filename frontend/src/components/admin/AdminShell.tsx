@@ -183,6 +183,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               splitType="chars"
               effect="rise"
               trigger="load"
+              textAlign="left"
             />
             <TextType
               as="p"

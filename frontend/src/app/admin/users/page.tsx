@@ -643,7 +643,7 @@ export default function AdminUsersPage() {
             </div>
 
             {/* Class Filter Pills */}
-            <div className="tch-chips adm-filter-group adm-filter-group--end">
+            <div className="tch-chips adm-filter-group adm-filter-group--end adm-class-chips">
               {(
                 [
                   { id: "all", label: "All Classes" },
