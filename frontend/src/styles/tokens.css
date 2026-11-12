@@ -68,7 +68,9 @@
   --caramel: #c98e63;
   --coffee: #3a3029;          /* text: softened coffee */
   --coffee-deep: #2b211b;
-  --sage: #7f9c86;
+  /* The dark theme's sage green turns minty against oat and clay, so the light
+     theme reuses the warm caramel as its third accent instead. */
+  --sage: var(--caramel);
   --sand-tone: #d9b993;
   --yellow: #ac4f26;          /* muted clay: the main button and progress */
   --on-accent: #faf5ec;       /* text on clay and on the red */
