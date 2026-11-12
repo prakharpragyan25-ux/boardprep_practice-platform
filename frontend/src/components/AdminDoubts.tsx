@@ -404,7 +404,7 @@ export default function AdminDoubts() {
             <span className="tch-stat-ico">
               <Icon name="users" size={20} />
             </span>
-            <span className="tch-stat-num">Users</span>
+            <span className="tch-stat-num adm-stat-word">Users</span>
             <span className="tch-stat-label">User &amp; Role Manager</span>
             <span className="tch-stat-sub">Promote teachers &amp; assign classes →</span>
           </Link>
@@ -420,7 +420,7 @@ export default function AdminDoubts() {
             <span className="tch-stat-ico">
               <Icon name="mock" size={20} />
             </span>
-            <span className="tch-stat-num">Audit</span>
+            <span className="tch-stat-num adm-stat-word">Audit</span>
             <span className="tch-stat-label">Storage &amp; Syllabus</span>
             <span className="tch-stat-sub">Audit PDFs, mocks &amp; chapters →</span>
           </Link>

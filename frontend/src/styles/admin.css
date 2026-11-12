@@ -231,6 +231,20 @@
   min-width: 0;
 }
 
+/* Lower font size slightly for text headings ("Users", "Audit") inside KPI stat cards */
+.adm-shell .tch-stat-num.adm-stat-word,
+.tch-stat-num.adm-stat-word {
+  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 540px) {
+  .adm-shell .tch-stat-num.adm-stat-word,
+  .tch-stat-num.adm-stat-word {
+    font-size: clamp(1.12rem, 4.2vw, 1.3rem);
+  }
+}
+
 .adm-shell .tch-stat-label,
 .adm-shell .tch-stat-sub {
   overflow-wrap: anywhere;

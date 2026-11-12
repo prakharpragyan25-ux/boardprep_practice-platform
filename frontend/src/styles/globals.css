@@ -807,6 +807,41 @@ body::before { /* one fixed layer, so scrolling does not repaint the glow */
   box-shadow: 0 8px 18px -14px color-mix(in srgb, var(--coffee) 40%, transparent), inset 0 1px 0 color-mix(in srgb, var(--paper) 60%, transparent);
 }
 
+/* Mock Tests & Doubts dashboard boxes: standard card appearance in dark mode, stronger warm terracotta-amber highlight in light mode */
+.a-highlight {
+  --tint: var(--blue);
+  --tint-amount: 38%;
+  --accent: var(--yellow);
+  border-style: solid;
+}
+:root[data-theme="light"] .tinted.a-highlight,
+:root[data-theme="light"] .card.tinted.a-highlight,
+:root[data-theme="light"] .offer.tinted.a-highlight {
+  --accent: var(--yellow);
+  --tint: var(--yellow);
+  background:
+    radial-gradient(130% 115% at 0% 0%, color-mix(in srgb, var(--yellow) 38%, transparent) 0%, transparent 64%),
+    linear-gradient(145deg, color-mix(in srgb, var(--yellow) 42%, var(--paper)) 0%, color-mix(in srgb, var(--caramel) 62%, var(--paper)) 55%, color-mix(in srgb, var(--yellow) 28%, var(--latte)) 100%);
+  border: 1.5px solid color-mix(in srgb, var(--yellow) 78%, var(--coffee) 22%);
+  box-shadow:
+    0 12px 26px -10px color-mix(in srgb, var(--yellow) 46%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--paper) 65%, transparent);
+}
+:root[data-theme="light"] .offer.tinted.a-highlight .offer-ico,
+:root[data-theme="light"] .offer.tinted.a-highlight .tch-offer-ico {
+  color: var(--on-accent);
+  background: var(--yellow);
+  border: 1px solid color-mix(in srgb, var(--coffee) 25%, var(--yellow));
+  box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--yellow) 52%, transparent);
+}
+:root[data-theme="light"] .offer.tinted.a-highlight .doodle {
+  color: var(--yellow);
+  opacity: 0.34;
+}
+:root[data-theme="light"] .offer.tinted.a-highlight .chev {
+  color: var(--yellow);
+}
+
 /* ---------- life inside the boxes ---------- */
 .offer { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s, border-color 0.2s; }
 .offer:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--yellow) 60%, transparent); }
