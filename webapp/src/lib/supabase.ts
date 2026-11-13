@@ -15,7 +15,7 @@ let clientInstance: SupabaseClient | null = null;
 function getClient(): SupabaseClient {
   if (!supabaseConfigured) {
     throw new Error(
-      "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env in the root directory (copy .env.example)."
+      "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to webapp/.env.local (copy webapp/.env.example)."
     );
   }
   clientInstance ??= createClient(url, anonKey, {

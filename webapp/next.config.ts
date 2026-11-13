@@ -31,27 +31,33 @@ function parseEnvFile(filePath: string): Record<string, string> {
   return out;
 }
 
-// Load environment variables from the root directory .env file without clobbering existing host variables
-const rootEnvPath = path.join(rootDir, ".env");
-const rootEnv = parseEnvFile(rootEnvPath);
+// If there is no .env.local in webapp/, load environment variables from the main directory's .env
+const webappEnvLocalPath = path.join(webappDir, ".env.local");
 const publicEnvFromRoot: Record<string, string> = {};
 
-for (const [key, value] of Object.entries(rootEnv)) {
-  if (value !== "" && (process.env[key] === undefined || process.env[key] === "")) {
-    process.env[key] = value;
+if (!fs.existsSync(webappEnvLocalPath)) {
+  const rootEnv = {
+    ...parseEnvFile(path.join(rootDir, ".env")),
+    ...parseEnvFile(path.join(rootDir, ".env.local")),
+  };
+
+  for (const [key, value] of Object.entries(rootEnv)) {
+    if (process.env[key] === undefined || process.env[key] === "") {
+      process.env[key] = value;
+    }
   }
-}
 
-if (!process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_URL) {
-  process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.SUPABASE_URL;
-}
-if (!process.env.SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-  process.env.SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-}
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_URL) {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.SUPABASE_URL;
+  }
+  if (!process.env.SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    process.env.SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  }
 
-for (const [key, value] of Object.entries(process.env)) {
-  if (key.startsWith("NEXT_PUBLIC_") && typeof value === "string" && value.length > 0) {
-    publicEnvFromRoot[key] = value;
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith("NEXT_PUBLIC_") && typeof value === "string" && value.length > 0) {
+      publicEnvFromRoot[key] = value;
+    }
   }
 }
 
@@ -116,7 +122,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: import.meta.dirname,
   },
-  env: publicEnvFromRoot,
+  ...(Object.keys(publicEnvFromRoot).length > 0 ? { env: publicEnvFromRoot } : {}),
   devIndicators: false,
   compress: true,
   poweredByHeader: false,

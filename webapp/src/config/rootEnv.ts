@@ -28,8 +28,8 @@ export function parseEnvContent(content: string): Record<string, string> {
 }
 
 /**
- * Loads environment variables from the repository root directory's `.env` file
- * without overwriting non-empty variables already provided by the host (e.g. Railway).
+ * If `webapp/.env.local` does not exist, loads environment variables from the
+ * main (repository root) directory's `.env` (and `.env.local` if present).
  */
 export function ensureRootEnvLoaded(): void {
   if (loaded) return;
@@ -38,15 +38,22 @@ export function ensureRootEnvLoaded(): void {
   try {
     const cwd = process.cwd();
     const isInsideWebapp = path.basename(cwd) === "webapp";
+    const webappDir = isInsideWebapp ? cwd : path.join(cwd, "webapp");
     const rootDir = isInsideWebapp ? path.resolve(cwd, "..") : cwd;
 
-    const rootEnvPath = path.join(/*turbopackIgnore: true*/ rootDir, ".env");
-    if (fs.existsSync(/*turbopackIgnore: true*/ rootEnvPath)) {
+    const webappEnvLocal = path.join(webappDir, ".env.local");
+    if (fs.existsSync(webappEnvLocal)) {
+      return;
+    }
+
+    for (const fileName of [".env", ".env.local"]) {
+      const rootEnvPath = path.join(/*turbopackIgnore: true*/ rootDir, fileName);
+      if (!fs.existsSync(/*turbopackIgnore: true*/ rootEnvPath)) continue;
       const parsed = parseEnvContent(
         fs.readFileSync(/*turbopackIgnore: true*/ rootEnvPath, "utf8")
       );
       for (const [key, value] of Object.entries(parsed)) {
-        if (value !== "" && (process.env[key] === undefined || process.env[key] === "")) {
+        if (process.env[key] === undefined || process.env[key] === "") {
           process.env[key] = value;
         }
       }

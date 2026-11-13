@@ -15,15 +15,12 @@ import pg from 'pg';
 import dotenv from 'dotenv';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const rootEnvPath = path.join(here, '..', '.env');
-if (fs.existsSync(rootEnvPath)) {
-  const parsed = dotenv.parse(fs.readFileSync(rootEnvPath, 'utf8'));
-  for (const [k, v] of Object.entries(parsed)) {
-    if (v !== '' && (process.env[k] === undefined || process.env[k] === '')) {
-      process.env[k] = v;
-    }
-  }
+const webappEnvLocal = path.join(here, '..', 'webapp', '.env.local');
+if (fs.existsSync(webappEnvLocal)) {
+  dotenv.config({ path: webappEnvLocal });
 }
+dotenv.config({ path: path.join(here, '..', '.env') });
+dotenv.config({ path: path.join(here, '..', '.env.local') });
 
 // Ordered with eu-west-1 first (matches project mvlwemlsqgidhauhebpi)
 const SUPABASE_POOLER_REGIONS = [
@@ -181,7 +178,7 @@ async function connectWithPoolerFallback(rawUrl, label) {
 export async function runSqlFiles({ label, folder, files }) {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) {
-    console.warn(`[${label}] DATABASE_URL is not set in environment or root .env. Skipping.`);
+    console.warn(`[${label}] DATABASE_URL is not set in .env or webapp/.env.local. Skipping.`);
     process.exit(2);
   }
 

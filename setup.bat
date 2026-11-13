@@ -6,7 +6,7 @@ cd /d "%ROOT%"
 
 rem ==================================================================================
 rem  BoardPrep Setup - setup.bat
-rem  1. Uses only the root directory .env file
+rem  1. Resolves environment configuration - webapp\.env.local or main directory .env
 rem  2. Downloads node_modules for webapp\ and database\
 rem  3. Runs db-setup.bat to apply database migrations, policies, and seeds
 rem ==================================================================================
@@ -28,18 +28,18 @@ if %NODEMAJOR% LSS 20 (
     exit /b 1
 )
 
-rem ---- 2. Check root directory .env
-if not exist "%ROOT%.env" (
-    if exist "%ROOT%.env.example" (
-        copy /y "%ROOT%.env.example" "%ROOT%.env" >nul
-        echo [setup] Created .env from .env.example. Fill in your keys in .env.
+rem ---- 2. Resolve environment file: webapp\.env.local is the one place keys live.
+if not exist "%ROOT%webapp\.env.local" (
+    if exist "%ROOT%webapp\.env.example" (
+        copy /y "%ROOT%webapp\.env.example" "%ROOT%webapp\.env.local" >nul
+        echo [setup] Created webapp\.env.local from webapp\.env.example. Fill in your keys.
     )
 )
 
-if exist "%ROOT%.env" (
-    echo [setup] Using root directory .env.
+if exist "%ROOT%webapp\.env.local" (
+    echo [setup] Using webapp\.env.local.
 ) else (
-    echo [setup] Warning: .env is missing in the root directory. Sign-in and API calls will fail.
+    echo [setup] Warning: webapp\.env.local is missing. Sign-in and API calls will fail.
 )
 
 rem ---- 3. Download node_modules for webapp and database
