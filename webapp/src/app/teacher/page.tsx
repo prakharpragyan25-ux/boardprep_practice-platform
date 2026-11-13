@@ -175,14 +175,6 @@ export default function TeacherHomePage() {
       doodle: "bulb",
     },
     {
-      href: `${basePrefix}/praise`,
-      title: "Send Praise",
-      note: "One-tap encouragement messages for students",
-      icon: "sparkle",
-      tone: "sand",
-      doodle: "atom",
-    },
-    {
       href: `${basePrefix}/requests`,
       title: "Content Requests",
       note: "Request books or board papers from the admin",
