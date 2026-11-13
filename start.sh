@@ -104,19 +104,14 @@ if [ ! -d "$ROOT/webapp/node_modules" ]; then
   }
 fi
 
-# 4. Run database migrations automatically if DATABASE_URL is configured in memory or root .env
-if [ -n "${DATABASE_URL:-}" ] && [ "${SKIP_DB_SETUP:-0}" != "1" ]; then
-  bash "$ROOT/db-setup.sh" || true
-fi
-
-# 5. Local demo shortcut (009 in the email box).
+# 4. Local demo shortcut (009 in the email box).
 #    Enabled automatically only for local runs (not on Railway unless BOARDPREP_DEMO_LOGIN=1 is explicitly set).
 if [ -z "${RAILWAY_ENVIRONMENT:-}" ] && [ -z "${RAILWAY_PROJECT_ID:-}" ] && [ "${NODE_ENV:-}" != "production" ]; then
   export BOARDPREP_DEMO_LOGIN="${BOARDPREP_DEMO_LOGIN:-1}"
   echo "[BoardPrep] Demo login (009) is ENABLED for this local run."
 fi
 
-# 6. Build the unified Next.js server (unless "dev" or "--no-build" when build already exists)
+# 5. Build the unified Next.js server (unless "dev" or "--no-build" when build already exists)
 MODE="${1:-start}"
 if [ "$MODE" != "dev" ]; then
   if [ "$MODE" = "--no-build" ] && [ -d "$ROOT/webapp/.next" ]; then
@@ -134,7 +129,7 @@ if [ "$MODE" != "dev" ]; then
   fi
 fi
 
-# 7. Port & Host resolution:
+# 6. Port & Host resolution:
 #    If PORT is already set in memory (e.g. by Railway), honor it directly.
 #    Otherwise, find a free local port starting at 3000 (up to 3010).
 if [ -n "${PORT:-}" ]; then
@@ -153,7 +148,7 @@ fi
 
 HOST="${HOSTNAME:-0.0.0.0}"
 
-# 8. Open the browser once the server answers (only on local desktop environments)
+# 7. Open the browser once the server answers (only on local desktop environments)
 if [ -z "${RAILWAY_ENVIRONMENT:-}" ] && [ -z "${RAILWAY_PROJECT_ID:-}" ] && [ ! -f /.dockerenv ]; then
   (
     i=0
