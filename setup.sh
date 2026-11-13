@@ -26,19 +26,21 @@ if [ "$(node -p "process.versions.node.split('.')[0]")" -lt 20 ]; then
   exit 1
 fi
 
-# 2. Resolve environment file: if webapp/.env.local does not exist, Next.js uses main directory .env
-if [ -f "$ROOT/frontend/.env.local" ] && [ ! -f "$ROOT/webapp/.env.local" ]; then
-  mv "$ROOT/frontend/.env.local" "$ROOT/webapp/.env.local"
-  echo "[setup] Migrated frontend/.env.local to webapp/.env.local."
+# 2. Check root directory .env
+if [ ! -f "$ROOT/.env" ] && [ -f "$ROOT/.env.example" ]; then
+  cp "$ROOT/.env.example" "$ROOT/.env"
+  echo "[setup] Created .env from .env.example. Fill in your keys in .env."
 fi
 
-if [ -f "$ROOT/webapp/.env.local" ]; then
-  echo "[setup] Using webapp/.env.local."
-elif [ -f "$ROOT/.env" ]; then
-  echo "[setup] No webapp/.env.local found. Next.js will use main directory .env."
-elif [ -f "$ROOT/.env.example" ]; then
-  cp "$ROOT/.env.example" "$ROOT/.env"
-  echo "[setup] Created .env in main directory from .env.example (used automatically when webapp/.env.local is absent)."
+if [ -f "$ROOT/.env" ]; then
+  sed -i.bak 's/\r$//' "$ROOT/.env" 2>/dev/null && rm -f "$ROOT/.env.bak"
+  echo "[setup] Using root directory .env."
+  set -a
+  # shellcheck disable=SC1091
+  . "$ROOT/.env"
+  set +a
+else
+  echo "[setup] Warning: .env is missing in the root directory. Sign-in and API calls will fail."
 fi
 
 # 3. Download node_modules for webapp/ and database/
