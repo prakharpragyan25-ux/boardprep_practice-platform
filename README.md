@@ -14,6 +14,17 @@ If macOS refuses to open it the first time, run `chmod +x *.sh *.command` in the
 
 The first run installs every package, creates `webapp/.env.local` if it is missing, builds the site and opens it in your browser. Later runs only install what changed. Add `dev` for developer mode, which reloads on every save: `start.bat dev` (Windows) or `bash start.sh dev` (Mac and Linux).
 
+## Run with Docker
+
+From the project folder, build and start the production image:
+
+```bash
+docker build -t boardprep .
+docker run --rm -p 3000:3000 boardprep
+```
+
+The Docker build runs `setup.sh` and then builds the Next.js app. Local environment files are excluded from the build context.
+
 There is **one** environment file, `webapp/.env.local`. Copy `webapp/.env.example` and fill it in:
 
 | Keys | Used by | Secret? |

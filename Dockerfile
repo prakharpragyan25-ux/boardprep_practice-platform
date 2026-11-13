@@ -10,31 +10,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Install dependencies for webapp/ and database/ first (cached layer)
-
-COPY package.json ./
-COPY webapp/package*.json ./webapp/
-COPY database/package*.json ./database/
-
-RUN cd /app/webapp && npm install --no-audit --no-fund \
-	&& cd /app/database && npm install --no-audit --no-fund
-
-# Copy the rest of the monorepo
-
 COPY . .
 
- # Normalize shell script line endings and permissions
+# Normalize shell script line endings and permissions
 
-RUN sed -i 's/\r$//' /app/setup.sh /app/start.sh /app/db-setup.sh 2>/dev/null || true \
-	&& chmod +x /app/setup.sh /app/start.sh /app/db-setup.sh
+RUN sed -i 's/\r$//' /app/setup.sh /app/start.sh \
+	&& chmod +x /app/setup.sh /app/start.sh
 
-# Build the unified Next.js server in webapp/
+# Run the project setup, then build the unified Next.js server.
+
+RUN bash /app/setup.sh
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_OPTIONS="--max-old-space-size=2048"
 
-RUN cd /app/webapp && npm run build
+RUN npm --prefix /app/webapp run build
 
 EXPOSE 3000
 ENV PORT=3000
