@@ -2,7 +2,7 @@
 # ==================================================================================
 #  BoardPrep Database Setup (db-setup.sh)
 #  Runs the .mjs scripts in database/ in order: migrate.mjs -> policies.mjs -> seed.mjs
-#  If an "already exists" error occurs, it logs a notice and moves on to the next process.
+#  Reads DATABASE_URL strictly from the root directory .env file.
 # ==================================================================================
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -11,6 +11,15 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 if ! command -v node >/dev/null 2>&1; then
   echo "[db-setup] Error: Node.js is not installed. Install Node.js from https://nodejs.org and try again."
   exit 1
+fi
+
+# Load root directory .env if present
+if [ -f "$ROOT/.env" ]; then
+  sed -i.bak 's/\r$//' "$ROOT/.env" 2>/dev/null && rm -f "$ROOT/.env.bak"
+  set -a
+  # shellcheck disable=SC1091
+  . "$ROOT/.env"
+  set +a
 fi
 
 cd "$ROOT/database" || {
@@ -43,7 +52,7 @@ for script in "${SCRIPTS[@]}"; do
   if [ "$CODE" -eq 0 ]; then
     echo "[db-setup] $script completed."
   elif [ "$CODE" -eq 2 ]; then
-    echo "[db-setup] DATABASE_URL is not configured in webapp/.env.local. Stopping database setup."
+    echo "[db-setup] DATABASE_URL is not configured in root .env. Stopping database setup."
     exit 2
   elif echo "$OUTPUT" | grep -qi "already exists\|duplicate key"; then
     echo "[db-setup] Notice: 'already exists' encountered in $script. Moving on to the next process..."

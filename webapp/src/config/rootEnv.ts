@@ -28,8 +28,7 @@ export function parseEnvContent(content: string): Record<string, string> {
 }
 
 /**
- * If `webapp/.env.local` does not exist, loads environment variables from the
- * main (repository root) directory's `.env` (and `.env.local` if present).
+ * Loads environment variables strictly from the repository root directory's `.env` file.
  */
 export function ensureRootEnvLoaded(): void {
   if (loaded) return;
@@ -38,17 +37,10 @@ export function ensureRootEnvLoaded(): void {
   try {
     const cwd = process.cwd();
     const isInsideWebapp = path.basename(cwd) === "webapp";
-    const webappDir = isInsideWebapp ? cwd : path.join(cwd, "webapp");
     const rootDir = isInsideWebapp ? path.resolve(cwd, "..") : cwd;
 
-    const webappEnvLocal = path.join(webappDir, ".env.local");
-    if (fs.existsSync(webappEnvLocal)) {
-      return;
-    }
-
-    for (const fileName of [".env", ".env.local"]) {
-      const rootEnvPath = path.join(/*turbopackIgnore: true*/ rootDir, fileName);
-      if (!fs.existsSync(/*turbopackIgnore: true*/ rootEnvPath)) continue;
+    const rootEnvPath = path.join(/*turbopackIgnore: true*/ rootDir, ".env");
+    if (fs.existsSync(/*turbopackIgnore: true*/ rootEnvPath)) {
       const parsed = parseEnvContent(
         fs.readFileSync(/*turbopackIgnore: true*/ rootEnvPath, "utf8")
       );

@@ -31,7 +31,7 @@ HOW TO USE:
    C:\Users\ellor\OneDrive\Pictures\Documents\projects\school-practice-platform\
    (Allow it to replace existing files when prompted).
 
-2. (Optional) In your .env.local:
+2. (Optional) In your .env:
    You can specify your custom bucket name if different from default:
    REVISION_STORAGE_BUCKET=your-bucket-name
 

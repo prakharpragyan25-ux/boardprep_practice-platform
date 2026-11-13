@@ -34,9 +34,35 @@ if [ "$(node -p "process.versions.node.split('.')[0]")" -lt 20 ]; then
   exit 1
 fi
 
-# 3. Environment check: if webapp/.env.local is missing, Next.js loads main directory .env
-if [ ! -f "$ROOT/webapp/.env.local" ] && [ -f "$ROOT/.env" ]; then
-  echo "[BoardPrep] No webapp/.env.local found — using main directory .env."
+# 2. If node_modules are missing, run setup.sh first
+if [ ! -d "$ROOT/webapp/node_modules" ]; then
+  echo "[BoardPrep] webapp/node_modules not found. Running setup.sh..."
+  bash "$ROOT/setup.sh" || exit 1
+fi
+
+# 3. Environment check: strictly use root directory .env
+if [ ! -f "$ROOT/.env" ]; then
+  if [ -f "$ROOT/.env.example" ]; then
+    cp "$ROOT/.env.example" "$ROOT/.env"
+    echo "[BoardPrep] Warning: .env was missing. Created .env from .env.example — fill in your keys."
+  else
+    echo "[BoardPrep] Warning: .env is missing in the root directory."
+  fi
+fi
+
+if [ -f "$ROOT/.env" ]; then
+  sed -i.bak 's/\r$//' "$ROOT/.env" 2>/dev/null && rm -f "$ROOT/.env.bak"
+  echo "[BoardPrep] Using root directory .env."
+  set -a
+  # shellcheck disable=SC1091
+  . "$ROOT/.env"
+  set +a
+  if [ -z "${NEXT_PUBLIC_SUPABASE_URL:-}" ] && [ -n "${SUPABASE_URL:-}" ]; then
+    export NEXT_PUBLIC_SUPABASE_URL="$SUPABASE_URL"
+  fi
+  if [ -z "${SUPABASE_URL:-}" ] && [ -n "${NEXT_PUBLIC_SUPABASE_URL:-}" ]; then
+    export SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL"
+  fi
 fi
 
 # 4. Local demo shortcut (009 in the email box). Only on your own computer.

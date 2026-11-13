@@ -11,7 +11,7 @@ npm run typecheck
 Run from the repo root instead and the root scripts call into here:
 `npm run dev`, `npm run build`, `npm run typecheck`, `npm test`.
 
-Keys go in `webapp/.env.local` (copy `webapp/.env.example`). `NEXT_PUBLIC_*` values are
+Keys go in `.env` (copy `.env.example`). `NEXT_PUBLIC_*` values are
 public; every other key is server-only and must never be imported by a component.
 
 ## Where things are
