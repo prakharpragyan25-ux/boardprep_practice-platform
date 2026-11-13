@@ -9,12 +9,14 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- Storage policy allowing students and teachers to read revision cheat sheets from REVISION_SHEETS
+-- Storage policy allowing signed-in students and teachers to read revision cheat sheets.
+-- Anonymous access is intentionally excluded: these are private buckets and the app
+-- serves them through server-side signed URLs for authenticated users.
 DROP POLICY IF EXISTS "Allow read access for REVISION_SHEETS" ON storage.objects;
 CREATE POLICY "Allow read access for REVISION_SHEETS"
 ON storage.objects
 FOR SELECT
-TO authenticated, anon
+TO authenticated
 USING (bucket_id IN ('REVISION_SHEETS', 'revision_sheets', 'PYQS', 'revision', 'cheat-sheets'));
 
 -- Storage policy allowing teachers and admins to upload, update, and delete PDFs in REVISION_SHEETS

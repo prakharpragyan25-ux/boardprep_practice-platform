@@ -4,8 +4,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const mockServicePath = path.join(root, 'backend', 'src', 'services', 'mockService.ts');
-const supabaseAdminPath = path.join(root, 'backend', 'src', 'config', 'supabaseAdmin.ts');
+const mockServicePath = path.join(root, 'webapp', 'src', 'services', 'mockService.ts');
+const supabaseAdminPath = path.join(root, 'webapp', 'src', 'config', 'supabaseAdmin.ts');
 
 // 1. Ensure supabaseAdmin exports supabaseIsConfigured (aliasing backendSupabaseConfigured)
 if (fs.existsSync(supabaseAdminPath)) {
@@ -18,7 +18,7 @@ if (fs.existsSync(supabaseAdminPath)) {
 }
 
 // 1b. Ensure backend/src/lib/types.ts has chapterName, subjectName, totalMarks, questions
-const typesPath = path.join(root, "backend", "src", "lib", "types.ts");
+const typesPath = path.join(root, "webapp", "src", "lib", "types.ts");
 if (fs.existsSync(typesPath)) {
   let typesSrc = fs.readFileSync(typesPath, "utf8");
   let modified = false;
@@ -42,8 +42,8 @@ if (fs.existsSync(typesPath)) {
   }
 }
 
-// 1c. Ensure frontend/src/lib/types.ts has teacher role, section, subject, chapterName, subjectName, totalMarks, questions
-const feTypesPath = path.join(root, "frontend", "src", "lib", "types.ts");
+// 1c. Ensure webapp/src/lib/types.ts has teacher role, section, subject, chapterName, subjectName, totalMarks, questions
+const feTypesPath = path.join(root, "webapp", "src", "lib", "types.ts");
 if (fs.existsSync(feTypesPath)) {
   let typesSrc = fs.readFileSync(feTypesPath, "utf8");
   let modified = false;
@@ -71,7 +71,7 @@ if (fs.existsSync(feTypesPath)) {
   }
   if (modified) {
     fs.writeFileSync(feTypesPath, typesSrc, "utf8");
-    console.log("[type-fix] Updated frontend/src/lib/types.ts with extended properties.");
+    console.log("[type-fix] Updated webapp/src/lib/types.ts with extended properties.");
   }
 }
 

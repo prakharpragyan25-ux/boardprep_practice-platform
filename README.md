@@ -18,7 +18,7 @@ After the first run, open the two `.env.local` files it created and fill in your
 
 | File | What goes in it | Secret? |
 |---|---|---|
-| `frontend/.env.local` | the Supabase address and public key | no, it is public |
+| `webapp/.env.local` | the Supabase address and public key | no, it is public |
 | `backend/.env.local` | the Supabase service key, the Gemini key, the admin key, the database address | **yes, never share it** |
 
 Without keys the site still opens, but sign-in says it is not connected.
@@ -26,7 +26,7 @@ Without keys the site still opens, but sign-in says it is not connected.
 ## How it fits together
 
 ```
- Browser ──►  frontend/   the website: pages, design, animations     http://localhost:3000
+ Browser ──►  webapp/   the website: pages, design, animations     http://localhost:3000
                  │  forwards every /api call
                  ▼
               backend/    the API server: doubts, AI tutor, papers,  http://localhost:4000
@@ -42,7 +42,7 @@ The browser only ever talks to the website. The website passes `/api` calls on t
 
 | Folder | What it is |
 |---|---|
-| `frontend/` | The website. Next.js, React, TypeScript, plain CSS. `src/app` pages, `src/components` pieces, `src/lib` helpers, `src/styles` design. |
+| `webapp/` | The website. Next.js, React, TypeScript, plain CSS. `src/app` pages, `src/components` pieces, `src/lib` helpers, `src/styles` design. |
 | `backend/` | The API server. Next.js with API routes only. `src/app/api` routes, `src/functions` request handlers, `src/services` the real work, `src/config` keys and the Supabase connection. |
 | `database/` | SQL migrations for Supabase and the script that runs them (`npm run migrate`). |
 | `docs/` | Product, architecture, security, API and contributing notes. |
@@ -91,8 +91,8 @@ More in [docs/security.md](docs/security.md).
 bash start.sh dev   # macOS/Linux: developer mode (start.bat dev on Windows)
 bash student.sh     # macOS/Linux: open the student sign-in page
 bash teacher.sh     # macOS/Linux: open the teacher sign-in page
-npm run dev         # inside frontend/ or backend/: developer mode (the backend uses port 4000)
-npm run typecheck   # inside frontend/ or backend/: check the TypeScript
+npm run dev         # inside webapp/ or backend/: developer mode (the backend uses port 4000)
+npm run typecheck   # inside webapp/ or backend/: check the TypeScript
 npm test            # inside backend/: tests for the admin key
 npm run migrate     # inside database/: run the SQL migrations on Supabase
 ```

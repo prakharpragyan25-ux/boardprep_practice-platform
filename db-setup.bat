@@ -14,13 +14,13 @@ where node >nul 2>nul
 if errorlevel 1 (
   echo [db-setup] Error: Node.js is not installed.
   echo Install the LTS version from https://nodejs.org and run this file again.
-  pause
+  if not defined BOARDPREP_NO_PAUSE pause
   exit /b 1
 )
 
 if not exist "%~dp0database\package.json" (
   echo [db-setup] Error: Could not find the database folder.
-  pause
+  if not defined BOARDPREP_NO_PAUSE pause
   exit /b 1
 )
 
@@ -32,7 +32,7 @@ if not exist "node_modules" (
   if errorlevel 1 (
     echo [db-setup] Error: Database package installation failed.
     popd
-    pause
+    if not defined BOARDPREP_NO_PAUSE pause
     exit /b 1
   )
 )
@@ -51,10 +51,10 @@ for %%S in (migrate.mjs policies.mjs seed.mjs) do (
   if "!EXIT_CODE!"=="0" (
     echo [db-setup] %%S completed.
   ) else if "!EXIT_CODE!"=="2" (
-    echo [db-setup] DATABASE_URL is not set in .env or backend\.env.local. Skipping remaining steps.
+    echo [db-setup] DATABASE_URL is not set in .env or webapp\.env.local. Skipping remaining steps.
     if exist "!TMP_LOG!" del /q "!TMP_LOG!" >nul 2>nul
     popd
-    pause
+    if not defined BOARDPREP_NO_PAUSE pause
     exit /b 2
   ) else (
     findstr /I /C:"already exists" /C:"duplicate key" "!TMP_LOG!" >nul 2>nul

@@ -313,24 +313,18 @@ BEGIN
 
     PERFORM set_config('boardprep.syncing_auth', 'true', true);
 
-    v_role := COALESCE(NEW.raw_user_meta_data->>'role', 'student');
-    IF v_role NOT IN ('student', 'teacher', 'admin') THEN
-        v_role := 'student';
-    END IF;
+    -- Never trust raw_user_meta_data for privileges: every self-service signup
+    -- (email OTP) starts as a student. Teachers/admins are promoted by an admin
+    -- through an authenticated backend route that updates public.profiles.
+    v_role := 'student';
 
-    IF v_role = 'teacher' THEN
-        v_section := NULL;
-        v_subject := COALESCE(NULLIF(BTRIM(NEW.raw_user_meta_data->>'subject'), ''), 'Mathematics');
-        v_class_level := NULL;
-    ELSE
-        v_section := COALESCE(NULLIF(BTRIM(NEW.raw_user_meta_data->>'section'), ''), 'A');
-        v_subject := NULL;
-        v_class_level := CASE
-            WHEN (NEW.raw_user_meta_data->>'class_level') IN ('10', '12')
-            THEN (NEW.raw_user_meta_data->>'class_level')::INTEGER
-            ELSE 10
-        END;
-    END IF;
+    v_section := COALESCE(NULLIF(BTRIM(NEW.raw_user_meta_data->>'section'), ''), 'A');
+    v_subject := NULL;
+    v_class_level := CASE
+        WHEN (NEW.raw_user_meta_data->>'class_level') IN ('10', '12')
+        THEN (NEW.raw_user_meta_data->>'class_level')::INTEGER
+        ELSE 10
+    END;
 
     -- Check if a profile row already exists for this email
     SELECT id INTO v_existing_profile_id
