@@ -3,8 +3,11 @@ import { getCached, invalidateClientCache, swrFetch } from "./clientCache";
 import { supabase } from "./supabase";
 
 let cachedToken: { token: string | null; expiresAt: number; userId: string | null } | null = null;
+<<<<<<< HEAD:webapp/src/lib/apiAuth.ts
 let inFlightTokenPromise: Promise<string | null> | null = null;
 let authListenerAttached = false;
+=======
+>>>>>>> main:frontend/src/lib/apiAuth.ts
 const TOKEN_CACHE_TTL_MS = 60 * 1000; // 60 seconds in-memory token cache
 
 function ensureAuthListener() {
@@ -52,6 +55,7 @@ export async function getAccessToken(): Promise<string | null> {
 
   inFlightTokenPromise = (async () => {
     try {
+<<<<<<< HEAD:webapp/src/lib/apiAuth.ts
       // If connected to live Supabase, try getting the real JWT first
       if (authIsLive) {
         try {
@@ -71,6 +75,20 @@ export async function getAccessToken(): Promise<string | null> {
         } catch {
           // Fall through to role fallback
         }
+=======
+      const result = await Promise.race([
+        supabase().auth.getSession(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+      ]);
+      const liveToken = result?.data.session?.access_token ?? null;
+      if (liveToken) {
+        cachedToken = {
+          token: liveToken,
+          expiresAt: now + TOKEN_CACHE_TTL_MS,
+          userId: result?.data.session?.user?.id ?? activeUserId,
+        };
+        return liveToken;
+>>>>>>> main:frontend/src/lib/apiAuth.ts
       }
 
       const fallbackToken =

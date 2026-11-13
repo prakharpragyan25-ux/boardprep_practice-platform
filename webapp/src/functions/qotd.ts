@@ -11,7 +11,11 @@ import {
   updateQotd,
   type QotdInput,
 } from "../services/qotdService";
+<<<<<<< HEAD:webapp/src/functions/qotd.ts
 import { asObject, authenticate, fail, ok, okPrivateRead, okPublicRead, toResponse, type BackendRequest, type BackendResponse } from "./http";
+=======
+import { asObject, authenticate, fail, ok, toResponse, type BackendRequest, type BackendResponse } from "./http";
+>>>>>>> main:backend/src/functions/qotd.ts
 
 export async function handleQotd(req: BackendRequest): Promise<BackendResponse> {
   try {

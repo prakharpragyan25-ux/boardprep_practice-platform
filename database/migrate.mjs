@@ -16,9 +16,5 @@ await runSqlFiles({
     'sync_profiles_to_auth_users.sql',
     'revision_sheets.sql',
     'announcements_and_qotd.sql',
-    'harden_new_user_role.sql',
-    'harden_profile_rls.sql',
-    'harden_storage_policies.sql',
-    'performance_indexes.sql',
   ],
 });
