@@ -1,6 +1,6 @@
 # BoardPrep: Security
 
-Stack: Next.js website (`frontend/`), a small Next.js API server (`backend/`), and Supabase (Auth, Postgres, Storage).
+Stack: one Next.js app (`webapp/`: pages plus API route handlers) and Supabase (Auth, Postgres, Storage).
 
 **Rule:** never trust the frontend. The database and backend enforce security; the frontend only makes it pleasant.
 
@@ -12,14 +12,14 @@ Stack: Next.js website (`frontend/`), a small Next.js API server (`backend/`), a
    - Students: no access at all to `question_answers` (answer keys).
 3. Store the role in `profiles`, changed only by an admin. Never trust role data from user-editable metadata.
 4. Score tests on the server so answer keys never reach the browser.
-5. Keep keys in `.env.local` files: public keys in `frontend/.env.local`, secrets in `backend/.env.local`. Commit only the `.env.example` files.
+5. Keep keys in `webapp/.env.local`. Only `NEXT_PUBLIC_*` values reach the browser; everything else is read by server code alone. Commit only `webapp/.env.example`.
 6. Use only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in frontend code.
 7. Use Next.js middleware to redirect signed-out users to `/login`. This is for a smooth experience, not protection.
 8. Write RLS tests: prove a student cannot read other students' data or any answer key.
 
 ## Do not
 
-1. Never put the `service_role` key in `frontend/` or in any file that is committed. It lives only in `backend/.env.local`.
+1. Never put the `service_role` key in a client component or in any file that is committed. It lives only in `webapp/.env.local` and is read only by `webapp/src/config/supabaseAdmin.ts`.
 2. Never hardcode keys or URLs in components.
 3. Never filter sensitive data in React. Let RLS return only what the user may see.
 4. Never write custom OTP or password logic.
@@ -33,6 +33,12 @@ BoardPrep stores emails of students, who may be under 18. Before real students s
 - Publish a Privacy Policy and Terms of Service.
 - Collect only what is needed (email, name, class).
 - Get school or parent consent as the law requires.
+
+## Deployment checks
+
+- **Turn off public sign-ups in Supabase Auth** (Authentication → Providers → Email → disable "Allow new users to sign up"). `can_sign_in` is checked by the sign-in screen, but it cannot stop someone creating an account directly through Supabase Auth. Accounts must come from the school list only.
+- **Never set `BOARDPREP_DEMO_LOGIN=1` on a public server.** It is a local demo flag; `start.sh` / `start.bat` set it for local runs and print a warning. Without it, the build rejects `009` and `Bearer admin`.
+- **Run `npm run migrate` after pulling.** It applies the column grants that hide QOTD answer keys and `daily_questions.sample_answer` from browser roles.
 
 ## Tool tips for the team
 

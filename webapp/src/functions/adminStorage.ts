@@ -738,9 +738,21 @@ export async function deleteStorageItemOrPurge(input: {
     if (!storagePath) {
       throw new HttpError(400, "Storage path is required to delete an orphaned file.");
     }
+    // Only delete a file the audit actually classified as orphaned. The old code trusted
+    // a caller-supplied bucket + path, so a stolen admin session could erase any object.
+    const audit = await getStorageAuditData();
+    const orphan = audit.orphanedFiles.find(
+      (f) => f.bucket === bucket && f.path === storagePath
+    );
+    if (!orphan) {
+      throw new HttpError(
+        404,
+        "That file is not in the orphan list. Refresh the storage audit and try again."
+      );
+    }
     if (backendSupabaseConfigured) {
       const db = getSupabaseAdmin();
-      await db.storage.from(bucket).remove([storagePath]);
+      await db.storage.from(orphan.bucket).remove([orphan.path]);
     }
     return { ok: true, message: "Orphaned storage file deleted." };
   }

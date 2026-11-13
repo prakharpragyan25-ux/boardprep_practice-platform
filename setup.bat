@@ -28,30 +28,19 @@ if %NODEMAJOR% LSS 20 (
     exit /b 1
 )
 
-rem ---- 2. Resolve environment file: if webapp\.env.local does not exist, Next.js uses main directory .env
-if exist "%ROOT%frontend\.env.local" (
-    if not exist "%ROOT%webapp\.env.local" (
-        move /y "%ROOT%frontend\.env.local" "%ROOT%webapp\.env.local" >nul
-        echo [setup] Migrated frontend\.env.local to webapp\.env.local.
+rem ---- 2. Resolve environment file: webapp\.env.local is the one place keys live.
+if not exist "%ROOT%webapp\.env.local" (
+    if exist "%ROOT%webapp\.env.example" (
+        copy /y "%ROOT%webapp\.env.example" "%ROOT%webapp\.env.local" >nul
+        echo [setup] Created webapp\.env.local from webapp\.env.example. Fill in your keys.
     )
 )
 
 if exist "%ROOT%webapp\.env.local" (
     echo [setup] Using webapp\.env.local.
-    goto envdone
+) else (
+    echo [setup] Warning: webapp\.env.local is missing. Sign-in and API calls will fail.
 )
-
-if exist "%ROOT%.env" (
-    echo [setup] No webapp\.env.local found - Next.js will use main directory .env.
-    goto envdone
-)
-
-if exist "%ROOT%.env.example" (
-    copy /y "%ROOT%.env.example" "%ROOT%.env" >nul
-    echo [setup] Created .env in main directory from .env.example.
-)
-
-:envdone
 
 rem ---- 3. Download node_modules for webapp and database
 echo [setup] Downloading node_modules for webapp\...

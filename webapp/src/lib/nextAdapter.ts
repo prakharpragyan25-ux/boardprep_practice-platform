@@ -77,7 +77,11 @@ export const toNextResponse = (r: BackendResponse, req?: Request) => {
     "Cache-Control": cacheControl,
     Vary: isSharedPublicRoute ? "Accept-Encoding" : "Authorization, Cookie",
     "X-Server-Cache": isRead ? "SWR-ACTIVE" : "BYPASS",
-    "X-Server-Cache-Hits": String(serverCache.stats().hits),
+    // Internal cache metrics are useful while developing, but they leak hit/miss
+    // behaviour to clients in production.
+    ...(process.env.NODE_ENV !== "production"
+      ? { "X-Server-Cache-Hits": String(serverCache.stats().hits) }
+      : {}),
   };
 
   if (isSuccess && isRead && cacheControl !== "no-store") {

@@ -1,6 +1,6 @@
 # GSAP report
 
-GSAP **3.15.0** is already installed in `frontend/` (with `@gsap/react` 2.1.2). The `ScrollTrigger` plugin ships inside the same `gsap` package, so nothing new was downloaded for this work.
+GSAP **3.15.0** is already installed in `webapp/` (with `@gsap/react` 2.1.2). The `ScrollTrigger` plugin ships inside the same `gsap` package, so nothing new was downloaded for this work.
 
 GSAP now runs in **20 places**. The speed lines behind the question ribbon (old #8) were removed on request. Every effect is skipped when the student asks for reduced motion, and the hover effects only run on devices that can hover, so phones are not affected.
 

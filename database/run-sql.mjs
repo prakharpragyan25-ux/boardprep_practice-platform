@@ -176,13 +176,6 @@ async function connectWithPoolerFallback(rawUrl, label) {
 }
 
 export async function runSqlFiles({ label, folder, files }) {
-  // Also run the TypeScript auto-fixer whenever migrate.mjs runs via db-setup.bat
-  try {
-    await import('./fix-types.mjs');
-  } catch {
-    // ignore if fix-types.mjs is not present
-  }
-
   const url = process.env.DATABASE_URL?.trim();
   if (!url) {
     console.warn(`[${label}] DATABASE_URL is not set in .env or webapp/.env.local. Skipping.`);

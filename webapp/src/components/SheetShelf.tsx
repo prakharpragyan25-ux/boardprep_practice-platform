@@ -362,11 +362,14 @@ export default function SheetShelf({
 
             <div className="rev-head-actions">
               <a
-                href={`/api/revision/pdf?chapter=${encodeURIComponent(
-                  currentSheet.chapterSlug
-                )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
-                  currentSheet.subjectSlug
-                )}${currentSheet.isCustom ? `&id=${encodeURIComponent(currentSheet.id)}` : ""}`}
+                href={
+                  pdfSignedUrl ||
+                  `/api/revision/pdf?chapter=${encodeURIComponent(
+                    currentSheet.chapterSlug
+                  )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
+                    currentSheet.subjectSlug
+                  )}${currentSheet.isCustom ? `&id=${encodeURIComponent(currentSheet.id)}` : ""}`
+                }
                 onClick={handleOpenPdf}
                 target="_blank"
                 rel="noopener noreferrer"

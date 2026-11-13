@@ -106,7 +106,7 @@ export async function requireTeacherOrAdmin(
     return { userId: "admin", role: "admin" };
   }
   const token = bearerToken(req.headers["authorization"]);
-  if (isDevShortcutAllowed()) {
+  if (isDevShortcutAllowed() && token) {
     if (
       token === "admin" ||
       token === "009" ||
@@ -124,20 +124,11 @@ export async function requireTeacherOrAdmin(
     if (user.role === "teacher" || user.role === "admin") {
       return { userId: user.userId, role: user.role };
     }
-    if (
-      process.env.NODE_ENV !== "production" ||
-      process.env.NEXT_PUBLIC_DEV_LOGIN === "1"
-    ) {
-      return { userId: user.userId, role: "admin" };
-    }
     throw new HttpError(403, "Teacher or Admin access is required.");
   }
-  if (
-    !backendSupabaseConfigured ||
-    process.env.NODE_ENV !== "production" ||
-    process.env.NEXT_PUBLIC_DEV_LOGIN === "1"
-  ) {
-    return { userId: "admin", role: "admin" };
+  // Fail closed: a missing service-role key must not turn every caller into staff.
+  if (!backendSupabaseConfigured) {
+    throw new HttpError(503, "Backend database is not configured.");
   }
   throw new HttpError(403, "Teacher or Admin access is required.");
 }

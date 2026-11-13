@@ -757,28 +757,10 @@ export class RevisionService {
       try {
         const db = getSupabaseAdmin();
 
-        // If pdfUrl is a direct Supabase Storage URL, parse the bucket and path.
-        // Only buckets this server actually owns may be signed.
-        const supabaseUrlMatch = pdfUrl.match(/\/storage\/v1\/object\/(?:public|sign)\/([^/]+)\/(.+?)(?:\?.*)?$/);
-        if (supabaseUrlMatch) {
-          const bucket = decodeURIComponent(supabaseUrlMatch[1]);
-          const storagePath = safePdfPath(decodeURIComponent(supabaseUrlMatch[2]));
-          if (storagePath && getCandidateBuckets().includes(bucket)) {
-            try {
-              const { data: signed, error: signErr } = await db.storage.from(bucket).createSignedUrl(storagePath, 3600);
-              if (!signErr && signed?.signedUrl) {
-                return {
-                  title,
-                  signedUrl: signed.signedUrl,
-                  url: signed.signedUrl,
-                  bucket,
-                  storagePath,
-                  source: "supabase-signed",
-                };
-              }
-            } catch {}
-          }
-        }
+        // Never sign a path supplied by the browser. Callers used to send an arbitrary
+        // Supabase Storage URL here and receive a 1-hour signed link for any PDF in an
+        // allow-listed bucket. Bucket + path are now resolved below from the database
+        // (public.revision_sheets) or from server-side candidate paths only.
 
         const candidatePaths = getCandidatePaths(
           chapterSlug || localMatch?.chapterSlug || "",

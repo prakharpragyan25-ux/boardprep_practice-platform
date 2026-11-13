@@ -5,6 +5,8 @@
 **Branch with fixes:** `critical-vulnerabilites-fix` (critical + high) and `medium-low-vulnerabilities-fix` (medium/low)
 **Scope:** backend API (`backend/`), frontend (`frontend/`), database migrations/policies (`database/`), service worker and client caching.
 
+> **Note (paths):** this audit was written before the two apps were merged. Every `backend/src/…` and `frontend/src/…` path below now lives at the same relative path under `webapp/src/…`; `backend/.env.local` and `frontend/.env.local` are now the single `webapp/.env.local`. The findings and fixes are otherwise unchanged.
+
 > **Out of scope by request:** the demo/admin `009` login (`NEXT_PUBLIC_DEV_LOGIN` / the `009`, `admin`, `teacher` shortcut tokens) is intentional for testing and was **not changed**. Everything below is reported as-is; findings marked ✅ are fixed (critical/high on `critical-vulnerabilites-fix`, medium/low on `medium-low-vulnerabilities-fix`).
 
 ---

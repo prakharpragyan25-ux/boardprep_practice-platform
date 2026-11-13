@@ -51,7 +51,7 @@ for %%S in (migrate.mjs policies.mjs seed.mjs) do (
   if "!EXIT_CODE!"=="0" (
     echo [db-setup] %%S completed.
   ) else if "!EXIT_CODE!"=="2" (
-    echo [db-setup] DATABASE_URL is not set in .env or webapp\.env.local. Skipping remaining steps.
+    echo [db-setup] DATABASE_URL is not set in webapp\.env.local. Skipping remaining steps.
     if exist "!TMP_LOG!" del /q "!TMP_LOG!" >nul 2>nul
     popd
     if not defined BOARDPREP_NO_PAUSE pause

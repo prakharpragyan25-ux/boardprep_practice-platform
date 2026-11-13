@@ -66,12 +66,41 @@ const memoryCache = new Map<string, ClientCacheEntry>();
 const inFlightRequests = new Map<string, Promise<any>>();
 const lastRevalidateAttempt = new Map<string, number>();
 
+/*
+ * Private data and short-lived credentials stay in memory only. This cache used to write
+ * every entry to localStorage for 30 minutes, so private results, doubts, admin lists and
+ * signed URLs survived reloads (and were readable by any script on the origin). Public
+ * school content (announcements, papers, revision lists) still persists.
+ */
+const MEMORY_ONLY_PREFIXES = [
+  "auth:",
+  "admin:",
+  "profile:",
+  "profile:user:",
+  "results:",
+  "attempt:",
+  "attempts:",
+  "doubts:",
+  "tutor:",
+  "pyqs:signed:",
+  "revision:signed:",
+  "revision:pdf:",
+];
+
+function logicalKey(scoped: string): string {
+  const i = scoped.indexOf(":");
+  return i === -1 ? scoped : scoped.slice(i + 1);
+}
+
+const isMemoryOnly = (scoped: string) =>
+  MEMORY_ONLY_PREFIXES.some((p) => logicalKey(scoped).startsWith(p));
+
 function isBrowser(): boolean {
   return typeof window !== "undefined";
 }
 
 function readFromStorage<T>(key: string): ClientCacheEntry<T> | null {
-  if (!isBrowser()) return null;
+  if (!isBrowser() || isMemoryOnly(key)) return null;
   try {
     const raw = localStorage.getItem(STORAGE_PREFIX + key);
     if (!raw) return null;
@@ -86,7 +115,7 @@ function readFromStorage<T>(key: string): ClientCacheEntry<T> | null {
 }
 
 function writeToStorage<T>(key: string, entry: ClientCacheEntry<T>) {
-  if (!isBrowser()) return;
+  if (!isBrowser() || isMemoryOnly(key)) return;
   try {
     localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(entry));
   } catch {

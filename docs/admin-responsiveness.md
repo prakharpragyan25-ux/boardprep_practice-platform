@@ -21,7 +21,7 @@ restack the controls. The module navigation was also kept in a tight two-column
 row at the narrowest width, which forced text to wrap inside small chips.
 
 **Fix:**
-- Moved the layout-only inline styles into classes in `frontend/src/styles/admin.css`
+- Moved the layout-only inline styles into classes in `webapp/src/styles/admin.css`
   so media queries can take effect.
 - At **360px and below**, the module nav becomes a single column with 46px tall,
   left-aligned rows instead of a cramped two-column grid.
@@ -40,7 +40,7 @@ other on phones.
 spacing. The full labels (`Student View`, `Admin Panel`) were too wide for a
 320px topbar.
 
-**Fix** (in `frontend/src/styles/teacher.css`):
+**Fix** (in `webapp/src/styles/teacher.css`):
 - The switcher now stays on one row (`flex-wrap: nowrap`) with tighter gaps.
 - Button padding, font size, and height step down at 640px and 480px.
 - Below 480px the long label text is hidden, leaving short `Student →` and
@@ -89,7 +89,7 @@ it. The browser fell back to its default gray button face.
 **Cause:** No custom scrollbar rules existed, so the browser used its default
 gray scrollbar.
 
-**Fix** (in `frontend/src/styles/globals.css`):
+**Fix** (in `webapp/src/styles/globals.css`):
 - Applied a thin orange thumb with a soft track to `html` and to all scrollable
   elements.
 - Added `::-webkit-scrollbar` rules for WebKit/Blink with the same colours.
@@ -117,14 +117,14 @@ chips depending on available width, leaving an awkward cluster.
 
 | File | Purpose |
 | --- | --- |
-| `frontend/src/styles/admin.css` | Admin-only responsive layout, themed secondary buttons, class chips, module nav |
-| `frontend/src/styles/teacher.css` | Shared topbar switcher sizing, themed pill buttons, mobile containment |
-| `frontend/src/styles/globals.css` | Global orange scrollbars, overflow clipping |
-| `frontend/src/components/admin/AdminShell.tsx` | Left-aligned long admin titles |
-| `frontend/src/app/admin/users/page.tsx` | Class filter modifier and mobile-friendly controls |
-| `frontend/src/app/admin/storage/page.tsx` | Class filter modifier and mobile-friendly controls |
-| `frontend/src/components/AdminDoubts.tsx` | Class filter modifier and mobile-friendly controls |
-| `frontend/src/app/admin/curriculum/page.tsx` | Secondary button usage covered by the new theme styles |
+| `webapp/src/styles/admin.css` | Admin-only responsive layout, themed secondary buttons, class chips, module nav |
+| `webapp/src/styles/teacher.css` | Shared topbar switcher sizing, themed pill buttons, mobile containment |
+| `webapp/src/styles/globals.css` | Global orange scrollbars, overflow clipping |
+| `webapp/src/components/admin/AdminShell.tsx` | Left-aligned long admin titles |
+| `webapp/src/app/admin/users/page.tsx` | Class filter modifier and mobile-friendly controls |
+| `webapp/src/app/admin/storage/page.tsx` | Class filter modifier and mobile-friendly controls |
+| `webapp/src/components/AdminDoubts.tsx` | Class filter modifier and mobile-friendly controls |
+| `webapp/src/app/admin/curriculum/page.tsx` | Secondary button usage covered by the new theme styles |
 
 ## Verification checklist
 

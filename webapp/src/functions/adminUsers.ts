@@ -54,6 +54,7 @@ export async function requireAdminAccess(
   }
   const token = bearerToken(req.headers["authorization"]);
   if (
+    token &&
     isDevShortcutAllowed() &&
     (token === "admin" ||
       token === "009" ||
@@ -63,34 +64,15 @@ export async function requireAdminAccess(
     return { userId: "admin", role: "admin" };
   }
   if (token && backendSupabaseConfigured) {
-    try {
-      const user = await verifyStudentToken(token);
-      if (user.role === "admin") {
-        return { userId: user.userId, role: "admin" };
-      }
-      if (
-        process.env.NODE_ENV !== "production" ||
-        process.env.NEXT_PUBLIC_DEV_LOGIN === "1"
-      ) {
-        return { userId: user.userId, role: "admin" };
-      }
-      throw new HttpError(403, "Admin access is required.");
-    } catch (err) {
-      if (err instanceof HttpError && err.status === 403) throw err;
-      if (
-        process.env.NODE_ENV === "production" &&
-        process.env.NEXT_PUBLIC_DEV_LOGIN !== "1"
-      ) {
-        throw err;
-      }
+    const user = await verifyStudentToken(token);
+    if (user.role === "admin") {
+      return { userId: user.userId, role: "admin" };
     }
+    throw new HttpError(403, "Admin access is required.");
   }
-  if (
-    !backendSupabaseConfigured ||
-    process.env.NODE_ENV !== "production" ||
-    process.env.NEXT_PUBLIC_DEV_LOGIN === "1"
-  ) {
-    return { userId: "admin", role: "admin" };
+  // Fail closed: an unconfigured backend is a deployment error, not a free admin pass.
+  if (!backendSupabaseConfigured) {
+    throw new HttpError(503, "Backend database is not configured.");
   }
   throw new HttpError(401, "Sign in with an admin account or admin key.");
 }

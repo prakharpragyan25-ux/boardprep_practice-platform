@@ -33,8 +33,9 @@ export type QotdEvaluationResult = {
   isCorrect: boolean;
   accuracyPercent: number;
   feedback: string;
-  correctAnswer: string;
-  explanation: string | null;
+  /** Only sent after a real attempt; an empty submission must not reveal the key. */
+  correctAnswer?: string;
+  explanation?: string | null;
 };
 
 const QOTD_COLUMNS = "id, question_text, options, correct_answer, explanation, subject, class_level, scheduled_date, scheduled_time, teacher_id, is_active, created_at, updated_at";
@@ -262,12 +263,12 @@ export async function evaluateQotdAnswer(
 
   const trimmedAnswer = (studentAnswer || "").trim();
   if (!trimmedAnswer) {
+    // Do not include correctAnswer / explanation here: submitting an empty answer
+    // used to hand out the answer key without an attempt.
     return {
       isCorrect: false,
       accuracyPercent: 0,
       feedback: "Please provide an answer before submitting.",
-      correctAnswer: question.correct_answer,
-      explanation: question.explanation,
     };
   }
 

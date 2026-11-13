@@ -2,6 +2,7 @@ import { hasAdminSession } from "../config/adminKey";
 import {
   bearerToken,
   HttpError,
+  isDevShortcutAllowed,
   supabaseIsConfigured,
   verifyStudentToken,
 } from "../config/supabaseAdmin";
@@ -37,6 +38,17 @@ async function requireTeacherOrAdmin(req: BackendRequest): Promise<{ userId: str
     return { userId: "admin-key" };
   }
   const token = bearerToken(req.headers["authorization"]);
+  if (
+    token &&
+    isDevShortcutAllowed() &&
+    (token === "admin" ||
+      token === "009" ||
+      token === "dev-admin-009" ||
+      token === "admin-key" ||
+      token === "teacher")
+  ) {
+    return { userId: token === "teacher" ? "teacher" : "admin" };
+  }
   if (token && supabaseIsConfigured) {
     const user = await verifyStudentToken(token);
     if (user.role !== "teacher" && user.role !== "admin") {
@@ -44,8 +56,9 @@ async function requireTeacherOrAdmin(req: BackendRequest): Promise<{ userId: str
     }
     return { userId: user.userId };
   }
-  if (!supabaseIsConfigured || process.env.NODE_ENV !== "production") {
-    return { userId: "local-teacher" };
+  // Fail closed: a missing service-role key must not hand out teacher rights.
+  if (!supabaseIsConfigured) {
+    throw new HttpError(503, "Backend database is not configured.");
   }
   throw new HttpError(401, "Sign in as a teacher or admin to upload mock tests.");
 }
@@ -57,13 +70,14 @@ async function resolveStudentOrDemoUser(req: BackendRequest): Promise<{ userId: 
       const user = await verifyStudentToken(token);
       return { userId: user.userId };
     } catch (err) {
-      if (process.env.NODE_ENV === "production") {
-        throw err;
-      }
+      if (!isDevShortcutAllowed()) throw err;
     }
   }
-  if (!supabaseIsConfigured || process.env.NODE_ENV !== "production") {
+  if (isDevShortcutAllowed()) {
     return { userId: "local-student" };
+  }
+  if (!supabaseIsConfigured) {
+    throw new HttpError(503, "Backend database is not configured.");
   }
   const user = await authenticate(req);
   return { userId: user.userId };

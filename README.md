@@ -12,44 +12,53 @@ A board exam practice app for Class 10 and Class 12 students. Students practise 
 
 If macOS refuses to open it the first time, run `chmod +x *.sh *.command` in the project folder, then try again.
 
-The first run installs every package, creates the two key files if they are missing, builds the site and opens it in your browser. Later runs only install what changed. Add `dev` for developer mode, which reloads on every save: `start.bat dev` (Windows) or `bash start.sh dev` (Mac and Linux).
+The first run installs every package, creates `webapp/.env.local` if it is missing, builds the site and opens it in your browser. Later runs only install what changed. Add `dev` for developer mode, which reloads on every save: `start.bat dev` (Windows) or `bash start.sh dev` (Mac and Linux).
 
-After the first run, open the two `.env.local` files it created and fill in your keys (each file explains its own keys):
+There is **one** environment file, `webapp/.env.local`. Copy `webapp/.env.example` and fill it in:
 
-| File | What goes in it | Secret? |
+| Keys | Used by | Secret? |
 |---|---|---|
-| `webapp/.env.local` | the Supabase address and public key | no, it is public |
-| `backend/.env.local` | the Supabase service key, the Gemini key, the admin key, the database address | **yes, never share it** |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | no, they are public |
+| `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `ADMIN_ACCESS_KEY`, `DATABASE_URL` | server only | **yes, never share them** |
 
 Without keys the site still opens, but sign-in says it is not connected.
 
 ## How it fits together
 
+One Next.js app serves both the pages and the API:
+
 ```
- Browser ──►  webapp/   the website: pages, design, animations     http://localhost:3000
-                 │  forwards every /api call
-                 ▼
-              backend/    the API server: doubts, AI tutor, papers,  http://localhost:4000
-                 │        admin key (its own small Next.js app)
+ Browser ──►  webapp/  ──►  src/app/**/page.tsx    the pages students see
+                 │
+                 ├──────►  src/app/api/**/route.ts  the API (/api/doubts, /api/tutor, …)
+                 │             │
+                 │             ▼
+                 │         src/functions/ → src/services/ → src/config/supabaseAdmin.ts
                  ▼
               Supabase    database, email sign-in, file storage
               (database/ holds the SQL that builds it)
 ```
 
-The browser only ever talks to the website. The website passes `/api` calls on to the backend, so there is nothing to configure in the browser and the secret keys never leave the server.
+Next.js runs the pages and the API routes on the same server, on the same port, so there is no proxy and no second app. Secret keys are readable only by code in `api/`, `functions/`, `services/` and `config/` — that code never gets sent to the browser. The browser only ever receives the `NEXT_PUBLIC_*` keys.
 
 ## Folders
 
 | Folder | What it is |
 |---|---|
-| `webapp/` | The website. Next.js, React, TypeScript, plain CSS. `src/app` pages, `src/components` pieces, `src/lib` helpers, `src/styles` design. |
-| `backend/` | The API server. Next.js with API routes only. `src/app/api` routes, `src/functions` request handlers, `src/services` the real work, `src/config` keys and the Supabase connection. |
+| `webapp/` | The whole app. Next.js, React, TypeScript, plain CSS. |
+| `webapp/src/app/` | Routes: `**/page.tsx` is a screen, `**/route.ts` is an API endpoint. |
+| `webapp/src/components/` | The pieces (cards, folders, chat, forms). |
+| `webapp/src/functions/` | API request handlers: read the request, check the user, call a service. |
+| `webapp/src/services/` | The real work: doubts, AI tutor, papers, mocks, the syllabus matcher. |
+| `webapp/src/config/` | Server-only keys and the Supabase admin connection. |
+| `webapp/src/lib/` | Shared helpers: browser Supabase client, scoring, GSAP effects. |
+| `webapp/src/styles/` | The design. `tokens.css` holds every colour. |
 | `database/` | SQL migrations for Supabase and the script that runs them (`npm run migrate`). |
 | `docs/` | Product, architecture, security, API and contributing notes. |
 | `start.bat`, `start.sh`, `start.command` | The one-time setup and launcher for Windows, Mac and Linux. |
-| `student.bat`, `student.sh`, `student.command` and the same for `teacher` | Open each portal directly, starting the app first if it is not running. |
+| `webapp/src/app/student/`, `webapp/src/app/teacher/`, `webapp/src/app/admin/` | The three portals (also at `/student`, `/teacher`, `/admin`). |
 
-To set up the database, run `bash db-setup.sh` (Mac and Linux) or double-click `db-setup.bat` (Windows). It runs `database/migrate.mjs`, `policies.mjs` and `seed.mjs` (each SQL file runs once and is remembered). It needs `DATABASE_URL` in a `.env` file at the project root; without it the database step is skipped and the app still starts.
+To set up the database, run `bash db-setup.sh` (Mac and Linux) or double-click `db-setup.bat` (Windows). It runs `database/migrate.mjs`, `policies.mjs` and `seed.mjs` (each SQL file runs once and is remembered). It reads `DATABASE_URL` from `webapp/.env.local`; without it the database step is skipped and the app still starts.
 
 The first start builds the real site (about a minute), then runs it fast. To work on the code with reload on every save, run `start.bat dev` (or `bash start.sh dev`).
 
@@ -61,18 +70,18 @@ The first start builds the real site (about a minute), then runs it fast. To wor
 - Ask AI anywhere: a floating button, or highlight text on a page and tap "Ask AI about this"
 - Streak, XP and a question of the day
 
-Students and teachers have separate sign-in pages. `student.bat` / `teacher.bat` (Windows) and `student.sh` / `teacher.sh` (Mac and Linux, or double-click `student.command` / `teacher.command`) open each sign-in page, starting the app first if it is not running.
+Students and teachers have separate sign-in pages: `/student` and `/teacher` (admins use `/admin`).
 
-For a quick demo, type `009` in the email box: it signs in as a demo student on the student page and a demo teacher on the teacher page.
+For a quick demo, type `009` in the email box: the launcher (which sets `BOARDPREP_DEMO_LOGIN=1` at run time) starts a demo admin session for that local run.
 
 Admins sign in with the admin key (typed in the email box) and answer doubts on the Admin screen.
 
 ## Safe by design
 
-- Only the public Supabase key is in the website. The service key lives in `backend/.env.local` and nowhere else.
+- Only the public Supabase keys reach the browser. The service key is read solely by server code (`src/config/supabaseAdmin.ts`) and never leaves the server.
 - Every database table has Row Level Security on, so the database itself decides who can read what.
 - Sign-in codes are made and checked by Supabase, never by our own code.
-- The admin key must be at least 16 characters, is checked on the server, and wrong tries are limited. The short `009` shortcut only works on your own computer and opens screens, never real data.
+- The admin key must be at least 16 characters, is checked on the server, and wrong tries are limited. The short `009` demo login is a server-side, run-time flag set by the launcher; it is never baked into the build, and a server started without it rejects `009` and `Bearer admin`.
 
 More in [docs/security.md](docs/security.md).
 
@@ -89,12 +98,10 @@ More in [docs/security.md](docs/security.md).
 
 ```bash
 bash start.sh dev   # macOS/Linux: developer mode (start.bat dev on Windows)
-bash student.sh     # macOS/Linux: open the student sign-in page
-bash teacher.sh     # macOS/Linux: open the teacher sign-in page
-npm run dev         # inside webapp/ or backend/: developer mode (the backend uses port 4000)
-npm run typecheck   # inside webapp/ or backend/: check the TypeScript
-npm test            # inside backend/: tests for the admin key
-npm run migrate     # inside database/: run the SQL migrations on Supabase
+npm run dev         # from the repo root (runs webapp/): developer mode
+npm run typecheck   # from the repo root: check the TypeScript
+npm test            # from the repo root: admin key tests
+npm run migrate     # from the repo root: run the SQL migrations on Supabase
 ```
 
-When you start the website by hand instead of through a launcher, prefix the frontend command with `NEXT_PUBLIC_DEV_LOGIN=1` (and set `BACKEND_URL=http://localhost:4000`) so the 009 demo and the API proxy keep working.
+When you start the app by hand instead of through a launcher, prefix the command with `BOARDPREP_DEMO_LOGIN=1` so the `009` demo sign-in works. It is a server-only, run-time flag: a build started without it rejects `009` and `Bearer admin`, so the compiled app is safe to deploy. The flag is never baked in by the launcher.
