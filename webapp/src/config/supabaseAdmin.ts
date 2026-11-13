@@ -61,13 +61,7 @@ export function isDevShortcutAllowed(): boolean {
 /**
  * Verifies a JWT from a student, teacher, or admin, and looks up their profile row.
  * Uses a short server-side cache (30 s, no stale serving) so a role change or suspension
-<<<<<<< HEAD:webapp/src/config/supabaseAdmin.ts
  * takes effect quickly.
-=======
- * takes effect quickly. The role is cached, so longer windows would let a demoted or
- * suspended user keep their old privileges.
- * Throws HttpError(401) on invalid tokens.
->>>>>>> main:backend/src/config/supabaseAdmin.ts
  */
 export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUser> {
   if (!jwt) throw new HttpError(401, "Sign in to use this feature.");

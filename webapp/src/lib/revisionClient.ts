@@ -1,6 +1,5 @@
 import { getAccessToken } from "@/lib/apiAuth";
 import { getCached, invalidateClientCache, setCached, swrFetch } from "@/lib/clientCache";
-<<<<<<< HEAD:webapp/src/lib/revisionClient.ts
 import { chapterName, subjectById, subjects } from "@/data/contentMeta";
 import {
   getRevisionSheetMetaBySlug,
@@ -8,10 +7,6 @@ import {
   loadRevisionSheetContent,
   type ChapterRevisionSheet,
 } from "@/data/revisionSheets";
-=======
-import { chapterName, subjectById, subjects } from "@/data/content";
-import { REVISION_SHEETS } from "@/data/revisionSheets";
->>>>>>> main:frontend/src/lib/revisionClient.ts
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
 export const REVISION_BUCKET_NAME = "REVISION_SHEETS";

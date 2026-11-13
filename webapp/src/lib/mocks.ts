@@ -1,10 +1,6 @@
 import { getAccessToken } from "./apiAuth";
 import { getCached, invalidateClientCache, setCached, swrFetch } from "./clientCache";
-<<<<<<< HEAD:webapp/src/lib/mocks.ts
 import { chapterName, subjectById, subjects, testMarks, tests as sampleTests } from "@/data/contentMeta";
-=======
-import { chapterName, questionById, subjectById, subjects, tests as sampleTests } from "@/data/content";
->>>>>>> main:frontend/src/lib/mocks.ts
 import { extractKeywordsFromAnswer, scoreAttempt } from "./scoring";
 import type { Attempt, Question, Subject, Test } from "./types";
 
