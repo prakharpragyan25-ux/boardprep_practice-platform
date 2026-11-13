@@ -10,6 +10,7 @@ import "@/styles/failsafe.css";
 import "@/styles/logo.css";
 import "@/styles/effects.css";
 import "@/styles/polish.css";
+import "@/styles/ask-dock.css";
 
 // Placeholder fonts until the Dx Brutalist heading font file is added to public/fonts.
 const heading = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-heading" });
