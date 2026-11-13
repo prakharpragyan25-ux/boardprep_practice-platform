@@ -43,13 +43,16 @@ if [ ! -d "$ROOT/webapp/node_modules" ]; then
   }
 fi
 
-# 3. Environment check: if webapp/.env.local is missing, Next.js loads main directory .env
-if [ ! -f "$ROOT/webapp/.env.local" ] && [ -f "$ROOT/.env" ]; then
-  echo "[BoardPrep] No webapp/.env.local found — using main directory .env."
+# 3. Environment check: webapp/.env.local holds every key
+if [ ! -f "$ROOT/webapp/.env.local" ]; then
+  echo "[BoardPrep] Warning: webapp/.env.local is missing. Copy webapp/.env.example and fill in your keys."
 fi
 
-# 4. Local demo shortcut (009 in the email box). Only on your own computer.
-export NEXT_PUBLIC_DEV_LOGIN=1
+# 4. Local demo shortcut (009 in the email box).
+#    Server-only and checked at run time, never baked into the build. A deployment that
+#    starts the app without this variable rejects 009 and "Bearer admin".
+export BOARDPREP_DEMO_LOGIN=1
+echo "[BoardPrep] Demo login (009) is ENABLED for this run. Do not expose this server to the internet."
 
 # 5. Build the unified Next.js server (unless "dev")
 if [ "$1" != "dev" ]; then

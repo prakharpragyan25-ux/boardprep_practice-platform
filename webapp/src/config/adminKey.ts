@@ -1,4 +1,4 @@
-import "./rootEnv";
+import "./rootEnv.ts";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 /*
@@ -19,6 +19,12 @@ const LOCK_MS = 15 * 60 * 1000;
 const MAX_TRACKED_IPS = 5000;
 /** Global cap. Per-address limits alone are bypassable by rotating a spoofed X-Forwarded-For. */
 const MAX_GLOBAL_FAILS = 100;
+/**
+ * The global cap protects against distributed guessing, but a hard 15-minute global lock is
+ * itself a denial-of-service: 100 junk attempts would stop the owner from signing in.
+ * Keep the per-address lock at 15 minutes and make the global cooldown short.
+ */
+const GLOBAL_LOCK_MS = 60 * 1000;
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const configuredKey = () => (process.env.ADMIN_ACCESS_KEY ?? "").trim();
@@ -95,7 +101,7 @@ export function recordAdminFailure(ip: string, now = Date.now()) {
   const globalFresh = !global || global.until <= now;
   fails.set("__global__", {
     n: globalFresh ? 1 : global.n + 1,
-    until: now + LOCK_MS,
+    until: now + GLOBAL_LOCK_MS,
   });
 }
 

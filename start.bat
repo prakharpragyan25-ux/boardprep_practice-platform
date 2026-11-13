@@ -32,15 +32,15 @@ if not exist "%ROOT%webapp\node_modules" (
     )
 )
 
-rem ---- 3. Environment check: if webapp\.env.local is missing, Next.js loads main directory .env
+rem ---- 3. Environment check: webapp\.env.local holds every key
 if not exist "%ROOT%webapp\.env.local" (
-    if exist "%ROOT%.env" (
-        echo [BoardPrep] No webapp\.env.local found - using main directory .env.
-    )
+    echo [BoardPrep] Warning: webapp\.env.local is missing. Copy webapp\.env.example and fill in your keys.
 )
 
 rem ---- 4. Build step - skipped if run as: start.bat dev
-set NEXT_PUBLIC_DEV_LOGIN=1
+rem Local demo shortcut (009). Server-only, checked at run time. Not baked into the build.
+set BOARDPREP_DEMO_LOGIN=1
+echo [BoardPrep] Demo login (009) is ENABLED for this run. Do not expose this server to the internet.
 
 if /i "%~1"=="dev" (
     echo Starting in DEV mode...

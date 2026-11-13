@@ -7,7 +7,8 @@ export type Paper = {
   subject: string;
   subjectSlug: string;
   year: number;
-  storagePath: string;
+  /** Not sent by /api/pyqs any more; open a paper through /api/pyqs/view with its id. */
+  storagePath?: string;
 };
 
 const PAPERS_CACHE_KEY = "pyqs:list";

@@ -50,11 +50,18 @@ export function bearerToken(header: string | null | undefined): string | null {
   return match ? match[1] : null;
 }
 
+/**
+ * The 009 / demo sign-in is a local convenience and must never be enabled by a value
+ * that is baked into a production build (`NEXT_PUBLIC_*`), and never merely because the
+ * backend is unconfigured (that used to fail open and hand out admin to anonymous callers).
+ *
+ * `start.sh` / `start.bat` set `BOARDPREP_DEMO_LOGIN=1` at run time for local use. A build
+ * started without it rejects `009` and `Bearer admin`, so a deployed artifact is inert.
+ */
 export function isDevShortcutAllowed(): boolean {
   return (
-    !backendSupabaseConfigured ||
     process.env.NODE_ENV !== "production" ||
-    process.env.NEXT_PUBLIC_DEV_LOGIN === "1"
+    process.env.BOARDPREP_DEMO_LOGIN === "1"
   );
 }
 
@@ -95,18 +102,24 @@ export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUs
       }
       let { data: profile, error: profileError } = await client
         .from("profiles")
-        .select("role, class_level, subject")
+        .select("role, class_level, subject, is_suspended")
         .eq("id", authUser.user.id)
         .maybeSingle();
 
       if (profileError) {
         const fallback = await client
           .from("profiles")
-          .select("role, class_level")
+          .select("role, class_level, is_suspended")
           .eq("id", authUser.user.id)
           .maybeSingle();
         if (fallback.error) throw fallback.error;
         profile = fallback.data ? { ...fallback.data, subject: null } : null;
+      }
+
+      // Suspending a user in the admin screen must actually stop their API access,
+      // not just hide the row from the UI. Cached for 30 s only (see ttlMs below).
+      if (profile?.is_suspended === true) {
+        throw new HttpError(403, "This account is suspended. Contact your school.");
       }
 
       const rawRole = profile?.role;

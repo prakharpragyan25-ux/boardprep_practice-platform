@@ -107,12 +107,14 @@ export async function handleProfile(req: BackendRequest): Promise<BackendRespons
       };
 
       // Update server memory immediately so subsequent reads are instant
+      // Drop the old auth/profile snapshots first, then write the new value. The old order
+      // cleared the entry it had just written because it carried the same tags.
+      serverCache.invalidateByTags("users", "auth");
       serverCache.set(cacheKey, updated, {
         ttlMs: 3 * 60 * 1000,
         staleWhileRevalidateMs: 10 * 60 * 1000,
         tags: ["users", "auth", `profile:${user.userId}`],
       });
-      serverCache.invalidateByTags("users", "auth");
 
       // Asynchronously persist to Supabase on the server via write-behind queue
       if (backendSupabaseConfigured && isUuid(user.userId)) {

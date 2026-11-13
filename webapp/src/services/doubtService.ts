@@ -104,11 +104,12 @@ export async function listDoubts(studentId?: string, role?: string): Promise<Dou
     }
   );
 
-  if (studentId && isUuid(studentId) && role === "student") {
-    const own = allRows.filter((r) => r.student_id === studentId);
-    if (own.length > 0) {
-      return own.map(toDoubtRecord);
-    }
+  // A student only ever sees their own doubts. The old code fell back to the full
+  // list when they had none, which leaked every other student's questions and answers.
+  if (studentId && role === "student") {
+    return allRows
+      .filter((r) => r.student_id === studentId)
+      .map(toDoubtRecord);
   }
 
   return allRows.map(toDoubtRecord);

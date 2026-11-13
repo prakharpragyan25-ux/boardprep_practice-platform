@@ -2,17 +2,24 @@ import { hasAdminSession } from "../config/adminKey";
 import {
   bearerToken,
   HttpError,
+  isDevShortcutAllowed,
   supabaseIsConfigured,
   verifyStudentToken,
 } from "../config/supabaseAdmin";
 import { asObject, fail, ok, okPublicRead, toResponse, type BackendRequest, type BackendResponse } from "./http";
 import { RevisionService } from "../services/revisionService";
 
+/** Literal tokens the local 009 demo session sends as its bearer token. */
+const DEMO_TOKENS = ["admin", "009", "dev-admin-009", "admin-key"];
+
 export async function requireTeacherOrAdminForRevision(req: BackendRequest): Promise<{ userId: string }> {
   if (hasAdminSession(req.headers["cookie"])) {
     return { userId: "admin-key" };
   }
   const token = bearerToken(req.headers["authorization"]);
+  if (token && isDevShortcutAllowed() && (DEMO_TOKENS.includes(token) || token === "teacher")) {
+    return { userId: token === "teacher" ? "teacher" : "admin" };
+  }
   if (token && supabaseIsConfigured) {
     const user = await verifyStudentToken(token);
     if (user.role !== "teacher" && user.role !== "admin") {
@@ -20,14 +27,41 @@ export async function requireTeacherOrAdminForRevision(req: BackendRequest): Pro
     }
     return { userId: user.userId };
   }
-  if (
-    !supabaseIsConfigured ||
-    process.env.NODE_ENV !== "production" ||
-    process.env.NEXT_PUBLIC_DEV_LOGIN === "1"
-  ) {
-    return { userId: "local-teacher" };
+  // Fail closed: never hand out the local teacher identity just because the DB is missing.
+  if (!supabaseIsConfigured) {
+    throw new HttpError(503, "Backend database is not configured.");
   }
   throw new HttpError(401, "Sign in as a teacher or admin to upload revision sheets.");
+}
+
+/**
+ * Opening a revision sheet needs a signed-in user. The bucket is private, so the only
+ * way to read a PDF is a storage link minted here; anonymous callers must not get one.
+ */
+async function requireRevisionViewer(req: BackendRequest): Promise<{ userId: string }> {
+  if (hasAdminSession(req.headers["cookie"])) {
+    return { userId: "admin-key" };
+  }
+  const token = bearerToken(req.headers["authorization"]);
+  if (
+    isDevShortcutAllowed() &&
+    token &&
+    (DEMO_TOKENS.includes(token) || token === "teacher")
+  ) {
+    return { userId: token === "teacher" ? "teacher" : "admin" };
+  }
+  if (token && supabaseIsConfigured) {
+    const user = await verifyStudentToken(token);
+    return { userId: user.userId };
+  }
+  // Fully offline local mode (no Supabase) still serves the teacher's local PDFs.
+  if (!supabaseIsConfigured && isDevShortcutAllowed()) {
+    return { userId: "local" };
+  }
+  if (!supabaseIsConfigured) {
+    throw new HttpError(503, "Backend database is not configured.");
+  }
+  throw new HttpError(401, "Sign in to open revision sheets.");
 }
 
 /**
@@ -92,6 +126,7 @@ export async function handleRevisionSheets(req: BackendRequest): Promise<Backend
 export async function handleRevisionView(req: BackendRequest): Promise<BackendResponse> {
   try {
     if (req.method !== "POST") return fail(405, "Method not allowed.");
+    await requireRevisionViewer(req);
     const token = bearerToken(req.headers["authorization"]);
     const body = asObject(req.body);
 
@@ -122,6 +157,7 @@ export async function handleRevisionView(req: BackendRequest): Promise<BackendRe
 export async function handleRevisionPdf(req: BackendRequest): Promise<BackendResponse> {
   try {
     if (req.method !== "GET" && req.method !== "POST") return fail(405, "Method not allowed.");
+    await requireRevisionViewer(req);
     const token = bearerToken(req.headers["authorization"]);
     const query = req.query ?? {};
     const body = asObject(req.body);

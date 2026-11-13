@@ -1,39 +1,40 @@
 # BoardPrep: Architecture
 
-## 1. Three parts
+## 1. Two parts, one app
 
 ```
-Browser ──► frontend/ (website, port 3000) ──/api──► backend/ (API server, port 4000) ──► Supabase
+Browser ──► webapp/ (Next.js: pages + /api routes, one server on port 3000) ──► Supabase
 ```
 
 | Part | Technology | Job |
 |---|---|---|
-| `frontend/` | Next.js, React, TypeScript, CSS | What students see. Reads the public Supabase key. Forwards `/api` calls to the backend (see `frontend/next.config.ts`). |
-| `backend/` | Next.js (API routes only), TypeScript | Everything that needs a secret: the Supabase service key, the Gemini key, the admin key. |
+| `webapp/` | Next.js, React, TypeScript, CSS | Both what students see and the API. Pages live in `src/app/**/page.tsx`; API endpoints in `src/app/api/**/route.ts`. |
 | Supabase | Postgres, Auth, Storage | Data, email sign-in and the private papers bucket. SQL is in `database/`. |
 
-Why two servers: the website can be shown to anyone, but the keys that can read every student's data must never be in code that is sent to a browser. Keeping them in a separate server makes that easy to see and easy to keep true.
+One server is safe because Next.js only ships the code a page actually imports to the browser. Route handlers, `functions/`, `services/` and `config/` are never imported by a page component, so the service key, Gemini key and admin key stay on the server. The only values that reach the browser are the `NEXT_PUBLIC_*` ones.
 
-## 2. Backend layout
+## 2. App layout
 
 ```
-backend/src/
-  app/api/…       one route file per URL; each is three lines that call a handler
+webapp/src/
+  app/            routes: **/page.tsx = screen, **/route.ts = API endpoint
   functions/      the handlers: read the request, check who is asking, call a service, answer
   services/       the real work: doubts, AI tutor, papers, the syllabus matcher
-  config/         the Supabase connection and the admin key rules
-  data/ lib/      sample questions and types used by the syllabus matcher
+  config/         server-only keys, the Supabase admin connection and admin key rules
+  lib/            shared helpers: browser Supabase client, scoring, types, GSAP effects
+  components/     React pieces
+  styles/         design tokens and per-area CSS
 ```
 
-A request travels: route → handler (`functions/`) → service (`services/`) → Supabase.
+A request travels: `app/api/**/route.ts` → handler (`functions/`) → service (`services/`) → Supabase.
 
 ## 3. Sign-in and roles
 
 1. The student enters their email. The app checks it against the school's list, then Supabase emails a 6-digit code.
 2. The student enters the code. Supabase verifies it and creates a session.
 3. The website reads the student's row in `profiles` for the role. The role lives only there, never in anything the user can edit.
-4. Calls to the backend carry the session token. The backend checks it with Supabase before doing anything.
-5. Admin key: a long secret typed in the email box. The backend checks it and sets a signed cookie for 8 hours. See `backend/src/config/adminKey.ts`.
+4. API calls carry the session token. Each handler checks it with Supabase before doing anything.
+5. Admin key: a long secret typed in the email box. The server checks it and sets a signed cookie for 8 hours. See `webapp/src/config/adminKey.ts`.
 
 Hiding a button in the website is only for neatness. Row Level Security and the backend checks are the real protection.
 

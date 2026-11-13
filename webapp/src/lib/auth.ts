@@ -18,9 +18,6 @@ const CODE_LENGTH = 6;
 
 export const authIsLive = supabaseConfigured;
 
-const LOCAL_SHORTCUT =
-  process.env.NODE_ENV !== "production" ||
-  process.env.NEXT_PUBLIC_DEV_LOGIN === "1";
 const ADMIN_CODE = "009";
 const ADMIN_KEY_USER = "admin-key";
 const ADMIN_KEY_MIN = 16;
@@ -109,19 +106,10 @@ export async function requestOtp(
   rawEmail: string,
   rawRegNo: string
 ): Promise<SignInResult> {
-  if (
-    LOCAL_SHORTCUT &&
-    (rawEmail.trim() === ADMIN_CODE || rawRegNo.trim() === ADMIN_CODE)
-  ) {
-    const saved = saveSession({
-      userId: "admin",
-      role: "admin",
-      displayName: "Admin",
-      email: "admin@boardprep.local",
-      section: "A",
-      admin: true,
-    });
-    return saved.ok ? { ok: true, direct: true } : saved;
+  if (rawEmail.trim() === ADMIN_CODE || rawRegNo.trim() === ADMIN_CODE) {
+    // The server decides whether the local demo login is enabled (runtime flag),
+    // so a production build cannot grant admin just because it contains this code.
+    return demoAdminSignIn();
   }
   const typed = rawEmail.trim();
   if (
@@ -141,6 +129,39 @@ export async function requestOtp(
     };
   }
   return requestLive(checked.email, checked.regNo);
+}
+
+/** Types 009: the server confirms the demo login is enabled and sets the admin cookie. */
+async function demoAdminSignIn(): Promise<SignInResult> {
+  try {
+    const res = await fetch("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ demo: true }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      return {
+        ok: false,
+        field: "email",
+        error: json.error ?? "Demo sign-in is not available on this server.",
+      };
+    }
+  } catch {
+    return {
+      ok: false,
+      error: "We could not reach the server. Check your connection and try again.",
+    };
+  }
+  const saved = saveSession({
+    userId: "admin",
+    role: "admin",
+    displayName: "Admin",
+    email: "admin@boardprep.local",
+    section: "A",
+    admin: true,
+  });
+  return saved.ok ? { ok: true, direct: true } : saved;
 }
 
 async function adminKeySignIn(key: string): Promise<SignInResult> {
@@ -402,8 +423,24 @@ export async function refreshSession(): Promise<AppSession | null> {
     return s;
   }
   const local = getSession();
-  if (LOCAL_SHORTCUT && local && local.userId === "admin") {
-    return local.section ? local : { ...local, section: "A" };
+  if (local && local.userId === "admin") {
+    // A demo admin session is only real if the server minted the admin cookie. This
+    // keeps a build deployed without the demo flag from showing an admin UI forever.
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3000);
+      const res = await fetch("/api/admin/login", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      const json = (await res.json()) as { admin?: boolean };
+      if (json.admin) return local.section ? local : { ...local, section: "A" };
+    } catch {
+      return local.section ? local : { ...local, section: "A" };
+    }
+    clearLocal();
+    return null;
   }
   const cached = getSession();
   const authRes = await withTimeout(supabase().auth.getSession(), 3000);

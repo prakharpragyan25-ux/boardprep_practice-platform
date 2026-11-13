@@ -1512,7 +1512,12 @@ async function getAttemptByIdUncached(
   }
 
   let query = supabase.from("test_attempts").select("id, student_id, test_id, earned_marks, total_marks, percentage, correct_count, incorrect_count, unanswered_count, topic_breakdown, submitted_at, test:tests(id, title, class_level, subject_id, type, duration_minutes)").eq("id", attemptId);
-  if (!admin && userId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+  if (!admin) {
+    // Always scope to the caller. The old code skipped the filter when userId was not a
+    // UUID (demo/local ids), which let those callers read any attempt by guessing its id.
+    if (!userId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+      throw new HttpError(403, "You can only view your own results.");
+    }
     query = query.eq("student_id", userId);
   }
   const { data, error } = await query.maybeSingle();

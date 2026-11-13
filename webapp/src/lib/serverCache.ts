@@ -70,6 +70,9 @@ const DISK_DENYLIST = [
   "doubts:",
   "tutor:",
   "qotd:",
+  // Signed storage URLs are short-lived credentials; keep them out of the disk snapshot.
+  "pyqs:signed:",
+  "revision:signed:",
 ];
 
 const isDiskSensitiveKey = (key: string) => DISK_DENYLIST.some((prefix) => key.startsWith(prefix));

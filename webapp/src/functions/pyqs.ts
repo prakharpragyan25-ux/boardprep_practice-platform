@@ -3,11 +3,12 @@ import { HttpError } from "../config/supabaseAdmin";
 import { listPapers, PyqService } from "../services/pyqService";
 import { asObject, fail, ok, okPublicRead, toResponse, type BackendRequest, type BackendResponse } from "./http";
 
-/** GET /api/pyqs: the list of papers. */
+/** GET /api/pyqs: the list of papers. Storage keys stay server-side; open a paper by id. */
 export async function handlePapers(req: BackendRequest): Promise<BackendResponse> {
   try {
     if (req.method !== "GET") return fail(405, "Method not allowed.");
-    return okPublicRead({ papers: await listPapers() });
+    const papers = (await listPapers()).map(({ storagePath, ...paper }) => paper);
+    return okPublicRead({ papers });
   } catch (err) {
     return toResponse(err);
   }

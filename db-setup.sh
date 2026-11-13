@@ -43,7 +43,7 @@ for script in "${SCRIPTS[@]}"; do
   if [ "$CODE" -eq 0 ]; then
     echo "[db-setup] $script completed."
   elif [ "$CODE" -eq 2 ]; then
-    echo "[db-setup] DATABASE_URL is not configured in .env or webapp/.env.local. Stopping database setup."
+    echo "[db-setup] DATABASE_URL is not configured in webapp/.env.local. Stopping database setup."
     exit 2
   elif echo "$OUTPUT" | grep -qi "already exists\|duplicate key"; then
     echo "[db-setup] Notice: 'already exists' encountered in $script. Moving on to the next process..."
