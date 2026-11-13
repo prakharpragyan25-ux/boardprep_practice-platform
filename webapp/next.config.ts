@@ -88,6 +88,9 @@ const contentSecurityPolicy = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
+  // The PYQ/revision viewer embeds signed Supabase Storage PDFs in an <iframe>; without
+  // this, frame-src falls back to default-src 'self' and the browser blocks the frame.
+  `frame-src 'self' https://*.supabase.co${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   // Next.js injects small inline bootstrap scripts; 'unsafe-eval' is only needed by the dev compiler.
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",

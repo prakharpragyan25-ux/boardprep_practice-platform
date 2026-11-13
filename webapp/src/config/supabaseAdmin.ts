@@ -100,26 +100,37 @@ export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUs
       if (authError || !authUser.user) {
         throw new HttpError(401, "Your sign-in has expired. Please sign in again.");
       }
+
+      // Suspension lives on the auth user (user_metadata.is_suspended / ban_duration),
+      // not on public.profiles; the admin screen writes it there (see adminUsers.ts).
+      // Suspending a user must actually stop their API access, not just hide the row
+      // from the UI. Cached for 30 s only (see ttlMs below).
+      const bannedUntil = authUser.user.banned_until
+        ? new Date(authUser.user.banned_until).getTime()
+        : 0;
+      const isSuspended =
+        Boolean(
+          (authUser.user.user_metadata as { is_suspended?: boolean } | undefined)
+            ?.is_suspended
+        ) || bannedUntil > Date.now();
+      if (isSuspended) {
+        throw new HttpError(403, "This account is suspended. Contact your school.");
+      }
+
       let { data: profile, error: profileError } = await client
         .from("profiles")
-        .select("role, class_level, subject, is_suspended")
+        .select("role, class_level, subject")
         .eq("id", authUser.user.id)
         .maybeSingle();
 
       if (profileError) {
         const fallback = await client
           .from("profiles")
-          .select("role, class_level, is_suspended")
+          .select("role, class_level")
           .eq("id", authUser.user.id)
           .maybeSingle();
         if (fallback.error) throw fallback.error;
         profile = fallback.data ? { ...fallback.data, subject: null } : null;
-      }
-
-      // Suspending a user in the admin screen must actually stop their API access,
-      // not just hide the row from the UI. Cached for 30 s only (see ttlMs below).
-      if (profile?.is_suspended === true) {
-        throw new HttpError(403, "This account is suspended. Contact your school.");
       }
 
       const rawRole = profile?.role;
