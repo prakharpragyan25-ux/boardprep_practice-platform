@@ -15,12 +15,11 @@ import pg from 'pg';
 import dotenv from 'dotenv';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const webappEnvLocal = path.join(here, '..', 'webapp', '.env.local');
-if (fs.existsSync(webappEnvLocal)) {
-  dotenv.config({ path: webappEnvLocal });
+const rootEnvPath = path.join(here, '..', '.env');
+if (fs.existsSync(rootEnvPath)) {
+  // override: false ensures in-memory environment variables (e.g. on Railway) take precedence
+  dotenv.config({ path: rootEnvPath, override: false });
 }
-dotenv.config({ path: path.join(here, '..', '.env') });
-dotenv.config({ path: path.join(here, '..', '.env.local') });
 
 // Ordered with eu-west-1 first (matches project mvlwemlsqgidhauhebpi)
 const SUPABASE_POOLER_REGIONS = [
@@ -178,7 +177,7 @@ async function connectWithPoolerFallback(rawUrl, label) {
 export async function runSqlFiles({ label, folder, files }) {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) {
-    console.warn(`[${label}] DATABASE_URL is not set in .env or webapp/.env.local. Skipping.`);
+    console.warn(`[${label}] DATABASE_URL is not set in root .env or in-memory environment. Skipping.`);
     process.exit(2);
   }
 

@@ -32,9 +32,14 @@ if not exist "%ROOT%webapp\node_modules" (
     )
 )
 
-rem ---- 3. Environment check: webapp\.env.local holds every key
-if not exist "%ROOT%webapp\.env.local" (
-    echo [BoardPrep] Warning: webapp\.env.local is missing. Copy webapp\.env.example and fill in your keys.
+rem ---- 3. Environment check: root .env or in-memory variables
+if exist "%ROOT%webapp\.env" del /f /q "%ROOT%webapp\.env" >nul 2>nul
+if exist "%ROOT%webapp\.env.local" del /f /q "%ROOT%webapp\.env.local" >nul 2>nul
+
+if not exist "%ROOT%.env" (
+    if not defined NEXT_PUBLIC_SUPABASE_URL if not defined SUPABASE_URL (
+        echo [BoardPrep] Warning: Root .env is missing and no in-memory variables were found. Copy .env.example to .env and fill in your keys.
+    )
 )
 
 rem ---- 4. Build step - skipped if run as: start.bat dev
@@ -65,7 +70,7 @@ popd
 
 rem ---- 5. Port allocation 3000-3010
 :findport
-set PORT=3000
+if not defined PORT set PORT=3000
 :nextport
 netstat -ano | findstr /R /C:":!PORT! .*LISTENING" >nul
 if errorlevel 1 goto portfree

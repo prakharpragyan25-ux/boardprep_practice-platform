@@ -531,10 +531,13 @@ async function getRevisionPdfSignedUrlUncached(options: OpenRevisionPdfOptions):
   if (typeof window !== "undefined" && supabaseConfigured) {
     try {
       const client = supabase();
+      const runtimeEnv = (window as unknown as { __BOARDPREP_ENV__?: Record<string, string> }).__BOARDPREP_ENV__;
       const candidateBuckets = [
         REVISION_BUCKET_NAME,
         process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET,
+        runtimeEnv?.NEXT_PUBLIC_REVISION_STORAGE_BUCKET,
         process.env.NEXT_PUBLIC_REVISION_BUCKET,
+        runtimeEnv?.NEXT_PUBLIC_REVISION_BUCKET,
         "revision_sheets",
         "PYQS",
       ].filter(Boolean) as string[];

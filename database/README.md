@@ -10,7 +10,7 @@ Run the migrations on your Supabase project:
 ```bash
 cd database
 npm install
-npm run migrate     # reads DATABASE_URL from ../webapp/.env.local
+npm run migrate     # reads DATABASE_URL from ../.env
 ```
 
 Run it by hand, only when you mean to change the database.

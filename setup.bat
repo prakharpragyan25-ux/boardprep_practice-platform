@@ -6,7 +6,7 @@ cd /d "%ROOT%"
 
 rem ==================================================================================
 rem  BoardPrep Setup - setup.bat
-rem  1. Resolves environment configuration - webapp\.env.local or main directory .env
+rem  1. Resolves environment configuration exclusively from root .env or in-memory env
 rem  2. Downloads node_modules for webapp\ and database\
 rem  3. Runs db-setup.bat to apply database migrations, policies, and seeds
 rem ==================================================================================
@@ -28,18 +28,21 @@ if %NODEMAJOR% LSS 20 (
     exit /b 1
 )
 
-rem ---- 2. Resolve environment file: webapp\.env.local is the one place keys live.
-if not exist "%ROOT%webapp\.env.local" (
-    if exist "%ROOT%webapp\.env.example" (
-        copy /y "%ROOT%webapp\.env.example" "%ROOT%webapp\.env.local" >nul
-        echo [setup] Created webapp\.env.local from webapp\.env.example. Fill in your keys.
-    )
-)
+rem ---- 2. Enforce exclusive use of root .env or in-memory environment variables.
+if exist "%ROOT%webapp\.env" del /f /q "%ROOT%webapp\.env" >nul 2>nul
+if exist "%ROOT%webapp\.env.local" del /f /q "%ROOT%webapp\.env.local" >nul 2>nul
 
-if exist "%ROOT%webapp\.env.local" (
-    echo [setup] Using webapp\.env.local.
+if exist "%ROOT%.env" (
+    echo [setup] Using root .env.
+) else if defined NEXT_PUBLIC_SUPABASE_URL (
+    echo [setup] Using in-memory environment variables.
+) else if defined SUPABASE_URL (
+    echo [setup] Using in-memory environment variables.
+) else if exist "%ROOT%.env.example" (
+    copy /y "%ROOT%.env.example" "%ROOT%.env" >nul
+    echo [setup] Created root .env from .env.example. Fill in your keys.
 ) else (
-    echo [setup] Warning: webapp\.env.local is missing. Sign-in and API calls will fail.
+    echo [setup] Warning: Neither root .env nor in-memory environment variables were found.
 )
 
 rem ---- 3. Download node_modules for webapp and database

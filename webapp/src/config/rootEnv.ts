@@ -27,28 +27,54 @@ export function parseEnvContent(content: string): Record<string, string> {
   return out;
 }
 
+export function normalizeEnvAliases(): void {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_URL) {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.SUPABASE_URL;
+  }
+  if (!process.env.SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    process.env.SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  }
+  if (!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && process.env.SUPABASE_ANON_KEY) {
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+  }
+  if (!process.env.SUPABASE_ANON_KEY && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    process.env.SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  }
+  if (
+    !process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET &&
+    process.env.REVISION_STORAGE_BUCKET
+  ) {
+    process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET =
+      process.env.REVISION_STORAGE_BUCKET;
+  }
+  if (
+    !process.env.REVISION_STORAGE_BUCKET &&
+    process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET
+  ) {
+    process.env.REVISION_STORAGE_BUCKET =
+      process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET;
+  }
+}
+
 /**
- * If `webapp/.env.local` does not exist, loads environment variables from the
- * main (repository root) directory's `.env` (and `.env.local` if present).
+ * Loads environment variables strictly from the repository root's `.env` file (if present),
+ * while preserving any in-memory environment variables (e.g. injected by Railway/Docker).
+ * Never reads `webapp/.env.local` or `.env.local`.
  */
 export function ensureRootEnvLoaded(): void {
-  if (loaded) return;
+  if (loaded) {
+    normalizeEnvAliases();
+    return;
+  }
   loaded = true;
 
   try {
     const cwd = process.cwd();
     const isInsideWebapp = path.basename(cwd) === "webapp";
-    const webappDir = isInsideWebapp ? cwd : path.join(cwd, "webapp");
     const rootDir = isInsideWebapp ? path.resolve(cwd, "..") : cwd;
 
-    const webappEnvLocal = path.join(webappDir, ".env.local");
-    if (fs.existsSync(webappEnvLocal)) {
-      return;
-    }
-
-    for (const fileName of [".env", ".env.local"]) {
-      const rootEnvPath = path.join(/*turbopackIgnore: true*/ rootDir, fileName);
-      if (!fs.existsSync(/*turbopackIgnore: true*/ rootEnvPath)) continue;
+    const rootEnvPath = path.join(/*turbopackIgnore: true*/ rootDir, ".env");
+    if (fs.existsSync(/*turbopackIgnore: true*/ rootEnvPath)) {
       const parsed = parseEnvContent(
         fs.readFileSync(/*turbopackIgnore: true*/ rootEnvPath, "utf8")
       );
@@ -58,16 +84,37 @@ export function ensureRootEnvLoaded(): void {
         }
       }
     }
-
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_URL) {
-      process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.SUPABASE_URL;
-    }
-    if (!process.env.SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-      process.env.SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    }
   } catch {
-    // Ignore filesystem errors in restricted environments
+    // Ignore filesystem errors in restricted/container environments; rely on in-memory process.env
   }
+
+  normalizeEnvAliases();
+}
+
+export function getPublicRuntimeEnv(): Record<string, string> {
+  ensureRootEnvLoaded();
+  return {
+    NEXT_PUBLIC_SUPABASE_URL:
+      (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").trim(),
+    NEXT_PUBLIC_SUPABASE_ANON_KEY:
+      (
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+        process.env.SUPABASE_ANON_KEY ||
+        ""
+      ).trim(),
+    NEXT_PUBLIC_REVISION_STORAGE_BUCKET:
+      (
+        process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET ||
+        process.env.REVISION_STORAGE_BUCKET ||
+        ""
+      ).trim(),
+    NEXT_PUBLIC_REVISION_BUCKET:
+      (
+        process.env.NEXT_PUBLIC_REVISION_BUCKET ||
+        process.env.REVISION_BUCKET ||
+        ""
+      ).trim(),
+  };
 }
 
 ensureRootEnvLoaded();
