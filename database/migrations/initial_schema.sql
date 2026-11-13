@@ -11,6 +11,7 @@ CREATE TABLE public.profiles (
     class_level INTEGER DEFAULT 10 CHECK (class_level IS NULL OR class_level IN (10, 12)),
     section TEXT DEFAULT 'A',     -- Only used for students; ignored (NULL) for teachers
     subject TEXT DEFAULT NULL,    -- Only used for teachers; ignored (NULL) for students
+    is_suspended BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
