@@ -36,9 +36,6 @@ if [ -f "$ROOT/webapp/.env.local" ]; then
   echo "[setup] Using webapp/.env.local."
 elif [ -f "$ROOT/.env" ]; then
   echo "[setup] No webapp/.env.local found. Next.js will use main directory .env."
-elif [ -f "$ROOT/.env.example" ]; then
-  cp "$ROOT/.env.example" "$ROOT/.env"
-  echo "[setup] Created .env in main directory from .env.example (used automatically when webapp/.env.local is absent)."
 fi
 
 # 3. Download node_modules for webapp/ and database/
