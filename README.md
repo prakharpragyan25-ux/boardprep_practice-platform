@@ -27,7 +27,7 @@ Without keys the site still opens, but sign-in says it is not connected.
 
 One Next.js app serves both the pages and the API:
 
-```
+``` 
  Browser ──►  webapp/  ──►  src/app/**/page.tsx    the pages students see
                  │
                  ├──────►  src/app/api/**/route.ts  the API (/api/doubts, /api/tutor, …)
