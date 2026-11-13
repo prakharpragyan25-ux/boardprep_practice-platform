@@ -122,6 +122,8 @@ if [ "$1" != "dev" ] && [ "$1" != "--no-build" ]; then
   fi
 fi
 
+PORT=3000
+
 # 6. Respect assigned PORT in production/Railway; otherwise find a free local port (3000-3010)
 if [ -n "${PORT:-}" ] && { [ "${NODE_ENV:-}" = "production" ] || [ -n "${RAILWAY_ENVIRONMENT:-}" ]; }; then
   echo "Using assigned port $PORT."
