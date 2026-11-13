@@ -1,8 +1,8 @@
 // Shared runner used by migrate.mjs, policies.mjs and seed.mjs.
 //
 // Runs the given .sql files in order against DATABASE_URL. Each file runs inside a
-// transaction and is recorded in public.applied_sql_files, so running it again (every
-// start.bat / start.sh) skips files that already ran instead of failing on "already exists".
+// transaction and is recorded in public.applied_sql_files, so running it again
+// skips files that already ran instead of failing on "already exists".
 //
 // Exit codes:
 //   0 = ok
@@ -15,9 +15,12 @@ import pg from 'pg';
 import dotenv from 'dotenv';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const webappEnvLocal = path.join(here, '..', 'webapp', '.env.local');
+if (fs.existsSync(webappEnvLocal)) {
+  dotenv.config({ path: webappEnvLocal });
+}
 dotenv.config({ path: path.join(here, '..', '.env') });
 dotenv.config({ path: path.join(here, '..', '.env.local') });
-dotenv.config({ path: path.join(here, '..', 'backend', '.env.local') });
 
 // Ordered with eu-west-1 first (matches project mvlwemlsqgidhauhebpi)
 const SUPABASE_POOLER_REGIONS = [
@@ -182,7 +185,7 @@ export async function runSqlFiles({ label, folder, files }) {
 
   const url = process.env.DATABASE_URL?.trim();
   if (!url) {
-    console.warn(`[${label}] DATABASE_URL is not set in .env or backend/.env.local. Skipping.`);
+    console.warn(`[${label}] DATABASE_URL is not set in .env or webapp/.env.local. Skipping.`);
     process.exit(2);
   }
 

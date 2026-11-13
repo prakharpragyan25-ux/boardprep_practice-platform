@@ -21,77 +21,50 @@ if %NODEMAJOR% LSS 20 (
     exit /b 1
 )
 
-rem ---- 1b. Create the key files on the first run (they stay empty until you fill them in)
-if not exist "%ROOT%frontend\.env.local" if exist "%ROOT%frontend\.env.example" copy /y "%ROOT%frontend\.env.example" "%ROOT%frontend\.env.local" >nul
-if not exist "%ROOT%backend\.env.local" if exist "%ROOT%backend\.env.example" copy /y "%ROOT%backend\.env.example" "%ROOT%backend\.env.local" >nul
-
-rem ---- 2. Install dependencies for frontend and backend if missing
-echo Checking dependencies...
-if not exist "%ROOT%frontend\node_modules" (
-    echo [Frontend] Installing packages...
-    pushd "%ROOT%frontend"
-    call npm install
-    popd
+rem ---- 2. If node_modules are not downloaded yet, run setup.bat
+if not exist "%ROOT%webapp\node_modules" (
+    echo [BoardPrep] node_modules not found. Running setup.bat...
+    call "%ROOT%setup.bat"
+    if errorlevel 1 (
+        echo Setup failed. Fix the error above and try again.
+        pause
+        exit /b 1
+    )
 )
 
-if not exist "%ROOT%backend\node_modules" (
-    echo [Backend] Installing packages...
-    pushd "%ROOT%backend"
-    call npm install
-    popd
+rem ---- 3. Environment check: if webapp\.env.local is missing, Next.js loads main directory .env
+if not exist "%ROOT%webapp\.env.local" (
+    if exist "%ROOT%.env" (
+        echo [BoardPrep] No webapp\.env.local found - using main directory .env.
+    )
 )
 
-rem ---- 3. Build step (skipped if run as: start.bat dev)
+rem ---- 4. Build step - skipped if run as: start.bat dev
 set NEXT_PUBLIC_DEV_LOGIN=1
-set BACKEND_URL=http://localhost:4000
 
 if /i "%~1"=="dev" (
     echo Starting in DEV mode...
     goto findport
 )
 
-echo Building the API...
-pushd "%ROOT%backend"
+echo Building BoardPrep...
+pushd "%ROOT%webapp"
 call npm run build
 if errorlevel 1 (
-    echo [Backend] Build failed or cache corrupted. Clearing cache and retrying...
+    echo [BoardPrep] Build failed or cache corrupted. Clearing cache and retrying...
     if exist .next rd /s /q .next
     call npm run build
 )
 if errorlevel 1 (
-    echo Backend build failed. Try running: start.bat dev
+    echo Build failed. Try running: start.bat dev
     popd
     pause
     exit /b 1
 )
 popd
 
-echo Building the Frontend site...
-pushd "%ROOT%frontend"
-call npm run build
-if errorlevel 1 (
-    echo [Frontend] Build failed or Turbopack cache corrupted. Clearing cache and retrying...
-    if exist .next rd /s /q .next
-    call npm run build
-)
-if errorlevel 1 (
-    echo Frontend build failed. Try running: start.bat dev
-    popd
-    pause
-    exit /b 1
-)
-popd
-
-rem ---- 4. Port allocation (Frontend: 3000-3010, Backend: 4000)
+rem ---- 5. Port allocation 3000-3010
 :findport
-netstat -ano | findstr /R /C:":4000 .*LISTENING" >nul
-if not errorlevel 1 (
-    echo Port 4000 is already in use by another process.
-    echo Close the existing API process or close port 4000 and try again.
-    pause
-    exit /b 1
-)
-
 set PORT=3000
 :nextport
 netstat -ano | findstr /R /C:":!PORT! .*LISTENING" >nul
@@ -105,26 +78,18 @@ if !PORT! GTR 3010 (
 goto nextport
 
 :portfree
-rem ---- 5. Launch Backend in background window
-if /i "%~1"=="dev" (
-    start "BoardPrep API" /min cmd /c "cd /d """%ROOT%backend""" && npm run dev"
-) else (
-    start "BoardPrep API" /min cmd /c "cd /d """%ROOT%backend""" && npm run start"
-)
-
 echo.
 echo ==============================================================
 echo  BoardPrep starting at: http://localhost:!PORT!
-echo  Backend API running at: http://localhost:4000
-echo  Press Ctrl+C in this window to stop the frontend.
+echo  Press Ctrl+C in this window to stop the server.
 echo ==============================================================
 echo.
 
 rem ---- 6. Open browser when site is ready
 start "" /min powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 90;$i++){ try { (New-Object Net.Sockets.TcpClient('127.0.0.1',!PORT!)).Close(); Start-Process 'http://localhost:!PORT!'; break } catch { Start-Sleep 1 } }"
 
-rem ---- 7. Run Frontend
-cd /d "%ROOT%frontend"
+rem ---- 7. Run Unified Next.js Server
+cd /d "%ROOT%webapp"
 if /i "%~1"=="dev" (
     call npm run dev -- -p !PORT!
 ) else (
