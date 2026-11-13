@@ -17,7 +17,12 @@ import dotenv from 'dotenv';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const rootEnvPath = path.join(here, '..', '.env');
 if (fs.existsSync(rootEnvPath)) {
-  dotenv.config({ path: rootEnvPath, override: true });
+  const parsed = dotenv.parse(fs.readFileSync(rootEnvPath, 'utf8'));
+  for (const [k, v] of Object.entries(parsed)) {
+    if (v !== '' && (process.env[k] === undefined || process.env[k] === '')) {
+      process.env[k] = v;
+    }
+  }
 }
 
 // Ordered with eu-west-1 first (matches project mvlwemlsqgidhauhebpi)
@@ -176,7 +181,7 @@ async function connectWithPoolerFallback(rawUrl, label) {
 export async function runSqlFiles({ label, folder, files }) {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) {
-    console.warn(`[${label}] DATABASE_URL is not set in root .env. Skipping.`);
+    console.warn(`[${label}] DATABASE_URL is not set in environment or root .env. Skipping.`);
     process.exit(2);
   }
 

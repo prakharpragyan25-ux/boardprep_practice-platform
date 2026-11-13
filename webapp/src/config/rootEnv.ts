@@ -28,7 +28,8 @@ export function parseEnvContent(content: string): Record<string, string> {
 }
 
 /**
- * Loads environment variables strictly from the repository root directory's `.env` file.
+ * Loads environment variables from the repository root directory's `.env` file
+ * without overwriting non-empty variables already provided by the host (e.g. Railway).
  */
 export function ensureRootEnvLoaded(): void {
   if (loaded) return;
@@ -45,7 +46,7 @@ export function ensureRootEnvLoaded(): void {
         fs.readFileSync(/*turbopackIgnore: true*/ rootEnvPath, "utf8")
       );
       for (const [key, value] of Object.entries(parsed)) {
-        if (process.env[key] === undefined || process.env[key] === "") {
+        if (value !== "" && (process.env[key] === undefined || process.env[key] === "")) {
           process.env[key] = value;
         }
       }

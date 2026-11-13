@@ -31,13 +31,13 @@ function parseEnvFile(filePath: string): Record<string, string> {
   return out;
 }
 
-// Strictly load environment variables from the root directory .env file
+// Load environment variables from the root directory .env file without clobbering existing host variables
 const rootEnvPath = path.join(rootDir, ".env");
 const rootEnv = parseEnvFile(rootEnvPath);
 const publicEnvFromRoot: Record<string, string> = {};
 
 for (const [key, value] of Object.entries(rootEnv)) {
-  if (value !== "" || process.env[key] === undefined) {
+  if (value !== "" && (process.env[key] === undefined || process.env[key] === "")) {
     process.env[key] = value;
   }
 }
