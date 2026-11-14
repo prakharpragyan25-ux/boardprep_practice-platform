@@ -24,7 +24,7 @@ when using Supabase Storage buckets for PDFs:
 
 3. Supabase Storage Policies:
    - Added database/policies/revision_policies.sql to allow authenticated
-     students to read revision materials from Supabase Storage buckets.
+     students to read revision materials from Supabase Storage buckets. 
 
 HOW TO USE:
 1. Extract the contents of this zip directly into your project root folder:
