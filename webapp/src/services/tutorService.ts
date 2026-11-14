@@ -1,16 +1,35 @@
 import { getSupabaseAdmin, HttpError } from "../config/supabaseAdmin";
 import { serverCache } from "../lib/serverCache";
 import {
+  STUDENT_STUDY_ONLY_REPLY,
+  answerBuiltInStudyQuestion,
   answerFromSyllabus,
+  answerWebsiteHelp,
   findMatches,
+  isClearlyOffTopicForStudent,
+  isStudyRelatedQuestion,
+  isWebsiteHelpQuestion,
   parseCommand,
   starterQuestions,
+  teacherStarterQuestions,
   type TutorCommand,
+  type TutorUserRole,
 } from "./syllabusMatcher";
 
 export const RATE_LIMIT_MAX = 15;
 export const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 export const QUESTION_MAX = 500;
+
+export {
+  STUDENT_STUDY_ONLY_REPLY,
+  answerBuiltInStudyQuestion,
+  answerWebsiteHelp,
+  isClearlyOffTopicForStudent,
+  isStudyRelatedQuestion,
+  isWebsiteHelpQuestion,
+  teacherStarterQuestions,
+  type TutorUserRole,
+};
 
 export type TutorChatMessage = {
   id: string;
@@ -49,7 +68,16 @@ export function rateLimitWaitSeconds(
 export function validateQuestion(raw: {
   question?: unknown;
   classLevel?: unknown;
-}): { ok: true; question: string; command: TutorCommand; classLevel: 10 | 12 } | { ok: false; error: string } {
+  role?: unknown;
+}):
+  | {
+      ok: true;
+      question: string;
+      command: TutorCommand;
+      classLevel: 10 | 12;
+      role?: TutorUserRole;
+    }
+  | { ok: false; error: string } {
   if (raw.classLevel !== 10 && raw.classLevel !== 12) {
     return { ok: false, error: "Class must be 10 or 12." };
   }
@@ -66,14 +94,26 @@ export function validateQuestion(raw: {
   if (question.length > QUESTION_MAX) {
     return { ok: false, error: `Keep your question under ${QUESTION_MAX} characters.` };
   }
-  return { ok: true, question, command, classLevel: raw.classLevel };
+  const role: TutorUserRole | undefined =
+    raw.role === "teacher" ? "teacher" : raw.role === "student" ? "student" : undefined;
+
+  return {
+    ok: true,
+    question,
+    command,
+    classLevel: raw.classLevel,
+    ...(role ? { role } : {}),
+  };
 }
 
 export function parseClassLevel(raw: unknown): 10 | 12 {
   return Number(raw) === 12 ? 12 : 10;
 }
 
-export function starters(classLevel: 10 | 12) {
+export function starters(classLevel: 10 | 12, role: TutorUserRole = "student") {
+  if (role === "teacher") {
+    return teacherStarterQuestions();
+  }
   return starterQuestions(classLevel);
 }
 
@@ -130,7 +170,7 @@ async function recentQuestionTimes(studentId: string, now: number): Promise<numb
 }
 
 /**
- * Loads recent messages from public.tutor_messages for the authenticated student.
+ * Loads recent messages from public.tutor_messages for the authenticated user.
  * Cached on the server (3 min fresh + 5 min SWR) and invalidated when new messages are sent or cleared.
  */
 export async function loadHistory(studentId: string, limit = 60): Promise<TutorChatMessage[]> {
@@ -173,7 +213,7 @@ export async function loadHistory(studentId: string, limit = 60): Promise<TutorC
 }
 
 /**
- * Clears the saved tutor messages for a student.
+ * Clears the saved tutor messages for a user.
  */
 export async function clearHistory(studentId: string): Promise<void> {
   const { error } = await getSupabaseAdmin()
@@ -185,19 +225,66 @@ export async function clearHistory(studentId: string): Promise<void> {
   serverCache.invalidateByTags(`tutor:${studentId}`, "tutor-telemetry");
 }
 
-function buildTutorSystemPrompt(classLevel: 10 | 12): string {
+function buildStudentSystemPrompt(classLevel: 10 | 12): string {
   return [
-    `You are a knowledgeable, friendly, and helpful AI Tutor for CBSE Class ${classLevel} students in India.`,
-    `You answer students' academic doubts, homework questions, concepts, and general questions clearly and encouragingly.`,
+    `You are the BoardPrep AI Tutor for CBSE Class ${classLevel} students in India.`,
+    "Your ONLY role is to answer study-related and academic questions.",
+    "",
+    "Rules for Students:",
+    `1. If the student asks anything related to studies, academics, school subjects (Mathematics, Science, Physics, Chemistry, Biology, Social Science, History, Geography, Civics/Political Science, Economics, English, Hindi, Sanskrit, Computer Science, Information Technology, Artificial Intelligence, Commerce, Olympiads, etc.), homework problems, formulas, derivations, definitions, exam preparation, or study strategies, answer clearly, accurately, and encouragingly for Class ${classLevel} (CBSE/NCERT level).`,
+    "2. If the student includes '/steps', format the solution in clean numbered steps (Step 1, Step 2...) showing all formulas, substitutions, and calculations.",
+    "3. If the student includes '/explain', provide an intuitive, easy-to-understand walkthrough with relatable real-world examples.",
+    "4. Use clear markdown formatting (bolding, bullet points, numbered lists, math symbols) to make answers easy to read.",
+    `5. STRICT OFF-TOPIC RULE: If the student asks about ANYTHING ELSE that is NOT related to studies or academics (such as video games, movies, sports scores, celebrity gossip, jokes, cooking, shopping, non-academic chit-chat, or teacher website tasks like uploading revision PDFs), DO NOT answer the question. Reply with ONLY this exact sentence:`,
+    STUDENT_STUDY_ONLY_REPLY,
+  ].join("\n");
+}
+
+function buildTeacherSystemPrompt(classLevel: 10 | 12): string {
+  return [
+    `You are the BoardPrep AI Assistant for Teachers (currently viewing Class ${classLevel}).`,
+    "Teachers have unrestricted access: you can answer ANY question they ask — including academic subject questions, question paper creation, lesson planning, general knowledge, everyday questions, AND help with using or navigating the BoardPrep website.",
+    "",
+    "BoardPrep Website Guide for Teachers:",
+    "- **Teacher Hub (`/teacher/dashboard` or `/teacher`):** Main teacher dashboard with classroom stats, class filter chips (All classes, Class 10-A, 10-B, 10-C, 12-A, 12-C), and 7 Classroom Tools.",
+    "- **Where to Upload Revision Sheet PDFs & Videos (`/teacher/revision` or `/teacher/upload`):**",
+    "  1. From the Teacher Hub, click **Upload Revision Sheets** (`/teacher/revision`) or open `/teacher/upload`.",
+    "  2. Select **Class 10** or **Class 12** (assigned to all students of that class).",
+    "  3. Choose the **Subject** and **Chapter**, and optionally type a **Revision Sheet Title**.",
+    "  4. Under **Select Revision Sheet PDF**, pick a `.pdf` file and click **Upload Revision Sheet for Class 10/12** (stored in Supabase bucket `REVISION_SHEETS`).",
+    "  5. View or delete uploaded sheets in the **Uploaded Revision Sheets** list below, or attach a chapter video in the **Revision Sheet Video** section.",
+    "- **Where to Upload & Publish Mock Tests (`/teacher/mock` or `/teacher/upload`):**",
+    "  1. From the Teacher Hub, click **Upload Mock Tests** (`/teacher/mock`).",
+    "  2. Choose **Class 10** or **Class 12**, select **Subject** and **Primary Chapter**, enter a **Mock Test Title**, and set **Time Allowed** (5 to 30 minutes).",
+    "  3. Add **1 to 15 questions** — each can be **MCQ** (2-4 options, select the radio button for the correct answer) or **Subjective** (provide the Teacher's Reference Answer for proportional AI grading).",
+    "  4. Click **Publish Mock Test**.",
+    "- **Where to Schedule Question of the Day (`/teacher/qotd`):**",
+    "  1. From the Teacher Hub, click **Question of the Day** (`/teacher/qotd`) and click **+ Schedule Question**.",
+    "  2. Pick a **Subject** (or click **+ Add New Subject**), **Class Level** (10 or 12), **Scheduled Date** (Today, Tomorrow, +2 Days, +5 Days, or custom date), and choose **Subjective (AI Evaluated)** or **Multiple Choice (MCQ)**.",
+    "- **Where to Post Announcements (`/teacher/announcements`):**",
+    "  1. From the Teacher Hub, click **Announcements** (`/teacher/announcements`).",
+    "  2. Enter the title and message, pick **Priority Level** (Normal, Urgent, Low), **Target Audience** (All Classes, Class 10, Class 12), optional **Expiration Date**, and optional **Pin to top of student dashboard**, then click **Publish Announcement**.",
+    "- **Where to Answer or Discard Student Doubts (`/teacher/doubts`):**",
+    "  1. From the Teacher Hub, click **Student Doubts** (`/teacher/doubts`).",
+    "  2. Filter by **Pending**, **Resolved**, **Discarded**, or **All**. Click **Answer Doubt** to write a response and resolve it, or **Discard / Dismiss** to remove invalid/spam doubts.",
+    "- **Where to View Class Reports (`/teacher/reports`):** Shows the **Who did what** participation/score table and **Chapters needing attention** (students scoring under 60%).",
+    "- **Where to Request Books or PYQs from Admin (`/teacher/requests`):** Open **Content Requests** (`/teacher/requests`) to request a Digital book, PYQ paper, or Mock test from the admin.",
+    "- **Switching Views:** Click **Switch to Student View** in the Teacher Dashboard banner or top bar to preview `/student/dashboard`, and **Teacher View** to return to `/teacher/dashboard`.",
     "",
     "Instructions:",
-    `1. Tailor the depth, terminology, and difficulty appropriately for Class ${classLevel} students (CBSE/NCERT level).`,
-    "2. If the student includes '/steps', format the solution in clean, numbered steps (Step 1, Step 2...) showing all formulas, substitutions, and calculation steps.",
-    "3. If the student includes '/explain', provide an intuitive, easy-to-understand walkthrough with relatable real-world examples.",
-    "4. For general or conversational questions (like 'hello', 'who are you', 'how to study effectively'), respond warmly, politely, and helpfully.",
-    "5. Use clear markdown formatting (bolding, bullet points, numbered lists, math symbols) to make answers easy to read.",
-    "6. Do not refuse to answer academic questions.",
+    "1. Answer any question from the teacher warmly, directly, and thoroughly.",
+    "2. When asked about website features (e.g. where to upload revision PDFs), give clear step-by-step instructions and include markdown links like `[Upload Revision Sheets](/teacher/revision)`.",
+    "3. If `/steps` is used, format the answer in numbered steps (Step 1, Step 2...). If `/explain` is used, give an intuitive walkthrough with examples.",
   ].join("\n");
+}
+
+export function buildTutorSystemPrompt(
+  classLevel: 10 | 12,
+  role: TutorUserRole = "student"
+): string {
+  return role === "teacher"
+    ? buildTeacherSystemPrompt(classLevel)
+    : buildStudentSystemPrompt(classLevel);
 }
 
 function commandHint(command: TutorCommand): string {
@@ -220,24 +307,32 @@ const CANDIDATE_MODELS = [
 export async function askGemini(
   question: string,
   classLevel: 10 | 12,
-  command: TutorCommand
+  command: TutorCommand,
+  role: TutorUserRole = "student"
 ): Promise<{ text: string; matched: boolean } | null> {
   const apiKey = (process.env.GEMINI_API_KEY || process.env.AI_API_KEY || "").trim();
   if (!isValidGeminiKey(apiKey)) return null;
 
-  const preferredModel = (process.env.GEMINI_MODEL || process.env.PRIMARY_GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
-  const modelsToTry = [
-    preferredModel,
-    ...CANDIDATE_MODELS,
-  ].filter((m, i, arr) => m && arr.indexOf(m) === i);
+  const preferredModel = (
+    process.env.GEMINI_MODEL ||
+    process.env.PRIMARY_GEMINI_MODEL ||
+    "gemini-3.5-flash-lite"
+  ).trim();
+  const modelsToTry = [preferredModel, ...CANDIDATE_MODELS].filter(
+    (m, i, arr) => m && arr.indexOf(m) === i
+  );
 
-  const systemPrompt = buildTutorSystemPrompt(classLevel);
+  const systemPrompt = buildTutorSystemPrompt(classLevel, role);
   const hint = commandHint(command);
   const promptParts = [
-    `Student Class Level: Class ${classLevel}`,
+    role === "teacher"
+      ? `User Role: Teacher (Class ${classLevel} context)`
+      : `Student Class Level: Class ${classLevel}`,
     hint ? `Instruction: ${hint}` : "",
     `Question: ${question}`,
-  ].filter(Boolean).join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   for (const model of modelsToTry) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -271,6 +366,15 @@ export async function askGemini(
       if (!rawText) continue;
 
       const sanitized = rawText.replace(/[\u2014\u2013]/g, "-");
+
+      // Normalize off-topic refusal for students
+      if (
+        role === "student" &&
+        /only ask questions related to studies/i.test(sanitized)
+      ) {
+        return { text: STUDENT_STUDY_ONLY_REPLY, matched: true };
+      }
+
       return { text: sanitized, matched: true };
     } catch (err: any) {
       console.warn(`Model ${model} fetch failed:`, err?.message);
@@ -281,12 +385,83 @@ export async function askGemini(
 }
 
 /**
- * Handles answering a question: rate limits, calls Gemini, and persists to tutor_messages.
+ * Pure local/fallback answer resolver for a student or teacher question
+ * (used when Gemini is not configured or unreachable, and in unit tests).
+ */
+export function resolveFallbackAnswer(input: {
+  question: string;
+  classLevel: 10 | 12;
+  command: TutorCommand;
+  role?: TutorUserRole;
+}): TutorAnswer {
+  const role: TutorUserRole = input.role === "teacher" ? "teacher" : "student";
+
+  if (role === "teacher") {
+    const webHelp = answerWebsiteHelp(input.question);
+    if (webHelp) {
+      return { text: webHelp, matched: true, source: "syllabus" };
+    }
+    const local = answerFromSyllabus(input.question, input.classLevel, input.command);
+    if (local.matched) {
+      return { text: local.text, matched: true, source: "syllabus" };
+    }
+    const builtIn = answerBuiltInStudyQuestion(
+      input.question,
+      input.classLevel,
+      input.command
+    );
+    if (builtIn) {
+      return { text: builtIn.text, matched: true, source: "syllabus" };
+    }
+    return {
+      text: [
+        "I am your **BoardPrep Teacher Assistant**! Here is how I can help you right now:",
+        "- **Upload Revision PDFs:** Go to [Upload Revision Sheets](/teacher/revision) (or [/teacher/upload](/teacher/upload)) to upload chapter PDFs to `REVISION_SHEETS`.",
+        "- **Publish Mock Tests:** Go to [Upload Mock Tests](/teacher/mock) to create timed MCQ and AI-evaluated subjective papers.",
+        "- **Question of the Day:** Go to [Question of the Day](/teacher/qotd) to schedule daily questions.",
+        "- **Student Doubts & Announcements:** Manage doubts at [Student Doubts](/teacher/doubts) or post class notices at [Announcements](/teacher/announcements).",
+        "- **Academic & General Questions:** Ask any Class 10/12 concept question (or connect `GEMINI_API_KEY` on the server for open-ended AI generation).",
+      ].join("\n"),
+      matched: true,
+      source: "syllabus",
+    };
+  }
+
+  // Student role: only study-related questions are allowed
+  if (isClearlyOffTopicForStudent(input.question)) {
+    return { text: STUDENT_STUDY_ONLY_REPLY, matched: true, source: "syllabus" };
+  }
+
+  const local = answerFromSyllabus(input.question, input.classLevel, input.command);
+  if (local.matched) {
+    return { text: local.text, matched: true, source: "syllabus" };
+  }
+
+  const builtIn = answerBuiltInStudyQuestion(
+    input.question,
+    input.classLevel,
+    input.command
+  );
+  if (builtIn) {
+    return { text: builtIn.text, matched: true, source: "syllabus" };
+  }
+
+  return { text: STUDENT_STUDY_ONLY_REPLY, matched: true, source: "syllabus" };
+}
+
+/**
+ * Handles answering a question: rate limits, enforces role rules, calls Gemini, and persists to tutor_messages.
  */
 export async function answerQuestion(
   studentId: string,
-  input: { question: string; classLevel: 10 | 12; command: TutorCommand }
+  input: {
+    question: string;
+    classLevel: 10 | 12;
+    command: TutorCommand;
+    role?: TutorUserRole;
+  }
 ): Promise<TutorAnswer> {
+  const role: TutorUserRole = input.role === "teacher" ? "teacher" : "student";
   const now = Date.now();
   const timestamps = await recentQuestionTimes(studentId, now);
   const wait = rateLimitWaitSeconds(timestamps, now);
@@ -306,21 +481,26 @@ export async function answerQuestion(
   inMemoryTimestamps.set(studentId, currentHistory);
 
   let answer: TutorAnswer;
-  const aiResult = await askGemini(input.question, input.classLevel, input.command);
 
-  if (aiResult) {
-    answer = { text: aiResult.text, matched: true, source: "ai" };
+  // For students, immediately reject clearly non-study or website-admin questions
+  if (role === "student" && isClearlyOffTopicForStudent(input.question)) {
+    answer = {
+      text: STUDENT_STUDY_ONLY_REPLY,
+      matched: true,
+      source: "syllabus",
+    };
   } else {
-    const local = answerFromSyllabus(input.question, input.classLevel, input.command);
-    // If local matcher also didn't match, give a friendly default answer instead of a hard refusal
-    if (!local.matched && input.question.trim().length > 0) {
-      answer = {
-        text: `I'm here to help with your Class ${input.classLevel} studies! Could you rephrase or give a bit more detail about what you'd like to learn? (You can also type /steps to see a problem solved step-by-step or /explain for concept explanations).`,
-        matched: true,
-        source: "syllabus",
-      };
+    const aiResult = await askGemini(
+      input.question,
+      input.classLevel,
+      input.command,
+      role
+    );
+
+    if (aiResult) {
+      answer = { text: aiResult.text, matched: aiResult.matched, source: "ai" };
     } else {
-      answer = { text: local.text, matched: local.matched, source: "syllabus" };
+      answer = resolveFallbackAnswer({ ...input, role });
     }
   }
 
@@ -360,13 +540,15 @@ export class TutorService {
   static async askQuestion(
     studentIdOrToken: string | null,
     question: string,
-    classLevel: 10 | 12 = 10
+    classLevel: 10 | 12 = 10,
+    role: TutorUserRole = "student"
   ): Promise<TutorReply> {
     const { command, question: q } = parseCommand(question);
     return answerQuestion(studentIdOrToken || "anon-student", {
       question: q,
       classLevel,
       command,
+      role,
     });
   }
 

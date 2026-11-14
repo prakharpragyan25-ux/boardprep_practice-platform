@@ -1,9 +1,10 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 /*
- * Makes an AI answer easy to read as plain text. The model often answers with markdown and LaTeX, such as **bold**, $$2x = 8$$
- * and \frac{8}{2}. This turns bold into real bold and writes the common maths signs in plain characters. It never changes the meaning.
- * Every pattern starts with a real backslash followed by the command and a word boundary, so ordinary words are never touched.
+ * Makes an AI answer easy to read as plain text. The model often answers with markdown and LaTeX, such as **bold**, $$2x = 8$$,
+ * \frac{8}{2}, and internal navigation links like [Upload Revision Sheets](/teacher/revision).
+ * This turns bold into real bold, links into clickable Next.js Links, and writes common maths signs in plain characters.
  */
 const plainMath = (s: string) =>
   s
@@ -26,7 +27,21 @@ const plainMath = (s: string) =>
     .replace(/(^|\n)#{1,4}\s+/g, "$1");
 
 export function formatAnswer(raw: string): ReactNode[] {
-  return plainMath(raw)
-    .split(/(\*\*[^*]+\*\*)/g)
-    .map((part, i) => (part.startsWith("**") && part.endsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : part));
+  const cleaned = plainMath(raw);
+  const tokens = cleaned.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(\/[a-zA-Z0-9_\-/?.=&]+\))/g);
+
+  return tokens.map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    const linkMatch = /^\[([^\]]+)\]\((\/[a-zA-Z0-9_\-/?.=&]+)\)$/.exec(part);
+    if (linkMatch) {
+      return (
+        <Link key={i} href={linkMatch[2]}>
+          {linkMatch[1]}
+        </Link>
+      );
+    }
+    return part;
+  });
 }

@@ -182,6 +182,15 @@ export default function TeacherHomePage() {
       tone: "copper",
       doodle: "clip",
     },
+    {
+      href: `${basePrefix}/ai-chat`,
+      title: "Ask AI Assistant",
+      note: "Ask anything — subject questions, test ideas, or website help",
+      icon: "ai",
+      tone: "blue",
+      doodle: "bulb",
+      badge: "AI",
+    },
   ];
 
   return (

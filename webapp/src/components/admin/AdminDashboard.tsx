@@ -111,6 +111,38 @@ export default function AdminDashboard() {
               {metrics ? `Student tutor messages · ${metrics.dateUtc} UTC` : "Student tutor messages"}
             </span>
           </article>
+
+          <Link
+            href="/admin/users"
+            className="card tch-stat"
+            style={{
+              ["--accent" as string]: "var(--sage)",
+              textDecoration: "none",
+            }}
+          >
+            <span className="tch-stat-ico">
+              <Icon name="users" size={20} />
+            </span>
+            <span className="tch-stat-num adm-stat-word">Users</span>
+            <span className="tch-stat-label">User &amp; Role Manager</span>
+            <span className="tch-stat-sub">Promote teachers &amp; assign classes →</span>
+          </Link>
+
+          <Link
+            href="/admin/storage"
+            className="card tch-stat"
+            style={{
+              ["--accent" as string]: "var(--yellow)",
+              textDecoration: "none",
+            }}
+          >
+            <span className="tch-stat-ico">
+              <Icon name="mock" size={20} />
+            </span>
+            <span className="tch-stat-num adm-stat-word">Audit</span>
+            <span className="tch-stat-label">Storage &amp; Syllabus</span>
+            <span className="tch-stat-sub">Audit PDFs, mocks &amp; chapters →</span>
+          </Link>
         </div>
       </section>
 

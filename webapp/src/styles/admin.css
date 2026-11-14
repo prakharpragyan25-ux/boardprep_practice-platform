@@ -229,6 +229,11 @@
   width: 100%;
 }
 
+.adm-stats-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 600px;
+}
+
 .adm-shell .tch-stat {
   min-width: 0;
 }
@@ -783,6 +788,9 @@
 
 @media (max-width: 320px) {
   .adm-stats-3 {
+    grid-template-columns: 1fr;
+  }
+  .adm-stats-2 {
     grid-template-columns: 1fr;
   }
 }

@@ -2,18 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useSession } from "@/components/session";
 import ClassNote from "@/components/ClassNote";
 import SyncNotice from "@/components/SyncNotice";
 import { formatAnswer } from "@/lib/formatAnswer";
 import { useClassLevel } from "@/lib/useClassLevel";
 import {
+  STUDENT_STUDY_ONLY_REPLY,
   askTutor,
   clearTutorHistory,
   loadTutorHistory,
   starterQuestions,
+  teacherStarterQuestions,
   type TutorReply,
+  type TutorUserRole,
 } from "@/lib/tutor";
 import PromptBar from "@/components/reactbits/PromptBar/PromptBar";
 
@@ -25,13 +28,19 @@ type Msg = {
 };
 
 const MAX_KEPT = 60;
-const key = (userId: string) => `boardprep.chat.${userId}`;
+const key = (userId: string, role: TutorUserRole) => `boardprep.chat.${userId}.${role}`;
 const makeId = () => `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export default function TutorChat() {
   const session = useSession();
+  const pathname = usePathname() ?? "";
   const [classLevel] = useClassLevel();
   const searchParams = useSearchParams();
+
+  const isTeacher =
+    session.role === "teacher" ||
+    ((session.role === "admin" || Boolean(session.admin)) && !pathname.startsWith("/student"));
+  const effectiveRole: TutorUserRole = isTeacher ? "teacher" : "student";
 
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [ready, setReady] = useState(false);
@@ -47,7 +56,9 @@ export default function TutorChat() {
   useEffect(() => {
     let cancelled = false;
     try {
-      const raw = localStorage.getItem(key(session.userId));
+      const raw =
+        localStorage.getItem(key(session.userId, effectiveRole)) ??
+        localStorage.getItem(`boardprep.chat.${session.userId}`);
       const list = raw ? (JSON.parse(raw) as Msg[]) : [];
       if (Array.isArray(list)) setMsgs(list);
     } catch {
@@ -68,7 +79,7 @@ export default function TutorChat() {
       if (h.starters?.length) setServerStarters(h.starters);
     };
 
-    loadTutorHistory(classLevel, applyHistory)
+    loadTutorHistory(classLevel, applyHistory, effectiveRole)
       .then(applyHistory)
       .catch(() => {});
 
@@ -76,13 +87,16 @@ export default function TutorChat() {
       cancelled = true;
       run.current++;
     };
-  }, [session.userId, classLevel]);
+  }, [session.userId, classLevel, effectiveRole]);
 
   // Persist to local storage & auto-scroll
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(key(session.userId), JSON.stringify(msgs.slice(-MAX_KEPT)));
+      localStorage.setItem(
+        key(session.userId, effectiveRole),
+        JSON.stringify(msgs.slice(-MAX_KEPT))
+      );
     } catch {
       /* ignore */
     }
@@ -92,7 +106,7 @@ export default function TutorChat() {
         behavior: "smooth",
       });
     }
-  }, [msgs, ready, session.userId, thinking]);
+  }, [msgs, ready, session.userId, effectiveRole, thinking]);
 
   // Auto-prompt if query parameter is provided (e.g. from DoubtBoard)
   useEffect(() => {
@@ -114,7 +128,7 @@ export default function TutorChat() {
 
     const currentRun = ++run.current;
 
-    askTutor(question, classLevel)
+    askTutor(question, classLevel, effectiveRole)
       .then((reply: TutorReply) => {
         if (run.current !== currentRun) return;
         setMsgs((m) => [
@@ -134,24 +148,37 @@ export default function TutorChat() {
   function handleClearChat() {
     setMsgs([]);
     try {
-      localStorage.removeItem(key(session.userId));
+      localStorage.removeItem(key(session.userId, effectiveRole));
+      localStorage.removeItem(`boardprep.chat.${session.userId}`);
     } catch {}
     clearTutorHistory().catch(() => {
       setError("Could not clear saved chat history on the server.");
     });
   }
 
-  const starters = serverStarters ?? starterQuestions(classLevel);
+  const starters =
+    serverStarters ??
+    (isTeacher ? teacherStarterQuestions() : starterQuestions(classLevel));
 
   return (
     <div className="stack" style={{ maxWidth: 760, margin: "0 auto", width: "100%" }}>
       {/* Page Header */}
       <div>
-        <h1 style={{ fontSize: "1.9rem", margin: "0 0 0.4rem" }}>AI Tutor</h1>
+        <h1 style={{ fontSize: "1.9rem", margin: "0 0 0.4rem" }}>
+          {isTeacher ? "AI Assistant" : "AI Tutor"}
+        </h1>
         <p style={{ margin: 0, color: "var(--ink-muted)", lineHeight: 1.5 }}>
-          Ask academic doubts, request step-by-step solutions with <code>/steps</code>, or intuitive explanations with <code>/explain</code>.
+          {isTeacher ? (
+            <>
+              Ask anything — subject concepts, question creation, or help navigating the website (like where to upload revision PDFs or publish mock tests). Use <code>/steps</code> or <code>/explain</code> anytime.
+            </>
+          ) : (
+            <>
+              Ask any study-related doubt, request step-by-step solutions with <code>/steps</code>, or intuitive explanations with <code>/explain</code>.
+            </>
+          )}
         </p>
-        <ClassNote classLevel={classLevel} />
+        {!isTeacher && <ClassNote classLevel={classLevel} />}
         <SyncNotice what="tutor" />
       </div>
 
@@ -163,10 +190,14 @@ export default function TutorChat() {
           {ready && msgs.length === 0 && (
             <div className="notice" style={{ margin: "0.5rem 0", lineHeight: 1.55 }}>
               <div style={{ fontWeight: 800, fontSize: "0.85rem", color: "var(--yellow)", marginBottom: "0.25rem" }}>
-                BoardPrep AI Tutor • Class {classLevel}
+                {isTeacher
+                  ? "BoardPrep Teacher AI Assistant"
+                  : `BoardPrep AI Tutor • Class ${classLevel}`}
               </div>
               <p style={{ margin: 0 }}>
-                Hello {session.displayName}! I am your AI Tutor. Ask me any question, doubt, or problem you want help with, or try one of the suggestions below.
+                {isTeacher
+                  ? `Hello ${session.displayName}! You can ask me anything — from subject questions and lesson ideas to help with website features like where to upload revision PDFs, how to create mock tests, or how to schedule Question of the Day.`
+                  : `Hello ${session.displayName}! I am your AI Tutor. Ask me any study-related question, academic doubt, or problem you want help with, or try one of the suggestions below.`}
               </p>
             </div>
           )}
@@ -178,13 +209,16 @@ export default function TutorChat() {
               <div key={m.id} className={`bubble ${isUser ? "me" : "tutor"}`}>
                 <span className="sr-only">{isUser ? "You: " : "AI Tutor: "}</span>
                 <div>{isUser ? m.text : formatAnswer(m.text)}</div>
-                {!isUser && m.matched === false && (
-                  <div style={{ marginTop: "0.6rem", paddingTop: "0.5rem", borderTop: "1px solid var(--line)" }}>
-                    <Link href="/student/doubts">
-                      Post as a doubt for a teacher →
-                    </Link>
-                  </div>
-                )}
+                {!isUser &&
+                  !isTeacher &&
+                  m.matched === false &&
+                  m.text !== STUDENT_STUDY_ONLY_REPLY && (
+                    <div style={{ marginTop: "0.6rem", paddingTop: "0.5rem", borderTop: "1px solid var(--line)" }}>
+                      <Link href="/student/doubts">
+                        Post as a doubt for a teacher →
+                      </Link>
+                    </div>
+                  )}
               </div>
             );
           })}
@@ -226,14 +260,26 @@ export default function TutorChat() {
           </div>
         )}
 
-        {/* Prompt Input Bar (No Model Selection, No Nova wrapper bloat) */}
+        {/* Prompt Input Bar */}
         <div className="chat-input-wrapper">
           <PromptBar
-            placeholder="Ask any doubt or question (e.g. /steps derive quadratic formula)..."
-            sources={[
-              { key: "maths", name: "Maths", description: "Mathematics questions" },
-              { key: "science", name: "Science", description: "Science & physics doubts" },
-            ]}
+            placeholder={
+              isTeacher
+                ? "Ask anything, or ask for help with the website (e.g. where to upload revision PDFs)..."
+                : "Ask any study-related question (e.g. /steps derive quadratic formula)..."
+            }
+            sources={
+              isTeacher
+                ? [
+                    { key: "website", name: "Website Help", description: "Where to upload PDFs, mocks, QOTD" },
+                    { key: "maths", name: "Maths", description: "Mathematics questions" },
+                    { key: "science", name: "Science", description: "Science & physics doubts" },
+                  ]
+                : [
+                    { key: "maths", name: "Maths", description: "Mathematics questions" },
+                    { key: "science", name: "Science", description: "Science & physics doubts" },
+                  ]
+            }
             commands={[
               { key: "steps", name: "/steps", description: "Step-by-step solution with formulas" },
               { key: "explain", name: "/explain", description: "Intuitive concept walkthrough" },

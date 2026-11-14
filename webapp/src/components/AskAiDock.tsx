@@ -3,7 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { askTutor } from "@/lib/tutor";
+import "@/styles/study-tools.css";
+import { useSession } from "@/components/session";
+import {
+  askTutor,
+  starterQuestions,
+  teacherStarterQuestions,
+  type TutorUserRole,
+} from "@/lib/tutor";
 import { formatAnswer } from "@/lib/formatAnswer";
 import { useClassLevel } from "@/lib/useClassLevel";
 
@@ -16,12 +23,13 @@ let counter = 0;
 /*
  * Ask AI, from anywhere, without leaving the page. Two helpers sit on every signed-in page:
  *  1. A round button in the corner. Tap it and a large chat panel opens over the page. Ask there and the answer appears there.
- *  2. When the student selects text on the page (a question, a paragraph), a small "Ask AI about this" chip appears next to it.
+ *  2. When the user selects text on the page (a question, a paragraph), a small "Ask AI about this" chip appears next to it.
  *     Tap it and the panel opens and asks that text straight away.
- * The panel is full screen on a phone. Hidden on the AI page itself and during a test.
+ * Students can ask study-related questions only; teachers can ask anything including website navigation help.
  */
 export default function AskAiDock() {
   const path = usePathname() ?? "";
+  const session = useSession();
   const [classLevel] = useClassLevel();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -34,7 +42,19 @@ export default function AskAiDock() {
   const run = useRef(0);
   const chip = useRef<{ range: Range; text: string } | null>(null);
 
-  const hidden = path.startsWith("/student/ai-chat") || path.startsWith("/student/tests/");
+  const isTeacher =
+    session.role === "teacher" ||
+    ((session.role === "admin" || Boolean(session.admin)) && !path.startsWith("/student"));
+  const effectiveRole: TutorUserRole = isTeacher ? "teacher" : "student";
+
+  const hidden =
+    path.startsWith("/student/ai-chat") ||
+    path.startsWith("/teacher/ai-chat") ||
+    path.startsWith("/student/tests/");
+
+  const starters = isTeacher
+    ? teacherStarterQuestions(4)
+    : starterQuestions(classLevel, 3);
 
   function ask(raw: string) {
     const q = raw.trim().slice(0, MAX);
@@ -47,7 +67,7 @@ export default function AskAiDock() {
     setMsgs((m) => [...m, { id: ++counter, from: "me", text: q }]);
     setThinking(true);
     const mine = ++run.current;
-    askTutor(q, classLevel)
+    askTutor(q, classLevel, effectiveRole)
       .then((r) => run.current === mine && setMsgs((m) => [...m, { id: ++counter, from: "tutor", text: r.text }]))
       .catch((e: unknown) => run.current === mine && setMsgs((m) => [...m, { id: ++counter, from: "tutor", text: e instanceof Error ? e.message : "The AI tutor could not answer. Please try again.", error: true }]))
       .finally(() => run.current === mine && setThinking(false));
@@ -173,16 +193,49 @@ export default function AskAiDock() {
           <header className="ask-head">
             <div>
               <strong>Ask AI</strong>
-              <small>Class {classLevel}</small>
+              <small>
+                {isTeacher
+                  ? "Teacher Assistant • Ask anything & website help"
+                  : `Class ${classLevel} • Study Questions Only`}
+              </small>
             </div>
             <div className="ask-head-actions">
-              <Link href="/student/ai-chat" className="ask-full" onClick={() => setOpen(false)}>Open full chat</Link>
+              <Link
+                href={isTeacher ? "/teacher/ai-chat" : "/student/ai-chat"}
+                className="ask-full"
+                onClick={() => setOpen(false)}
+              >
+                Open full chat
+              </Link>
               <button type="button" className="ask-close" aria-label="Close" onClick={() => setOpen(false)}>×</button>
             </div>
           </header>
 
           <div className="ask-log" ref={log} role="log" aria-live="polite">
-            {msgs.length === 0 && <p className="muted ask-empty">Copy a question from a paper or book, paste it below, and the answer appears here. You stay on this page.</p>}
+            {msgs.length === 0 && (
+              <div style={{ margin: "auto 0", display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+                <p className="muted ask-empty" style={{ margin: 0 }}>
+                  {isTeacher
+                    ? "Ask anything — subject concepts, question ideas, or help with the website (like where to upload revision PDFs, publish mock tests, or schedule Question of the Day)."
+                    : "Ask any study-related question, or copy a question from a paper or book and paste it below. You stay on this page."}
+                </p>
+                {starters.length > 0 && (
+                  <div className="chips" style={{ justifyContent: "center" }}>
+                    {starters.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        className="chip chip-btn"
+                        onClick={() => ask(q)}
+                        disabled={thinking}
+                      >
+                        {q.length > 56 ? `${q.slice(0, 53)}...` : q}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {msgs.map((m) => (
               <div key={m.id} className={`bubble ${m.from}${m.error ? " error" : ""}`}>
                 <span className="sr-only">{m.from === "me" ? "You: " : "AI tutor: "}</span>
@@ -201,7 +254,11 @@ export default function AskAiDock() {
               rows={3}
               maxLength={MAX}
               value={text}
-              placeholder="Paste or type a question"
+              placeholder={
+                isTeacher
+                  ? "Ask anything or ask for website help (e.g., where to upload revision PDFs)..."
+                  : "Paste or type a study-related question..."
+              }
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {

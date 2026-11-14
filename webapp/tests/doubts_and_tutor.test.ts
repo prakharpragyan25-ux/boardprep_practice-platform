@@ -1,8 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { validateDoubtInput, validateAnswer, toDoubtRecord, DOUBT_MAX } from "../src/services/doubtService";
-import { answerFromSyllabus, findMatches, formatSteps, parseCommand, starterQuestions } from "../src/services/syllabusMatcher";
-import { rateLimitWaitSeconds, validateQuestion, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS } from "../src/services/tutorService";
+import {
+  answerFromSyllabus,
+  findMatches,
+  formatSteps,
+  parseCommand,
+  starterQuestions,
+} from "../src/services/syllabusMatcher";
+import {
+  STUDENT_STUDY_ONLY_REPLY,
+  rateLimitWaitSeconds,
+  resolveFallbackAnswer,
+  validateQuestion,
+  RATE_LIMIT_MAX,
+  RATE_LIMIT_WINDOW_MS,
+} from "../src/services/tutorService";
 import { bearerToken } from "../src/config/supabaseAdmin";
 
 test("doubt validation: whitespace does not count towards the minimum", () => {
@@ -43,6 +56,84 @@ test("syllabus matching finds the right sample question and stays within the cla
   const miss = answerFromSyllabus("Who won the cricket world cup", 10);
   assert.equal(miss.matched, false);
   assert.match(miss.text, /will not guess/);
+});
+
+test("students can ask study-related questions and receive study-only reply for non-study questions", () => {
+  const studyHit = resolveFallbackAnswer({
+    question: "If 2x + 6 = 14, what is x?",
+    classLevel: 10,
+    command: null,
+    role: "student",
+  });
+  assert.match(studyHit.text, /x = 4/);
+
+  const conceptHit = resolveFallbackAnswer({
+    question: "What is photosynthesis?",
+    classLevel: 10,
+    command: null,
+    role: "student",
+  });
+  assert.match(conceptHit.text, /Photosynthesis/i);
+
+  const offTopicCricket = resolveFallbackAnswer({
+    question: "Who won the cricket world cup",
+    classLevel: 10,
+    command: null,
+    role: "student",
+  });
+  assert.equal(offTopicCricket.text, STUDENT_STUDY_ONLY_REPLY);
+
+  const offTopicGame = resolveFallbackAnswer({
+    question: "How to play GTA 5 and Minecraft",
+    classLevel: 10,
+    command: null,
+    role: "student",
+  });
+  assert.equal(offTopicGame.text, STUDENT_STUDY_ONLY_REPLY);
+
+  const offTopicWebsite = resolveFallbackAnswer({
+    question: "Where to upload revision PDFs?",
+    classLevel: 10,
+    command: null,
+    role: "student",
+  });
+  assert.equal(offTopicWebsite.text, STUDENT_STUDY_ONLY_REPLY);
+});
+
+test("teachers can ask anything including website help like where to upload revision PDFs", () => {
+  const revHelp = resolveFallbackAnswer({
+    question: "Where to upload revision PDFs?",
+    classLevel: 10,
+    command: null,
+    role: "teacher",
+  });
+  assert.match(revHelp.text, /\/teacher\/revision/);
+  assert.match(revHelp.text, /REVISION_SHEETS/);
+
+  const mockHelp = resolveFallbackAnswer({
+    question: "How do I upload a mock test?",
+    classLevel: 10,
+    command: null,
+    role: "teacher",
+  });
+  assert.match(mockHelp.text, /\/teacher\/mock/);
+
+  const qotdHelp = resolveFallbackAnswer({
+    question: "How to schedule Question of the Day?",
+    classLevel: 10,
+    command: null,
+    role: "teacher",
+  });
+  assert.match(qotdHelp.text, /\/teacher\/qotd/);
+
+  const generalTeacher = resolveFallbackAnswer({
+    question: "Hello, how can you help me today?",
+    classLevel: 10,
+    command: null,
+    role: "teacher",
+  });
+  assert.notEqual(generalTeacher.text, STUDENT_STUDY_ONLY_REPLY);
+  assert.match(generalTeacher.text, /Teacher Assistant/);
 });
 
 test("/steps and /explain commands", () => {
@@ -87,6 +178,8 @@ test("question validation", () => {
   assert.equal(validateQuestion({ question: "a".repeat(501), classLevel: 10 }).ok, false);
   const v = validateQuestion({ question: "/steps solve 2x + 6 = 14", classLevel: 10 });
   assert.ok(v.ok && v.command === "steps" && v.question === "solve 2x + 6 = 14");
+  const vt = validateQuestion({ question: "where to upload revision pdf", classLevel: 10, role: "teacher" });
+  assert.ok(vt.ok && vt.role === "teacher");
 });
 
 test("bearer token parsing", () => {
@@ -95,4 +188,3 @@ test("bearer token parsing", () => {
   assert.equal(bearerToken("Basic abc"), null);
   assert.equal(bearerToken(undefined), null);
 });
-
