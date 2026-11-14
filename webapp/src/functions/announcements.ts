@@ -1,10 +1,10 @@
-import { HttpError } from "../config/supabaseAdmin";
 import { requireTeacherOrAdmin } from "./adminDoubts";
 import {
   createAnnouncement,
   deleteAnnouncement,
   listActiveAnnouncements,
   listAllAnnouncements,
+  parseStrictBoolean,
   updateAnnouncement,
   type AnnouncementInput,
 } from "../services/announcementService";
@@ -40,8 +40,10 @@ export async function handleAnnouncements(req: BackendRequest): Promise<BackendR
           ? body.target_classes
           : ["all"];
         const expiresAt = typeof body.expiresAt === "string" ? body.expiresAt : typeof body.expires_at === "string" ? body.expires_at : null;
-        const isPinned = Boolean(body.isPinned ?? body.is_pinned);
-        const isActive = body.isActive !== false && body.is_active !== false;
+        const rawPinned = body.isPinned !== undefined ? body.isPinned : body.is_pinned;
+        const isPinned = parseStrictBoolean(rawPinned, false);
+        const rawActive = body.isActive !== undefined ? body.isActive : body.is_active;
+        const isActive = parseStrictBoolean(rawActive, true);
         const authorName = typeof body.authorName === "string" ? body.authorName : typeof body.author_name === "string" ? body.author_name : "Teacher";
 
         const input: AnnouncementInput = {
@@ -55,8 +57,8 @@ export async function handleAnnouncements(req: BackendRequest): Promise<BackendR
           authorName,
         };
 
-        const announcement = await createAnnouncement(user.userId ?? "admin", authorName, input);
-        const announcements = await listAllAnnouncements();
+        const announcement = await createAnnouncement(user.userId ?? "admin", authorName, input, user.role);
+        const announcements = await listAllAnnouncements(true);
         return ok({ announcement, announcements }, 201);
       }
 
@@ -73,13 +75,13 @@ export async function handleAnnouncements(req: BackendRequest): Promise<BackendR
         if (body.target_classes !== undefined) updates.targetClasses = body.target_classes as string[];
         if (body.expiresAt !== undefined) updates.expiresAt = body.expiresAt as string;
         if (body.expires_at !== undefined) updates.expiresAt = body.expires_at as string;
-        if (body.isPinned !== undefined) updates.isPinned = Boolean(body.isPinned);
-        if (body.is_pinned !== undefined) updates.isPinned = Boolean(body.is_pinned);
-        if (body.isActive !== undefined) updates.isActive = Boolean(body.isActive);
-        if (body.is_active !== undefined) updates.isActive = Boolean(body.is_active);
+        if (body.isPinned !== undefined) updates.isPinned = parseStrictBoolean(body.isPinned, false);
+        if (body.is_pinned !== undefined) updates.isPinned = parseStrictBoolean(body.is_pinned, false);
+        if (body.isActive !== undefined) updates.isActive = parseStrictBoolean(body.isActive, true);
+        if (body.is_active !== undefined) updates.isActive = parseStrictBoolean(body.is_active, true);
 
         const announcement = await updateAnnouncement(id, updates);
-        const announcements = await listAllAnnouncements();
+        const announcements = await listAllAnnouncements(true);
         return ok({ announcement, announcements });
       }
 
@@ -89,7 +91,7 @@ export async function handleAnnouncements(req: BackendRequest): Promise<BackendR
         if (!id) return fail(400, "Announcement id is required.");
 
         await deleteAnnouncement(id);
-        const announcements = await listAllAnnouncements();
+        const announcements = await listAllAnnouncements(true);
         return ok({ ok: true, announcements });
       }
 

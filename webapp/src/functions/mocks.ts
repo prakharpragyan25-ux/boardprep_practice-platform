@@ -171,7 +171,7 @@ export async function handleMockSubmit(
     if (!parsed.ok) return fail(400, parsed.error);
 
     const customTest =
-      body.customTest && typeof body.customTest === "object"
+      !supabaseIsConfigured && body.customTest && typeof body.customTest === "object"
         ? (body.customTest as { test?: any; questions?: any[] })
         : undefined;
 

@@ -115,7 +115,8 @@ async function rawNetworkFetch<T>(
   path: string,
   effectiveToken: string | null,
   method: string,
-  body?: unknown
+  body?: unknown,
+  forceNetwork?: boolean
 ): Promise<T | null> {
   let res: Response;
   try {
@@ -124,7 +125,7 @@ async function rawNetworkFetch<T>(
     res = await fetch(path, {
       method,
       credentials: "same-origin",
-      cache: method === "GET" ? "default" : "no-store",
+      cache: method === "GET" && !forceNetwork ? "default" : "no-store",
       headers: {
         "x-boardprep-scope": getSession()?.userId ?? "anon",
         ...(effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {}),
@@ -163,7 +164,7 @@ export async function apiCall<T>(
       return await swrFetch<T | null>(
         cacheKey,
         async () => {
-          const fresh = await rawNetworkFetch<T>(path, effectiveToken, "GET");
+          const fresh = await rawNetworkFetch<T>(path, effectiveToken, "GET", undefined, init.forceNetwork);
           if (fresh === null) {
             const fallback = getCached<T>(cacheKey);
             if (fallback !== null) return fallback;
@@ -188,7 +189,7 @@ export async function apiCall<T>(
   }
 
   // For mutations (POST, PUT, PATCH, DELETE), execute immediately and invalidate related caches
-  const result = await rawNetworkFetch<T>(path, effectiveToken, method, init.body);
+  const result = await rawNetworkFetch<T>(path, effectiveToken, method, init.body, true);
   const baseResource = path.split("?")[0];
   invalidateClientCache(`api:${baseResource}`);
   return result;

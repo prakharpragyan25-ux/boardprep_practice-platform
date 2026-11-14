@@ -466,6 +466,16 @@ export async function refreshSession(): Promise<AppSession | null> {
   return session;
 }
 
+const LOCAL_STORAGE_WIPE_PREFIXES = [
+  "boardprep.attempts.",
+  "boardprep.progress.",
+  "boardprep.tutor.",
+  "boardprep.qotd.",
+  "boardprep.custom_mocks.",
+  "boardprep.custom_revision_sheets.",
+  "boardprep.announcements.",
+];
+
 function clearLocal() {
   try {
     sessionStorage.removeItem(SESSION_KEY);
@@ -477,13 +487,34 @@ function clearLocal() {
   clearClientCache();
   try {
     localStorage.removeItem(CLASS_KEY);
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (
+        k &&
+        k !== "boardprep.theme" &&
+        k !== "boardprep.lite" &&
+        LOCAL_STORAGE_WIPE_PREFIXES.some((prefix) => k.startsWith(prefix))
+      ) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      localStorage.removeItem(k);
+    }
   } catch {
     /* nothing to clear */
   }
 }
 
 export function signOut() {
-  if (getSession()?.userId === ADMIN_KEY_USER) {
+  const current = getSession();
+  if (
+    current?.userId === ADMIN_KEY_USER ||
+    current?.userId === "admin" ||
+    current?.admin ||
+    current?.role === "admin"
+  ) {
     void fetch("/api/admin/login", { method: "DELETE" }).catch(() => undefined);
   }
   clearLocal();

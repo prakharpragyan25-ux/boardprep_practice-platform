@@ -1,4 +1,4 @@
-// Checks of the admin key logic with a made-up key. Run from backend/: node --experimental-strip-types tests/adminKey.test.mts
+// Checks of the admin key logic with a made-up key. Run from webapp/: node --experimental-strip-types tests/adminKey.test.mts
 import assert from "node:assert/strict";
 const A = await import("../src/config/adminKey.ts");
 
@@ -30,6 +30,34 @@ t("lock after 5 wrong tries", () => {
   assert.equal(A.adminAttemptAllowed(ip, Date.now() + 16 * 60 * 1000), true);
   A.clearAdminFailures(ip);
   assert.equal(A.adminAttemptAllowed(ip), true);
+});
+
+t("global throttle blocks 2nd guess per spoofed IP but allows clean IP on first try", () => {
+  const now = Date.now() + 30 * 60 * 1000;
+  for (let i = 0; i < 100; i++) {
+    A.recordAdminFailure(`10.0.0.${i}`, now);
+  }
+  // Clean IP with 0 prior failures is NOT DoS-blocked
+  assert.equal(A.adminAttemptAllowed("203.0.113.50", now), true);
+  // Unknown IP or an IP that already failed once IS blocked by global ceiling
+  assert.equal(A.adminAttemptAllowed("unknown", now), false);
+  assert.equal(A.adminAttemptAllowed("10.0.0.1", now), false);
+});
+
+t("evicts unlocked entries before locked entries under spoofed IP flood", () => {
+  const now = Date.now() + 60 * 60 * 1000;
+  const lockedIp = "198.51.100.77";
+  for (let i = 0; i < 5; i++) {
+    A.recordAdminFailure(lockedIp, now);
+  }
+  assert.equal(A.adminAttemptAllowed(lockedIp, now), false);
+  // Flood with 5100 single-failure spoofed IPs
+  for (let i = 0; i < 5100; i++) {
+    A.recordAdminFailure(`172.16.${Math.floor(i / 256)}.${i % 256}`, now);
+  }
+  // Locked IP must remain locked and not be evicted by single-failure spoofed IPs
+  assert.equal(A.adminAttemptAllowed(lockedIp, now), false);
+  A.clearAdminFailures(lockedIp, now + 20 * 60 * 1000);
 });
 
 process.env.ADMIN_ACCESS_KEY = "short";

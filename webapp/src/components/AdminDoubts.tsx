@@ -78,7 +78,7 @@ type TutorTelemetry = {
 const OVERDUE_MS = 48 * 60 * 60 * 1000;
 
 /*
- * Upgraded 2-Tab Command Center for /admin and /admin/doubts:
+ * Upgraded 2-Tab Command Center for /admin/doubts:
  * - Tab 1: Doubts Escalation & Moderation (Overdue >48h Pending, Pending, Resolved, Class 10/12 filters, admin reply, moderation editor, status toggles, and permanent delete)
  * - Tab 2: AI Tutor Audit & Quota Monitor (Daily AI chat usage stats, per-student query counts, and read-only conversation viewer for tutor_messages)
  */

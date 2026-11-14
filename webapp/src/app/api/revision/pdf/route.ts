@@ -1,16 +1,24 @@
 import { NextResponse } from "next/server";
-import { handleRevisionPdf } from "@/functions/revision";
+import { handleRevisionPdf, requireRevisionViewer } from "@/functions/revision";
+import { toResponse } from "@/functions/http";
 import { RevisionService } from "@/services/revisionService";
-import { toBackendRequest } from "@/lib/nextAdapter";
+import { toBackendRequest, toNextResponse } from "@/lib/nextAdapter";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+  const backendReq = await toBackendRequest(req);
   const url = new URL(req.url);
 
   // If streaming a locally uploaded PDF directly
   if (url.searchParams.get("stream") === "1") {
+    try {
+      await requireRevisionViewer(backendReq);
+    } catch (err) {
+      return toNextResponse(toResponse(err), req);
+    }
+
     const localPdf = RevisionService.getLocalUploadedPdfBuffer({
       id: url.searchParams.get("id") || undefined,
       chapterSlug: url.searchParams.get("chapter") || undefined,
@@ -31,7 +39,6 @@ export async function GET(req: Request) {
     }
   }
 
-  const backendReq = await toBackendRequest(req);
   const res = await handleRevisionPdf(backendReq);
   const body = res.body as any;
 

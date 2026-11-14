@@ -280,8 +280,9 @@ export async function evaluateSubjectiveAnswerWithAI(params: {
     };
   }
 
+  const isValidGeminiKey = (k: string) => k.length >= 20 && !/^gemini-/i.test(k);
   const apiKey = (process.env.GEMINI_API_KEY || process.env.AI_API_KEY || "").trim();
-  if (apiKey) {
+  if (isValidGeminiKey(apiKey)) {
     const preferredModel = (process.env.GEMINI_MODEL || process.env.PRIMARY_GEMINI_MODEL || "").trim();
     const modelsToTry = [preferredModel, ...CANDIDATE_MODELS].filter(
       (m, i, arr) => m && arr.indexOf(m) === i
@@ -403,11 +404,28 @@ function loadCustomStore(): StoredCustomBundle {
 function saveCustomStore(store: StoredCustomBundle) {
   memoryStore = store;
   try {
+    if (store.tests.length === 0 && store.questions.length === 0 && Object.keys(store.answerKeys).length === 0) {
+      if (fs.existsSync(CUSTOM_STORE_PATH)) {
+        fs.unlinkSync(CUSTOM_STORE_PATH);
+      }
+      return;
+    }
     fs.mkdirSync(path.dirname(CUSTOM_STORE_PATH), { recursive: true });
     fs.writeFileSync(CUSTOM_STORE_PATH, JSON.stringify(store, null, 2), "utf8");
-  } catch {
-    // ignore fs write errors in read-only environments
+  } catch (err) {
+    console.warn("[mockService] Failed to update local mock store:", err);
   }
+}
+
+function removePersistedMock(testId: string, questionIds: string[]) {
+  const store = loadCustomStore();
+  const persistedQuestionIds = new Set(questionIds);
+  store.tests = store.tests.filter((test) => test.id !== testId);
+  store.questions = store.questions.filter((question) => !persistedQuestionIds.has(question.id));
+  for (const questionId of persistedQuestionIds) {
+    delete store.answerKeys[questionId];
+  }
+  saveCustomStore(store);
 }
 
 function findQuestionAnywhere(qId: string): Question | undefined {
@@ -636,7 +654,7 @@ export function validateCreateMockInput(
 
 /**
  * Creates and publishes a teacher-uploaded mock test for all students of a class (10 or 12).
- * Persists to Supabase when configured, and always mirrors to the local store as a fallback.
+ * Persists to Supabase when configured and keeps a local copy only as a fallback.
  */
 export async function createMockTest(rawInput: any): Promise<Test> {
   const parsed = validateCreateMockInput(rawInput);
@@ -776,6 +794,8 @@ export async function createMockTest(rawInput: any): Promise<Test> {
       }))
     );
     if (tqErr) throw new HttpError(500, `Could not link questions to test: ${tqErr.message}`);
+
+    removePersistedMock(testId, builtQuestions.map((question) => question.id));
   }
 
   serverCache.invalidateByTags("mocks", "storage", "curriculum");
@@ -1088,8 +1108,9 @@ export async function submitTestAttempt(
   answers: Record<string, string>,
   inlineCustomTest?: { test?: Test; questions?: Question[] }
 ): Promise<Attempt> {
+  const safeInlineCustomTest = supabaseIsConfigured ? undefined : inlineCustomTest;
   const store = loadCustomStore();
-  const customTest = store.tests.find((t) => t.id === testId) ?? inlineCustomTest?.test;
+  const customTest = store.tests.find((t) => t.id === testId) ?? safeInlineCustomTest?.test;
 
   if (!supabaseIsConfigured || customTest) {
     // Check if the test is in Supabase first when supabaseIsConfigured is true
@@ -1104,7 +1125,7 @@ export async function submitTestAttempt(
       const targetTest = customTest ?? sampleTests.find((t) => t.id === testId);
       if (!targetTest) throw new HttpError(404, "Test not found.");
 
-      const inlineQuestions = inlineCustomTest?.questions ?? targetTest.questions ?? [];
+      const inlineQuestions = safeInlineCustomTest?.questions ?? targetTest.questions ?? [];
       const inlineQMap = new Map(inlineQuestions.map((q) => [q.id, q]));
 
       const orderedQIds =

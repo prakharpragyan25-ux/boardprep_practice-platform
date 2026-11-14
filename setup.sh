@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==================================================================================
 #  BoardPrep Setup (setup.sh)
-#  1. Resolves environment configuration (webapp/.env.local or main directory .env)
+#  1. Resolves environment configuration exclusively from root .env or in-memory env (Railway)
 #  2. Downloads node_modules for webapp/ and database/
 #  3. Runs db-setup.sh to apply database migrations, policies, and seeds
 # ==================================================================================
@@ -26,19 +26,28 @@ if [ "$(node -p "process.versions.node.split('.')[0]")" -lt 20 ]; then
   exit 1
 fi
 
-# 2. Resolve environment file: if webapp/.env.local does not exist, Next.js uses main directory .env
-if [ -f "$ROOT/frontend/.env.local" ] && [ ! -f "$ROOT/webapp/.env.local" ]; then
-  mv "$ROOT/frontend/.env.local" "$ROOT/webapp/.env.local"
-  echo "[setup] Migrated frontend/.env.local to webapp/.env.local."
-fi
+# 2. Enforce exclusive use of root .env or in-memory environment variables (Railway).
+#    Remove any local env files in webapp/ so Next.js never reads them.
+rm -f "$ROOT/webapp/.env" "$ROOT/webapp/.env.local" "$ROOT/webapp/.env.development" "$ROOT/webapp/.env.production" 2>/dev/null || true
 
-if [ -f "$ROOT/webapp/.env.local" ]; then
-  echo "[setup] Using webapp/.env.local."
-elif [ -f "$ROOT/.env" ]; then
-  echo "[setup] No webapp/.env.local found. Next.js will use main directory .env."
+has_in_memory_env() {
+  [ -n "${NEXT_PUBLIC_SUPABASE_URL:-}" ] || \
+  [ -n "${SUPABASE_URL:-}" ] || \
+  [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ] || \
+  [ -n "${DATABASE_URL:-}" ] || \
+  [ -n "${RAILWAY_ENVIRONMENT:-}" ] || \
+  [ -n "${RAILWAY_PROJECT_ID:-}" ]
+}
+
+if [ -f "$ROOT/.env" ]; then
+  echo "[setup] Using root .env ($ROOT/.env)."
+elif has_in_memory_env; then
+  echo "[setup] Using in-memory environment variables (Railway / container mode)."
 elif [ -f "$ROOT/.env.example" ]; then
   cp "$ROOT/.env.example" "$ROOT/.env"
-  echo "[setup] Created .env in main directory from .env.example (used automatically when webapp/.env.local is absent)."
+  echo "[setup] Created root .env from .env.example. Fill in your keys in $ROOT/.env."
+else
+  echo "[setup] Warning: No root .env file or in-memory variables found. Configure $ROOT/.env or Railway variables."
 fi
 
 # 3. Download node_modules for webapp/ and database/

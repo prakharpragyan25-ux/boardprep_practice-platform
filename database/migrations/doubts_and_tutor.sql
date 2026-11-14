@@ -31,3 +31,23 @@ CREATE TABLE IF NOT EXISTS public.tutor_messages (
 
 CREATE INDEX IF NOT EXISTS idx_tutor_messages_student_created
     ON public.tutor_messages(student_id, created_at ASC);
+
+ALTER TABLE public.tutor_messages ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Students can read own tutor messages or teachers/admins read all" ON public.tutor_messages;
+CREATE POLICY "Students can read own tutor messages or teachers/admins read all"
+    ON public.tutor_messages FOR SELECT
+    TO authenticated
+    USING (auth.uid() = student_id OR public.is_teacher_or_admin());
+
+DROP POLICY IF EXISTS "Students can insert own tutor messages" ON public.tutor_messages;
+CREATE POLICY "Students can insert own tutor messages"
+    ON public.tutor_messages FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = student_id);
+
+DROP POLICY IF EXISTS "Students or teachers/admins can delete tutor messages" ON public.tutor_messages;
+CREATE POLICY "Students or teachers/admins can delete tutor messages"
+    ON public.tutor_messages FOR DELETE
+    TO authenticated
+    USING (auth.uid() = student_id OR public.is_teacher_or_admin());

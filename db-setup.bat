@@ -6,7 +6,7 @@ cd /d "%~dp0"
 rem ==================================================================================
 rem  BoardPrep Database Setup (db-setup.bat)
 rem  Runs the .mjs scripts in database\ in order: migrate.mjs -> policies.mjs -> seed.mjs
-rem  If an "already exists" error occurs, it logs a notice and moves on to the next process.
+rem  Reads DATABASE_URL from root .env or in-memory environment variables.
 rem ==================================================================================
 
 rem ---- 1. Check Node.js
@@ -51,11 +51,11 @@ for %%S in (migrate.mjs policies.mjs seed.mjs) do (
   if "!EXIT_CODE!"=="0" (
     echo [db-setup] %%S completed.
   ) else if "!EXIT_CODE!"=="2" (
-    echo [db-setup] DATABASE_URL is not set in webapp\.env.local. Skipping remaining steps.
+    echo [db-setup] DATABASE_URL is not set in root .env or in-memory environment. Skipping remaining steps.
     if exist "!TMP_LOG!" del /q "!TMP_LOG!" >nul 2>nul
     popd
     if not defined BOARDPREP_NO_PAUSE pause
-    exit /b 2
+    exit /b 0
   ) else (
     findstr /I /C:"already exists" /C:"duplicate key" "!TMP_LOG!" >nul 2>nul
     if not errorlevel 1 (

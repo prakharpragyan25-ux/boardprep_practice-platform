@@ -19,6 +19,7 @@ export type RevisionSheetRecord = {
   storageBucket: string;
   storagePath: string;
   pdfUrl: string;
+  isPublished?: boolean;
   isCustom?: boolean;
   createdAt: string;
 };
@@ -122,10 +123,16 @@ function loadLocalRevisionStore(): RevisionSheetRecord[] {
 function saveLocalRevisionStore(items: RevisionSheetRecord[]) {
   memoryRevisionStore = items;
   try {
+    if (items.length === 0) {
+      if (fs.existsSync(CUSTOM_REVISION_STORE_PATH)) {
+        fs.unlinkSync(CUSTOM_REVISION_STORE_PATH);
+      }
+      return;
+    }
     fs.mkdirSync(path.dirname(CUSTOM_REVISION_STORE_PATH), { recursive: true });
     fs.writeFileSync(CUSTOM_REVISION_STORE_PATH, JSON.stringify(items, null, 2), "utf8");
-  } catch {
-    // ignore write errors
+  } catch (err) {
+    console.warn("[revisionService] Failed to update local revision store:", err);
   }
 }
 
@@ -262,6 +269,7 @@ export class RevisionService {
     subjectId?: string;
     subjectSlug?: string;
     chapterSlug?: string;
+    includeUnpublished?: boolean;
   }): Promise<RevisionSheetRecord[]> {
     // Load the entire revision sheets list once into Server RAM and filter in Node.js CPU
     const allSheets = await serverCache.getOrFetch<RevisionSheetRecord[]>(
@@ -271,6 +279,7 @@ export class RevisionService {
     );
 
     return allSheets.filter((item) => {
+      if (!filters?.includeUnpublished && item.isPublished === false) return false;
       if (filters?.classLevel && item.classLevel !== filters.classLevel) return false;
       if (filters?.subjectId && item.subjectId !== filters.subjectId) return false;
       if (filters?.subjectSlug && item.subjectSlug.toLowerCase() !== filters.subjectSlug.toLowerCase()) return false;
@@ -287,38 +296,45 @@ export class RevisionService {
   }): Promise<RevisionSheetRecord[]> {
     const localItems = loadLocalRevisionStore();
     const dbItems: RevisionSheetRecord[] = [];
+    const persistedMetadataIds = new Set<string>();
 
     if (backendSupabaseConfigured) {
       const db = getSupabaseAdmin();
 
       // 1. Query public.revision_sheets table if available
       try {
-        let query = db
-          .from("revision_sheets")
-          .select(
+        const buildQuery = (cols: string) => {
+          let q = db
+            .from("revision_sheets")
+            .select(cols)
+            .order("created_at", { ascending: false });
+          if (filters?.classLevel) q = q.eq("class_level", filters.classLevel);
+          if (filters?.subjectId) q = q.eq("subject_id", filters.subjectId);
+          if (filters?.chapterSlug) q = q.eq("chapter_slug", filters.chapterSlug);
+          return q;
+        };
+
+        let { data: rows, error } = await buildQuery(
+          "id, title, class_level, subject_id, subject_name, subject_slug, chapter_slug, chapter_name, storage_bucket, storage_path, is_published, created_at"
+        );
+        if (error) {
+          const fallbackRes = await buildQuery(
             "id, title, class_level, subject_id, subject_name, subject_slug, chapter_slug, chapter_name, storage_bucket, storage_path, created_at"
-          )
-          .order("created_at", { ascending: false });
-
-        if (filters?.classLevel) {
-          query = query.eq("class_level", filters.classLevel);
+          );
+          rows = fallbackRes.data;
+          error = fallbackRes.error;
         }
-        if (filters?.subjectId) {
-          query = query.eq("subject_id", filters.subjectId);
-        }
-        if (filters?.chapterSlug) {
-          query = query.eq("chapter_slug", filters.chapterSlug);
-        }
-
-        const { data: rows, error } = await query;
         if (!error && Array.isArray(rows)) {
-          for (const r of rows) {
+          for (const r of rows as any[]) {
+            const id = String(r.id);
             const cls = (Number(r.class_level) === 12 ? 12 : 10) as 10 | 12;
             const cSlug = String(r.chapter_slug || "");
             const sSlug = String(r.subject_slug || "general");
             const sPath = String(r.storage_path || "");
+            const isPub = r.is_published === undefined ? true : Boolean(r.is_published);
+            persistedMetadataIds.add(id);
             dbItems.push({
-              id: String(r.id),
+              id,
               title: String(r.title),
               classLevel: cls,
               subjectId: String(r.subject_id),
@@ -331,6 +347,7 @@ export class RevisionService {
               pdfUrl: `/api/revision/pdf?id=${encodeURIComponent(String(r.id))}&chapter=${encodeURIComponent(
                 cSlug
               )}&class=${cls}&subject=${encodeURIComponent(sSlug)}&path=${encodeURIComponent(sPath)}`,
+              isPublished: isPub,
               isCustom: true,
               createdAt: String(r.created_at || new Date().toISOString()),
             });
@@ -386,6 +403,10 @@ export class RevisionService {
           }
         } catch {}
       }
+    }
+
+    if (persistedMetadataIds.size > 0) {
+      saveLocalRevisionStore(localItems.filter((item) => !persistedMetadataIds.has(item.id)));
     }
 
     const seenIds = new Set<string>();
@@ -487,16 +508,20 @@ export class RevisionService {
       storagePath = safePdfPath(generatedPath) ?? `pdf/${uniqueSuffix}.pdf`;
     }
 
-    // Save local PDF copy for offline/fallback preview
+    let localPdfPath: string | null = null;
+    let uploadedPdfToStorage = false;
+    let persistedMetadataInRevisionTable = false;
+
+    // Save local PDF copy for offline/fallback preview until storage confirms the upload.
     if (pdfBuffer) {
       try {
         const baseDir = path.resolve(CUSTOM_PDF_DIR);
-        const localFilePath = path.resolve(baseDir, storagePath);
-        if (!localFilePath.startsWith(baseDir + path.sep)) {
+        localPdfPath = path.resolve(baseDir, storagePath);
+        if (!localPdfPath.startsWith(baseDir + path.sep)) {
           throw new HttpError(400, "Invalid storage path for the revision sheet.");
         }
-        fs.mkdirSync(path.dirname(localFilePath), { recursive: true });
-        fs.writeFileSync(localFilePath, pdfBuffer);
+        fs.mkdirSync(path.dirname(localPdfPath), { recursive: true });
+        fs.writeFileSync(localPdfPath, pdfBuffer);
       } catch (err) {
         if (err instanceof HttpError) throw err;
         // ignore local fs errors
@@ -522,6 +547,7 @@ export class RevisionService {
             `Failed to upload PDF to Supabase bucket ${REVISION_BUCKET_NAME}: ${uploadErr.message}`
           );
         }
+        uploadedPdfToStorage = true;
       }
 
       // Persist metadata in public.revision_sheets
@@ -551,9 +577,11 @@ export class RevisionService {
           { onConflict: "storage_path" }
         );
 
-        if (dbErr) {
+        if (!dbErr) {
+          persistedMetadataInRevisionTable = true;
+        } else {
           // Fallback: also store in public.papers with source_label = 'revision-sheet' if revision_sheets table isn't created yet
-          await db
+          const { error: fallbackErr } = await db
             .from("papers")
             .upsert(
               {
@@ -568,8 +596,21 @@ export class RevisionService {
               },
               { onConflict: "storage_path" }
             );
+          if (fallbackErr) {
+            console.warn("[revisionService] Failed to persist revision sheet metadata:", fallbackErr);
+          }
         }
-      } catch {}
+      } catch (err) {
+        console.warn("[revisionService] Failed to persist revision sheet metadata:", err);
+      }
+    }
+
+    if (uploadedPdfToStorage && localPdfPath) {
+      try {
+        if (fs.existsSync(localPdfPath)) fs.unlinkSync(localPdfPath);
+      } catch (err) {
+        console.warn("[revisionService] Failed to remove uploaded local PDF copy:", err);
+      }
     }
 
     const record: RevisionSheetRecord = {
@@ -586,6 +627,7 @@ export class RevisionService {
       pdfUrl: `/api/revision/pdf?id=${encodeURIComponent(sheetId)}&chapter=${encodeURIComponent(
         chapterSlug
       )}&class=${classLevel}&subject=${encodeURIComponent(subjectSlug)}&path=${encodeURIComponent(storagePath)}`,
+      isPublished: true,
       isCustom: true,
       createdAt,
     };
@@ -593,10 +635,27 @@ export class RevisionService {
     const existing = loadLocalRevisionStore().filter(
       (i) => i.id !== record.id && i.storagePath !== record.storagePath
     );
-    saveLocalRevisionStore([record, ...existing]);
+    saveLocalRevisionStore(
+      persistedMetadataInRevisionTable ? existing : [record, ...existing]
+    );
     serverCache.invalidateByTags("revision", "storage");
 
     return record;
+  }
+
+  /**
+   * Updates a revision sheet's metadata or publish state in the local store.
+   */
+  static updateLocalRevisionSheet(
+    id: string,
+    patch: Partial<Pick<RevisionSheetRecord, "title" | "classLevel" | "subjectId" | "subjectName" | "subjectSlug" | "isPublished">>
+  ) {
+    const items = loadLocalRevisionStore();
+    const idx = items.findIndex((i) => i.id === id);
+    if (idx !== -1) {
+      items[idx] = { ...items[idx], ...patch };
+      saveLocalRevisionStore(items);
+    }
   }
 
   /**

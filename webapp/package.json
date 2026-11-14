@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/adminKey.test.mts"
+    "test": "node --experimental-strip-types --test tests/adminKey.test.mts tests/doubts_and_tutor.test.ts tests/mocks_and_scoring.test.ts tests/serverCache.test.mts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -20,8 +20,7 @@
     "motion": "^14.9.0",
     "next": "^16.4.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "@supabase/phoenix": "^0.4.5"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

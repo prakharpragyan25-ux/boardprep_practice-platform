@@ -59,10 +59,13 @@ CREATE TABLE IF NOT EXISTS public.revision_sheets (
     chapter_name TEXT NOT NULL,
     storage_bucket TEXT NOT NULL DEFAULT 'REVISION_SHEETS',
     storage_path TEXT NOT NULL UNIQUE,
+    is_published BOOLEAN NOT NULL DEFAULT TRUE,
     uploaded_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.revision_sheets ADD COLUMN IF NOT EXISTS is_published BOOLEAN NOT NULL DEFAULT TRUE;
 
 CREATE INDEX IF NOT EXISTS idx_revision_sheets_class_subject
     ON public.revision_sheets(class_level, subject_slug);
@@ -76,7 +79,7 @@ DROP POLICY IF EXISTS "Anyone can read revision sheets metadata" ON public.revis
 CREATE POLICY "Anyone can read revision sheets metadata"
     ON public.revision_sheets FOR SELECT
     TO authenticated, anon
-    USING (true);
+    USING (is_published = true);
 
 DROP POLICY IF EXISTS "Teachers and admins can manage revision sheets" ON public.revision_sheets;
 CREATE POLICY "Teachers and admins can manage revision sheets"

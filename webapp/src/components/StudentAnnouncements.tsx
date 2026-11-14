@@ -12,17 +12,35 @@ import {
 } from "@/lib/announcements";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
-export default function StudentAnnouncements({ classLevel }: { classLevel: 10 | 12 }) {
+function filterAnnouncements(
+  items: Announcement[],
+  classLevel: 10 | 12,
+  pinnedOnly: boolean
+): Announcement[] {
+  const nowMs = Date.now();
+  return items.filter((item) => {
+    if (!item.isActive || (pinnedOnly && !item.isPinned)) return false;
+    if (item.expiresAt) {
+      const expMs = new Date(item.expiresAt).getTime();
+      if (!Number.isNaN(expMs) && expMs <= nowMs) return false;
+    }
+    return matchesClassFilter(item.targetClasses, classLevel);
+  });
+}
+
+export default function StudentAnnouncements({
+  classLevel,
+  showEmptyState = false,
+  hideTitle = false,
+  pinnedOnly = false,
+}: {
+  classLevel: 10 | 12;
+  showEmptyState?: boolean;
+  hideTitle?: boolean;
+  pinnedOnly?: boolean;
+}) {
   const [announcements, setAnnouncements] = useState<Announcement[]>(() => {
-    const nowMs = Date.now();
-    return loadLocalAnnouncements().filter((item) => {
-      if (!item.isActive) return false;
-      if (item.expiresAt) {
-        const expMs = new Date(item.expiresAt).getTime();
-        if (!Number.isNaN(expMs) && expMs <= nowMs) return false;
-      }
-      return matchesClassFilter(item.targetClasses, classLevel);
-    });
+    return filterAnnouncements(loadLocalAnnouncements(), classLevel, pinnedOnly);
   });
   const [loading, setLoading] = useState(true);
 
@@ -33,12 +51,12 @@ export default function StudentAnnouncements({ classLevel }: { classLevel: 10 | 
       try {
         const list = await loadStudentAnnouncements(classLevel, (synced) => {
           if (!cancelled) {
-            setAnnouncements(synced);
+            setAnnouncements(filterAnnouncements(synced, classLevel, pinnedOnly));
             setLoading(false);
           }
         });
         if (!cancelled) {
-          setAnnouncements(list);
+          setAnnouncements(filterAnnouncements(list, classLevel, pinnedOnly));
           setLoading(false);
         }
       } catch {
@@ -83,41 +101,48 @@ export default function StudentAnnouncements({ classLevel }: { classLevel: 10 | 
         }
       }
     };
-  }, [classLevel]);
+  }, [classLevel, pinnedOnly]);
 
-  if (loading && announcements.length === 0) return null;
-  if (announcements.length === 0) return null;
+  if (!showEmptyState && announcements.length === 0) return null;
 
   return (
-    <section aria-labelledby="announcements-title" style={{ marginTop: "0.4rem" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.6rem" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <span style={{ color: "var(--yellow)", display: "inline-flex" }}>
-            <Icon name="megaphone" size={20} />
-          </span>
-          <h2 id="announcements-title" style={{ fontSize: "1.2rem", margin: 0, fontWeight: 700 }}>
-            Announcements
-          </h2>
-          <span
-            style={{
-              fontSize: "0.72rem",
-              fontWeight: 800,
-              padding: "2px 8px",
-              borderRadius: "999px",
-              background: "color-mix(in srgb, var(--yellow) 18%, transparent)",
-              color: "var(--yellow)",
-              letterSpacing: "0.3px",
-            }}
-          >
-            {announcements.length} new
-          </span>
+    <section aria-label="Announcements" style={{ marginTop: "0.4rem" }}>
+      {!hideTitle && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.6rem" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <span style={{ color: "var(--yellow)", display: "inline-flex" }}>
+              <Icon name="megaphone" size={20} />
+            </span>
+            <h2 style={{ fontSize: "1.2rem", margin: 0, fontWeight: 700 }}>
+              Announcements
+            </h2>
+            <span
+              style={{
+                fontSize: "0.72rem",
+                fontWeight: 800,
+                padding: "2px 8px",
+                borderRadius: "999px",
+                background: "color-mix(in srgb, var(--yellow) 18%, transparent)",
+                color: "var(--yellow)",
+                letterSpacing: "0.3px",
+              }}
+            >
+              {announcements.length} new
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-        {announcements.map((item) => {
+      {loading && announcements.length === 0 ? (
+        <p className="muted" role="status">Loading announcements...</p>
+      ) : announcements.length === 0 ? (
+        <p className="muted">There are no current announcements for your class.</p>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+          {announcements.map((item) => {
           const isUrgent = item.priority === "urgent";
           const isLow = item.priority === "low";
+          const authorRole = item.authorRole ?? "Unknown role";
           const cardTone = isUrgent ? "a-copper" : isLow ? "a-sand" : "a-blue";
 
           const formattedDate = new Date(item.createdAt).toLocaleDateString(undefined, {
@@ -203,13 +228,14 @@ export default function StudentAnnouncements({ classLevel }: { classLevel: 10 | 
               </p>
 
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.78rem", color: "var(--ink-muted)", borderTop: "1px solid color-mix(in srgb, var(--ink) 8%, transparent)", paddingTop: "0.5rem" }}>
-                <span>From: <strong>{item.authorName}</strong></span>
+                <span>By: <strong>{item.authorName}</strong> ({authorRole})</span>
                 {expiryText && <span>{expiryText}</span>}
               </div>
             </article>
           );
-        })}
-      </div>
+          })}
+        </div>
+      )}
     </section>
   );
 }

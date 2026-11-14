@@ -31,33 +31,40 @@ function parseEnvFile(filePath: string): Record<string, string> {
   return out;
 }
 
-// If there is no .env.local in webapp/, load environment variables from the main directory's .env
-const webappEnvLocalPath = path.join(webappDir, ".env.local");
+// Exclusively load from the repository root's .env file (if present on disk).
+// In-memory variables (such as Railway service variables) take precedence.
+const rootEnv = parseEnvFile(path.join(rootDir, ".env"));
+
+for (const [key, value] of Object.entries(rootEnv)) {
+  if (process.env[key] === undefined || process.env[key] === "") {
+    process.env[key] = value;
+  }
+}
+
+if (!process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_URL) {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.SUPABASE_URL;
+}
+if (!process.env.SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  process.env.SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+}
+if (!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && process.env.SUPABASE_ANON_KEY) {
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+}
+if (!process.env.SUPABASE_ANON_KEY && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+  process.env.SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+}
+if (
+  !process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET &&
+  process.env.REVISION_STORAGE_BUCKET
+) {
+  process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET =
+    process.env.REVISION_STORAGE_BUCKET;
+}
+
 const publicEnvFromRoot: Record<string, string> = {};
-
-if (!fs.existsSync(webappEnvLocalPath)) {
-  const rootEnv = {
-    ...parseEnvFile(path.join(rootDir, ".env")),
-    ...parseEnvFile(path.join(rootDir, ".env.local")),
-  };
-
-  for (const [key, value] of Object.entries(rootEnv)) {
-    if (process.env[key] === undefined || process.env[key] === "") {
-      process.env[key] = value;
-    }
-  }
-
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_URL) {
-    process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.SUPABASE_URL;
-  }
-  if (!process.env.SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    process.env.SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  }
-
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key.startsWith("NEXT_PUBLIC_") && typeof value === "string" && value.length > 0) {
-      publicEnvFromRoot[key] = value;
-    }
+for (const [key, value] of Object.entries(process.env)) {
+  if (key.startsWith("NEXT_PUBLIC_") && typeof value === "string" && value.length > 0) {
+    publicEnvFromRoot[key] = value;
   }
 }
 
@@ -94,6 +101,7 @@ const contentSecurityPolicy = [
   `img-src 'self' data: blob: https://*.supabase.co${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   "font-src 'self' data:",
   `connect-src ${connectSources.join(" ")}`,
+  `frame-src 'self' blob: data: https://*.supabase.co${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",

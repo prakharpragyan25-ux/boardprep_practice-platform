@@ -12,20 +12,9 @@ A board exam practice app for Class 10 and Class 12 students. Students practise 
 
 If macOS refuses to open it the first time, run `chmod +x *.sh *.command` in the project folder, then try again.
 
-The first run installs every package, creates `webapp/.env.local` if it is missing, builds the site and opens it in your browser. Later runs only install what changed. Add `dev` for developer mode, which reloads on every save: `start.bat dev` (Windows) or `bash start.sh dev` (Mac and Linux).
+The first run installs every package, creates `.env` if it is missing, builds the site and opens it in your browser. Later runs only install what changed. Add `dev` for developer mode, which reloads on every save: `start.bat dev` (Windows) or `bash start.sh dev` (Mac and Linux).
 
-## Run with Docker
-
-From the project folder, build and start the production image:
-
-```bash
-docker build -t boardprep .
-docker run --rm -p 3000:3000 boardprep
-```
-
-The Docker build runs `setup.sh` and then builds the Next.js app. Local environment files are excluded from the build context.
-
-There is **one** environment file, `webapp/.env.local`. Copy `webapp/.env.example` and fill it in:
+There is **one** environment file, `.env`. Copy `.env.example` and fill it in:
 
 | Keys | Used by | Secret? |
 |---|---|---|
@@ -38,7 +27,7 @@ Without keys the site still opens, but sign-in says it is not connected.
 
 One Next.js app serves both the pages and the API:
 
-```
+``` 
  Browser ──►  webapp/  ──►  src/app/**/page.tsx    the pages students see
                  │
                  ├──────►  src/app/api/**/route.ts  the API (/api/doubts, /api/tutor, …)
@@ -69,7 +58,7 @@ Next.js runs the pages and the API routes on the same server, on the same port, 
 | `start.bat`, `start.sh`, `start.command` | The one-time setup and launcher for Windows, Mac and Linux. |
 | `webapp/src/app/student/`, `webapp/src/app/teacher/`, `webapp/src/app/admin/` | The three portals (also at `/student`, `/teacher`, `/admin`). |
 
-To set up the database, run `bash db-setup.sh` (Mac and Linux) or double-click `db-setup.bat` (Windows). It runs `database/migrate.mjs`, `policies.mjs` and `seed.mjs` (each SQL file runs once and is remembered). It reads `DATABASE_URL` from `webapp/.env.local`; without it the database step is skipped and the app still starts.
+To set up the database, run `bash db-setup.sh` (Mac and Linux) or double-click `db-setup.bat` (Windows). It runs `database/migrate.mjs`, `policies.mjs` and `seed.mjs` (each SQL file runs once and is remembered). It reads `DATABASE_URL` from `.env`; without it the database step is skipped and the app still starts.
 
 The first start builds the real site (about a minute), then runs it fast. To work on the code with reload on every save, run `start.bat dev` (or `bash start.sh dev`).
 

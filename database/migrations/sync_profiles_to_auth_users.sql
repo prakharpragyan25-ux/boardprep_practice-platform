@@ -15,6 +15,7 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS email TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS reg_no TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS section TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS subject TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_suspended BOOLEAN NOT NULL DEFAULT FALSE;
 
 ALTER TABLE public.profiles ALTER COLUMN class_level DROP NOT NULL;
 ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_class_level_check;
@@ -163,7 +164,7 @@ BEGIN
             'authenticated',
             'authenticated',
             v_email,
-            crypt('BoardPrep@' || COALESCE(NULLIF(BTRIM(p_reg_no), ''), '123456'), gen_salt('bf')),
+            crypt(gen_random_uuid()::text || gen_random_uuid()::text, gen_salt('bf')),
             NOW(),
             '{"provider":"email","providers":["email"]}'::jsonb,
             v_meta,
@@ -404,6 +405,16 @@ BEGIN
 END;
 $$;
 
+-- Rotate any existing predictable default password hashes in auth.users
+UPDATE auth.users u
+SET encrypted_password = crypt(gen_random_uuid()::text || gen_random_uuid()::text, gen_salt('bf')),
+    updated_at = NOW()
+FROM public.profiles p
+WHERE u.id = p.id
+  AND u.encrypted_password IS NOT NULL
+  AND u.encrypted_password <> ''
+  AND u.encrypted_password = crypt('BoardPrep@' || COALESCE(NULLIF(BTRIM(p.reg_no), ''), '123456'), u.encrypted_password);
+
 
 -- 6. Update `can_sign_in(p_email, p_reg_no)` so it also guarantees the matched
 --    `public.profiles` row is present in `auth.users` right before OTP is sent
@@ -417,6 +428,10 @@ DECLARE
     v_profile RECORD;
     v_auth_id UUID;
 BEGIN
+    IF p_email IS NULL OR BTRIM(p_email) = '' OR p_reg_no IS NULL OR BTRIM(p_reg_no) = '' THEN
+        RETURN FALSE;
+    END IF;
+
     SELECT p.id,
            COALESCE(NULLIF(BTRIM(p.email), ''), u.email) AS email,
            p.full_name,
@@ -429,11 +444,10 @@ BEGIN
     FROM public.profiles p
     LEFT JOIN auth.users u ON u.id = p.id
     WHERE LOWER(BTRIM(COALESCE(p.email, u.email, ''))) = LOWER(BTRIM(p_email))
-      AND (
-          p.reg_no IS NULL
-          OR BTRIM(p.reg_no) = ''
-          OR LOWER(BTRIM(p.reg_no)) = LOWER(BTRIM(p_reg_no))
-      )
+      AND p.is_suspended = FALSE
+      AND p.reg_no IS NOT NULL
+      AND BTRIM(p.reg_no) <> ''
+      AND LOWER(BTRIM(p.reg_no)) = LOWER(BTRIM(p_reg_no))
     LIMIT 1;
 
     IF NOT FOUND THEN
@@ -445,7 +459,7 @@ BEGIN
         v_profile.id,
         v_profile.email,
         v_profile.full_name,
-        COALESCE(v_profile.reg_no, BTRIM(p_reg_no)),
+        v_profile.reg_no,
         v_profile.role,
         v_profile.class_level,
         v_profile.section,

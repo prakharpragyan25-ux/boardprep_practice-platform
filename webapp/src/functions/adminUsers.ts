@@ -334,12 +334,12 @@ async function fetchAllMergedUsersFromDb(): Promise<AdminUserRecord[]> {
   const db = getSupabaseAdmin();
 
   // Fetch public.profiles and auth.users concurrently
-  const [profilesRes, authUsersRes] = await Promise.all([
+  let [profilesRes, authUsersRes] = await Promise.all([
     withTimeout(
       db
         .from("profiles")
         .select(
-          "id, full_name, email, reg_no, role, class_level, section, subject, created_at, updated_at"
+          "id, full_name, email, reg_no, role, class_level, section, subject, is_suspended, created_at, updated_at"
         )
         .order("created_at", { ascending: false })
         .limit(500)
@@ -351,6 +351,18 @@ async function fetchAllMergedUsersFromDb(): Promise<AdminUserRecord[]> {
       }))
     ),
   ]);
+
+  if (profilesRes.error) {
+    profilesRes = (await withTimeout(
+      db
+        .from("profiles")
+        .select(
+          "id, full_name, email, reg_no, role, class_level, section, subject, created_at, updated_at"
+        )
+        .order("created_at", { ascending: false })
+        .limit(500)
+    )) as typeof profilesRes;
+  }
 
   if (profilesRes.error) {
     throw new HttpError(500, `Failed to load user profiles: ${profilesRes.error.message}`);
@@ -420,6 +432,7 @@ async function fetchAllMergedUsersFromDb(): Promise<AdminUserRecord[]> {
       ? new Date(authInfo.bannedUntil).getTime()
       : 0;
     const isSuspended =
+      Boolean((row as any).is_suspended) ||
       memorySuspendedIds.has(id) ||
       Boolean(authInfo?.meta?.is_suspended) ||
       (bannedUntil > Date.now());
@@ -581,16 +594,28 @@ export async function updateAdminUser(input: {
   const db = getSupabaseAdmin();
 
   // Fetch existing profile row first
-  const { data: currentProfile, error: fetchErr } = await withTimeout(
+  let { data: currentProfile, error: fetchErr } = await withTimeout(
     db
       .from("profiles")
       .select(
-        "id, full_name, email, reg_no, role, class_level, section, subject, created_at, updated_at"
+        "id, full_name, email, reg_no, role, class_level, section, subject, is_suspended, created_at, updated_at"
       )
       .eq("id", userId)
       .maybeSingle()
   );
-  if (fetchErr) throw new HttpError(500, fetchErr.message);
+  if (fetchErr) {
+    const fallbackFetch = await withTimeout(
+      db
+        .from("profiles")
+        .select(
+          "id, full_name, email, reg_no, role, class_level, section, subject, created_at, updated_at"
+        )
+        .eq("id", userId)
+        .maybeSingle()
+    );
+    if (fallbackFetch.error) throw new HttpError(500, fallbackFetch.error.message);
+    currentProfile = fallbackFetch.data ? ({ ...fallbackFetch.data, is_suspended: false } as any) : null;
+  }
 
   const nextRole: AdminUserRole =
     input.role ?? normalizeRole(currentProfile?.role);
@@ -630,17 +655,49 @@ export async function updateAdminUser(input: {
   if (input.regNo !== undefined) {
     updatePayload.reg_no = input.regNo ? input.regNo.trim() : null;
   }
+  if (input.isSuspended !== undefined) {
+    updatePayload.is_suspended = Boolean(input.isSuspended);
+  }
 
-  const { data: updatedRow, error: updErr } = await withTimeout(
+  let { data: updatedRow, error: updErr } = await withTimeout(
     db
       .from("profiles")
       .update(updatePayload)
       .eq("id", userId)
       .select(
-        "id, full_name, email, reg_no, role, class_level, section, subject, created_at, updated_at"
+        "id, full_name, email, reg_no, role, class_level, section, subject, is_suspended, created_at, updated_at"
       )
       .maybeSingle()
   );
+
+  if (updErr && "is_suspended" in updatePayload) {
+    const { is_suspended: _omit, ...fallbackPayload } = updatePayload;
+    const fallbackUpd = await withTimeout(
+      db
+        .from("profiles")
+        .update(fallbackPayload)
+        .eq("id", userId)
+        .select(
+          "id, full_name, email, reg_no, role, class_level, section, subject, created_at, updated_at"
+        )
+        .maybeSingle()
+    );
+    updatedRow = fallbackUpd.data ? ({ ...fallbackUpd.data, is_suspended: Boolean(input.isSuspended) } as any) : null;
+    updErr = fallbackUpd.error;
+  } else if (updErr) {
+    const fallbackUpd = await withTimeout(
+      db
+        .from("profiles")
+        .update(updatePayload)
+        .eq("id", userId)
+        .select(
+          "id, full_name, email, reg_no, role, class_level, section, subject, created_at, updated_at"
+        )
+        .maybeSingle()
+    );
+    updatedRow = fallbackUpd.data ? ({ ...fallbackUpd.data, is_suspended: false } as any) : null;
+    updErr = fallbackUpd.error;
+  }
 
   if (updErr) {
     throw new HttpError(500, `Could not update profile: ${updErr.message}`);
@@ -683,7 +740,9 @@ export async function updateAdminUser(input: {
   const isSuspended =
     input.isSuspended !== undefined
       ? Boolean(input.isSuspended)
-      : memorySuspendedIds.has(userId);
+      : Boolean((updatedRow as any).is_suspended) ||
+        Boolean((currentProfile as any)?.is_suspended) ||
+        memorySuspendedIds.has(userId);
 
   serverCache.invalidateByTags("users", "auth");
   const cLevel = normalizeClassLevel(updatedRow.class_level);
@@ -925,7 +984,7 @@ export async function createAdminUser(
   const userId = authData.user.id;
 
   // Upsert profile in public.profiles to guarantee fields match
-  const { data: profileRow, error: profErr } = await withTimeout(
+  let { data: profileRow, error: profErr } = await withTimeout(
     db
       .from("profiles")
       .upsert(
@@ -938,15 +997,43 @@ export async function createAdminUser(
           class_level: classLevel,
           section,
           subject,
+          is_suspended: false,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "id" }
       )
       .select(
-        "id, full_name, email, reg_no, role, class_level, section, subject, created_at, updated_at"
+        "id, full_name, email, reg_no, role, class_level, section, subject, is_suspended, created_at, updated_at"
       )
       .maybeSingle()
   );
+
+  if (profErr) {
+    const fallbackCreate = await withTimeout(
+      db
+        .from("profiles")
+        .upsert(
+          {
+            id: userId,
+            full_name: rawName,
+            email: rawEmail,
+            reg_no: regNo,
+            role: rawRole,
+            class_level: classLevel,
+            section,
+            subject,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" }
+        )
+        .select(
+          "id, full_name, email, reg_no, role, class_level, section, subject, created_at, updated_at"
+        )
+        .maybeSingle()
+    );
+    profileRow = fallbackCreate.data ? ({ ...fallbackCreate.data, is_suspended: false } as any) : null;
+    profErr = fallbackCreate.error;
+  }
 
   if (profErr) {
     console.warn("Profile upsert warning after auth creation:", profErr.message);

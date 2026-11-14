@@ -27,6 +27,18 @@ export default function AuthShell({
           width: "100%",
           height: "100%",
           objectFit: "cover",
+          filter: "brightness(0.62) contrast(1.06)",
+          zIndex: 0,
+          pointerEvents: "none",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          inset: 0,
+          background:
+            "radial-gradient(circle at 20% 45%, rgba(10, 8, 6, 0.68) 0%, rgba(10, 8, 6, 0.45) 50%, rgba(0, 0, 0, 0.65) 100%)",
           zIndex: 0,
           pointerEvents: "none",
         }}
