@@ -357,51 +357,52 @@ export class RevisionService {
         // Table might not be migrated yet; fall through to storage listing & local items
       }
 
-      // 2. Also check public.papers where source_label = 'revision-sheet' (fallback metadata store)
-      if (dbItems.length === 0) {
-        try {
-          let pQuery = db
-            .from("papers")
-            .select("id, title, class_level, subject_id, storage_path, source_label, created_at")
-            .eq("source_label", "revision-sheet")
-            .order("created_at", { ascending: false });
+      // Include older revision metadata even when the newer revision_sheets table
+      // already has rows. Both tables can contain active files during migrations.
+      try {
+        let pQuery = db
+          .from("papers")
+          .select("id, title, class_level, subject_id, storage_path, source_label, created_at")
+          .eq("source_label", "revision-sheet")
+          .order("created_at", { ascending: false });
 
-          if (filters?.classLevel) {
-            pQuery = pQuery.eq("class_level", filters.classLevel);
-          }
+        if (filters?.classLevel) {
+          pQuery = pQuery.eq("class_level", filters.classLevel);
+        }
 
-          const { data: pRows } = await pQuery;
-          if (Array.isArray(pRows)) {
-            for (const r of pRows) {
-              const cls = (Number(r.class_level) === 12 ? 12 : 10) as 10 | 12;
-              const { subjectId, subjectName, subjectSlug } = resolveSubjectMeta(
-                cls,
-                String(r.subject_id || "")
-              );
-              const sPath = String(r.storage_path || "");
-              const fileBase = sPath.split("/").pop()?.replace(/\.pdf$/i, "") || "sheet";
-              const cSlug = fileBase.replace(/^\d+-/, "");
-              dbItems.push({
-                id: String(r.id),
-                title: String(r.title),
-                classLevel: cls,
-                subjectId,
-                subjectName,
-                subjectSlug,
-                chapterSlug: cSlug,
-                chapterName:
-                  sampleChapterName(cSlug) !== cSlug ? sampleChapterName(cSlug) : String(r.title),
-                storageBucket: REVISION_BUCKET_NAME,
-                storagePath: sPath,
-                pdfUrl: `/api/revision/pdf?id=${encodeURIComponent(String(r.id))}&chapter=${encodeURIComponent(
-                  cSlug
-                )}&class=${cls}&subject=${encodeURIComponent(subjectSlug)}&path=${encodeURIComponent(sPath)}`,
-                isCustom: true,
-                createdAt: String(r.created_at || new Date().toISOString()),
-              });
-            }
+        const { data: pRows } = await pQuery;
+        if (Array.isArray(pRows)) {
+          for (const r of pRows) {
+            const cls = (Number(r.class_level) === 12 ? 12 : 10) as 10 | 12;
+            const { subjectId, subjectName, subjectSlug } = resolveSubjectMeta(
+              cls,
+              String(r.subject_id || "")
+            );
+            const sPath = String(r.storage_path || "");
+            const fileBase = sPath.split("/").pop()?.replace(/\.pdf$/i, "") || "sheet";
+            const cSlug = fileBase.replace(/^\d+-/, "");
+            dbItems.push({
+              id: String(r.id),
+              title: String(r.title),
+              classLevel: cls,
+              subjectId,
+              subjectName,
+              subjectSlug,
+              chapterSlug: cSlug,
+              chapterName:
+                sampleChapterName(cSlug) !== cSlug ? sampleChapterName(cSlug) : String(r.title),
+              storageBucket: REVISION_BUCKET_NAME,
+              storagePath: sPath,
+              pdfUrl: `/api/revision/pdf?id=${encodeURIComponent(String(r.id))}&chapter=${encodeURIComponent(
+                cSlug
+              )}&class=${cls}&subject=${encodeURIComponent(subjectSlug)}&path=${encodeURIComponent(sPath)}`,
+              isCustom: true,
+              createdAt: String(r.created_at || new Date().toISOString()),
+            });
           }
-        } catch {}
+        }
+      } catch {
+        // The legacy metadata table may not exist on older installations.
       }
     }
 
