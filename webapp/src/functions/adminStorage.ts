@@ -7,6 +7,7 @@ import { requireAdminAccess } from "./adminUsers";
 import {
   RevisionService,
   REVISION_BUCKET_NAME,
+  safePdfPath,
 } from "../services/revisionService";
 import { listPapers } from "../services/pyqService";
 import {
@@ -976,6 +977,38 @@ export async function handleAdminStorage(
     const body = asObject(req.body);
 
     if (method === "GET") {
+      if (req.query?.action === "preview") {
+        const bucket = String(req.query?.bucket ?? "").trim();
+        const storagePath = safePdfPath(String(req.query?.path ?? ""));
+        if (bucket !== REVISION_BUCKET_NAME && bucket !== PYQ_BUCKET_NAME) {
+          throw new HttpError(400, "Unsupported storage bucket.");
+        }
+        if (!storagePath) {
+          throw new HttpError(400, "A valid PDF storage path is required.");
+        }
+
+        if (!backendSupabaseConfigured) {
+          if (bucket !== REVISION_BUCKET_NAME) {
+            throw new HttpError(503, "Backend database is not configured.");
+          }
+          const localPdf = RevisionService.getLocalUploadedPdfBuffer({ storagePath });
+          if (!localPdf) {
+            throw new HttpError(404, "Could not find a local PDF for this storage path.");
+          }
+          return ok({
+            signedUrl: `/api/revision/pdf?stream=1&path=${encodeURIComponent(storagePath)}`,
+          });
+        }
+
+        const { data, error } = await getSupabaseAdmin()
+          .storage.from(bucket)
+          .createSignedUrl(storagePath, 3600);
+        if (error || !data?.signedUrl) {
+          throw new HttpError(404, "Could not create a preview link for this PDF.");
+        }
+        return ok({ signedUrl: data.signedUrl });
+      }
+
       const rawClass =
         req.query?.class_level ?? req.query?.classLevel ?? req.query?.class;
       const classLevel =

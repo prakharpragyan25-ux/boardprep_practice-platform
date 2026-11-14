@@ -120,6 +120,7 @@ export default function AdminStoragePage() {
   const [previewPdf, setPreviewPdf] = useState<{
     title: string;
     url: string;
+    loading: boolean;
   } | null>(null);
 
   const loadStorageData = useCallback(async (forceNetwork = false) => {
@@ -196,6 +197,45 @@ export default function AdminStoragePage() {
   useEffect(() => {
     void loadStorageData();
   }, [loadStorageData]);
+
+  async function openPdfPreview(input: {
+    title: string;
+    url: string;
+    bucket?: string;
+    storagePath?: string;
+  }) {
+    setError("");
+    if (!input.bucket || !input.storagePath) {
+      setPreviewPdf({ title: input.title, url: input.url, loading: false });
+      return;
+    }
+
+    setPreviewPdf({ title: input.title, url: "", loading: true });
+    try {
+      const token = await getAccessToken();
+      const params = new URLSearchParams({
+        action: "preview",
+        bucket: input.bucket,
+        path: input.storagePath,
+      });
+      const res = await fetch(`/api/admin/storage?${params.toString()}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        signedUrl?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.signedUrl) {
+        throw new Error(json.error ?? "Could not open this PDF preview.");
+      }
+      setPreviewPdf({ title: input.title, url: json.signedUrl, loading: false });
+    } catch (e) {
+      setPreviewPdf(null);
+      setError(e instanceof Error ? e.message : "Could not open this PDF preview.");
+    }
+  }
 
   async function handleSaveEdit(id: string) {
     if (!editDraft.title.trim()) {
@@ -646,9 +686,11 @@ export default function AdminStoragePage() {
                             type="button"
                             className="btn btn-secondary small"
                             onClick={() =>
-                              setPreviewPdf({
+                              void openPdfPreview({
                                 title: item.title,
                                 url: item.pdfUrl,
+                                bucket: item.storageBucket,
+                                storagePath: item.storagePath,
                               })
                             }
                           >
@@ -819,9 +861,11 @@ export default function AdminStoragePage() {
                             type="button"
                             className="btn btn-secondary small"
                             onClick={() =>
-                              setPreviewPdf({
+                              void openPdfPreview({
                                 title: paper.title,
                                 url: paper.pdfUrl,
+                                bucket: paper.storageBucket,
+                                storagePath: paper.storagePath,
                               })
                             }
                           >
@@ -1056,9 +1100,11 @@ export default function AdminStoragePage() {
                               type="button"
                               className="btn btn-secondary small"
                               onClick={() =>
-                                setPreviewPdf({
+                                void openPdfPreview({
                                   title: orp.name,
                                   url: orp.previewUrl,
+                                  bucket: orp.bucket,
+                                  storagePath: orp.path,
                                 })
                               }
                             >
@@ -1163,11 +1209,15 @@ export default function AdminStoragePage() {
             </div>
 
             <div className="adm-pdf-frame">
-              <iframe
-                title={`PDF Preview: ${previewPdf.title}`}
-                src={`${previewPdf.url}#toolbar=0&navpanes=0&scrollbar=1`}
-                style={{ width: "100%", height: "100%", border: "none" }}
-              />
+              {previewPdf.loading ? (
+                <p className="muted" role="status">Preparing secure PDF preview…</p>
+              ) : (
+                <iframe
+                  title={`PDF Preview: ${previewPdf.title}`}
+                  src={`${previewPdf.url}#toolbar=0&navpanes=0&scrollbar=1`}
+                  style={{ width: "100%", height: "100%", border: "none" }}
+                />
+              )}
             </div>
           </div>
         </div>
