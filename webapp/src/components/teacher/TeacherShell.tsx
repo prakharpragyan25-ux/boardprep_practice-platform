@@ -23,7 +23,11 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   const home =
     pathname === "/teacher" ||
     pathname === "/teacher/dashboard";
-  const isUpload = pathname.endsWith("/mock") || pathname.endsWith("/revision") || pathname.includes("/upload");
+  const isUpload =
+    pathname.endsWith("/mock") ||
+    pathname.endsWith("/revision") ||
+    pathname.includes("/upload") ||
+    pathname.includes("/ai-chat");
 
   const teacherHubHref = "/teacher/dashboard";
 

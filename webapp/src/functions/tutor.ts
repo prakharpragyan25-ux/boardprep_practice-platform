@@ -1,3 +1,4 @@
+import { hasAdminSession } from "../config/adminKey";
 import { backendSupabaseConfigured, bearerToken, verifyStudentToken } from "../config/supabaseAdmin";
 import {
   answerQuestion,
@@ -7,6 +8,7 @@ import {
   starters,
   validateQuestion,
   TutorService,
+  type TutorUserRole,
 } from "../services/tutorService";
 import {
   asObject,
@@ -18,10 +20,20 @@ import {
   type BackendResponse,
 } from "./http";
 
+function resolveEffectiveRole(
+  verifiedRole: "student" | "teacher" | "admin" | null,
+  requestedRole?: TutorUserRole
+): TutorUserRole {
+  if (verifiedRole === "student") return "student";
+  if (verifiedRole === "teacher") return "teacher";
+  if (verifiedRole === "admin") return requestedRole ?? "teacher";
+  return requestedRole ?? "student";
+}
+
 /**
  * /api/tutor.
  * GET returns chat history and starter questions.
- * POST asks the AI Tutor (Gemini API with fallback to syllabus matcher).
+ * POST asks the AI Tutor (Gemini API with fallback to syllabus & website matcher).
  * DELETE clears the session chat history.
  */
 export async function handleTutor(req: BackendRequest): Promise<BackendResponse> {
@@ -29,36 +41,65 @@ export async function handleTutor(req: BackendRequest): Promise<BackendResponse>
     switch (req.method) {
       case "GET": {
         const classLevel = parseClassLevel(req.query?.classLevel);
+        const requestedRole: TutorUserRole | undefined =
+          req.query?.role === "teacher"
+            ? "teacher"
+            : req.query?.role === "student"
+            ? "student"
+            : undefined;
         const token = bearerToken(req.headers["authorization"]);
         let messages: Awaited<ReturnType<typeof loadHistory>> = [];
-        if (token) {
+        let verifiedRole: "student" | "teacher" | "admin" | null = null;
+
+        if (hasAdminSession(req.headers["cookie"])) {
+          verifiedRole = "admin";
+          messages = await loadHistory("admin-key");
+        } else if (token) {
           try {
             const user = await verifyStudentToken(token);
+            verifiedRole = user.role;
             messages = await loadHistory(user.userId);
           } catch {
             messages = [];
           }
         }
-        return ok({ messages, starters: starters(classLevel) });
+
+        const effectiveRole = resolveEffectiveRole(verifiedRole, requestedRole);
+        return ok({ messages, starters: starters(classLevel, effectiveRole) });
       }
 
       case "POST": {
         // Signed-in users only in production. Offline/local demo mode keeps the
         // in-memory demo user so the app still works without Supabase configured.
         let userId: string;
-        try {
-          const user = await authenticate(req);
-          userId = user.userId;
-        } catch (err) {
-          if (process.env.NODE_ENV === "production" && backendSupabaseConfigured) throw err;
-          userId = "demo-user";
+        let verifiedRole: "student" | "teacher" | "admin" | null = null;
+
+        if (hasAdminSession(req.headers["cookie"])) {
+          userId = "admin-key";
+          verifiedRole = "admin";
+        } else {
+          try {
+            const user = await authenticate(req);
+            userId = user.userId;
+            verifiedRole = user.role;
+          } catch (err) {
+            if (process.env.NODE_ENV === "production" && backendSupabaseConfigured) throw err;
+            userId = "demo-user";
+          }
         }
+
         const parsed = validateQuestion(asObject(req.body));
         if (!parsed.ok) return fail(400, parsed.error);
-        return ok(await answerQuestion(userId, parsed));
+
+        const effectiveRole = resolveEffectiveRole(verifiedRole, parsed.role);
+        return ok(await answerQuestion(userId, { ...parsed, role: effectiveRole }));
       }
 
       case "DELETE": {
+        if (hasAdminSession(req.headers["cookie"])) {
+          await clearHistory("admin-key");
+          return ok({ ok: true });
+        }
         const user = await authenticate(req);
         await clearHistory(user.userId);
         return ok({ ok: true });

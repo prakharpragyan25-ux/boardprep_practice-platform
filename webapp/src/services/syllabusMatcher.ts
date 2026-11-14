@@ -4,6 +4,16 @@ import {
   getCustomChapterKeywordsMap,
   getCustomChaptersList,
 } from "@/functions/adminCurriculum";
+import {
+  STUDENT_STUDY_ONLY_REPLY,
+  isWebsiteHelpQuestion,
+  answerWebsiteHelp,
+  isClearlyOffTopicForStudent,
+  isStudyRelatedQuestion as baseIsStudyRelatedQuestion,
+  answerBuiltInStudyQuestion as baseAnswerBuiltInStudyQuestion,
+  teacherStarterQuestions,
+  type TutorUserRole,
+} from "@/lib/syllabusMatcher";
 
 /*
  * Syllabus keyword matcher. It looks for the sample question or admin-configured chapter
@@ -19,6 +29,15 @@ export type SyllabusEntry = {
   keywords?: string[];
 };
 export type SyllabusMatch = { entry: SyllabusEntry; score: number };
+
+export {
+  STUDENT_STUDY_ONLY_REPLY,
+  isWebsiteHelpQuestion,
+  answerWebsiteHelp,
+  isClearlyOffTopicForStudent,
+  teacherStarterQuestions,
+  type TutorUserRole,
+};
 
 const basePool: SyllabusEntry[] = [
   ...questions.flatMap((q) => {
@@ -174,6 +193,37 @@ export function answerFromSyllabus(
     matched: true,
     text: `${body}\n\nThis comes from the sample question: "${best.entry.text}"`,
   };
+}
+
+/** Checks whether a question is study-related, including custom admin-configured chapter keywords. */
+export function isStudyRelatedQuestion(rawQuestion: string): boolean {
+  const q = rawQuestion.trim();
+  if (!q) return false;
+  if (isClearlyOffTopicForStudent(q)) return false;
+  if (baseIsStudyRelatedQuestion(q)) return true;
+  if (findMatches(q, 10, 1).length > 0 || findMatches(q, 12, 1).length > 0) {
+    return true;
+  }
+  return false;
+}
+
+export function answerBuiltInStudyQuestion(
+  question: string,
+  classLevel: 10 | 12,
+  command: TutorCommand = null
+): SyllabusReply | null {
+  const primary = findMatches(question, classLevel, 1)[0];
+  const secondary = primary ?? findMatches(question, classLevel === 10 ? 12 : 10, 1)[0];
+  if (secondary) {
+    let body = secondary.entry.answer;
+    if (command === "steps") body = formatSteps(body);
+    else if (command === "explain") body = `In simple words: ${body}`;
+    return {
+      matched: true,
+      text: `${body}\n\nThis comes from the sample question: "${secondary.entry.text}"`,
+    };
+  }
+  return baseAnswerBuiltInStudyQuestion(question, classLevel, command);
 }
 
 /** A few starter questions for the chosen class. */
