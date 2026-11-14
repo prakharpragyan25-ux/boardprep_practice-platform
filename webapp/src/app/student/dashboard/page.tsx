@@ -35,6 +35,7 @@ const offerings: { href: string; label: string; note: string; icon: IconName; to
   { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", tone: "highlight", doodle: "clip" },
   { href: "/student/revision", label: "Revision", note: "Cheat sheets and short videos", icon: "revision", tone: "sand", doodle: "bulb" },
   { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", tone: "copper", doodle: "chart" },
+  { href: "/student/announcements", label: "Announcements", note: "School updates and notices", icon: "megaphone", tone: "blue", doodle: "wave" },
 ];
 
 const learn: typeof offerings = [
@@ -43,9 +44,9 @@ const learn: typeof offerings = [
 ];
 
 /* One row of linked boxes. Each box is a ReactBits Glare Hover card. */
-function OfferGrid({ items, two }: { items: typeof offerings; two?: boolean }) {
+function OfferGrid({ items, two, three }: { items: typeof offerings; two?: boolean; three?: boolean }) {
   return (
-    <div className={`sd-offers${two ? " two" : ""}`}>
+    <div className={`sd-offers${two ? " two" : three ? " three" : ""}`}>
       {items.map((o) => (
         <OfferFrame key={o.label}>
           <GlareHover
@@ -194,11 +195,11 @@ export default function StudyPage() {
 
       <QuestionRibbon userId={session.userId} classLevel={classLevel} />
 
-      <StudentAnnouncements classLevel={classLevel} />
+      <StudentAnnouncements classLevel={classLevel} pinnedOnly />
 
       <section aria-labelledby="practice-title">
         <h2 id="practice-title">Practice</h2>
-        <OfferGrid items={offerings} />
+        <OfferGrid items={offerings} three />
       </section>
 
       <section aria-labelledby="learn-title">

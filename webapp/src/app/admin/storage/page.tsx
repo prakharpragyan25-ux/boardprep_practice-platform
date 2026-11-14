@@ -230,7 +230,7 @@ export default function AdminStoragePage() {
       }
       setEditingId(null);
       setNotice(`Updated metadata for "${editDraft.title.trim()}".`);
-      await loadStorageData();
+      await loadStorageData(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to update metadata.");
     } finally {
@@ -272,7 +272,7 @@ export default function AdminStoragePage() {
           ? `Published "${title}".`
           : `Archived / unpublished "${title}".`
       );
-      await loadStorageData();
+      await loadStorageData(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to toggle publish status.");
     } finally {
@@ -310,7 +310,7 @@ export default function AdminStoragePage() {
         throw new Error(json.error ?? "Failed to delete item.");
       }
       setNotice(json.message ?? `Deleted "${params.title}".`);
-      await loadStorageData();
+      await loadStorageData(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to delete item.");
     } finally {
@@ -342,7 +342,7 @@ export default function AdminStoragePage() {
         throw new Error(json.error ?? "Failed to purge orphaned files.");
       }
       setNotice(json.message ?? "Purged all orphaned storage files.");
-      await loadStorageData();
+      await loadStorageData(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to purge orphaned files.");
     } finally {

@@ -6,6 +6,7 @@ import { serverCache } from "../lib/serverCache";
 import { isUuid } from "./doubtService";
 
 export type AnnouncementPriority = "low" | "normal" | "urgent";
+export type AnnouncementAuthorRole = "student" | "teacher" | "admin";
 
 export type AnnouncementRecord = {
   id: string;
@@ -14,6 +15,7 @@ export type AnnouncementRecord = {
   targetClasses: string[];
   authorId: string;
   authorName: string;
+  authorRole?: AnnouncementAuthorRole | null;
   priority: AnnouncementPriority;
   isActive: boolean;
   isPinned: boolean;
@@ -45,13 +47,24 @@ type Row = {
   is_pinned: boolean | null;
   expires_at: string | null;
   created_at: string;
-  updated_at: string;
+  updated_at?: string | null;
 };
 
 const COLUMNS = "id, title, content, target_classes, author_id, author_name, priority, is_active, is_pinned, expires_at, created_at, updated_at";
 
 const CUSTOM_ANNOUNCEMENTS_STORE_PATH = path.join(process.cwd(), ".data", "custom-announcements.json");
 let memoryAnnouncementsStore: AnnouncementRecord[] | null = null;
+
+export function parseStrictBoolean(val: unknown, fallback = false): boolean {
+  if (typeof val === "boolean") return val;
+  if (typeof val === "string") {
+    const s = val.trim().toLowerCase();
+    if (s === "true" || s === "1" || s === "yes") return true;
+    if (s === "false" || s === "0" || s === "no" || s === "") return false;
+  }
+  if (typeof val === "number") return val !== 0;
+  return fallback;
+}
 
 function loadLocalAnnouncementsStore(): AnnouncementRecord[] {
   if (memoryAnnouncementsStore) return memoryAnnouncementsStore;
@@ -60,7 +73,11 @@ function loadLocalAnnouncementsStore(): AnnouncementRecord[] {
       const raw = fs.readFileSync(CUSTOM_ANNOUNCEMENTS_STORE_PATH, "utf8");
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        memoryAnnouncementsStore = parsed;
+        memoryAnnouncementsStore = parsed.map((item: any) => ({
+          ...item,
+          isActive: parseStrictBoolean(item.isActive ?? item.is_active, true),
+          isPinned: parseStrictBoolean(item.isPinned ?? item.is_pinned, false),
+        }));
         return memoryAnnouncementsStore;
       }
     }
@@ -74,10 +91,16 @@ function loadLocalAnnouncementsStore(): AnnouncementRecord[] {
 function saveLocalAnnouncementsStore(items: AnnouncementRecord[]) {
   memoryAnnouncementsStore = items;
   try {
+    if (items.length === 0) {
+      if (fs.existsSync(CUSTOM_ANNOUNCEMENTS_STORE_PATH)) {
+        fs.unlinkSync(CUSTOM_ANNOUNCEMENTS_STORE_PATH);
+      }
+      return;
+    }
     fs.mkdirSync(path.dirname(CUSTOM_ANNOUNCEMENTS_STORE_PATH), { recursive: true });
     fs.writeFileSync(CUSTOM_ANNOUNCEMENTS_STORE_PATH, JSON.stringify(items, null, 2), "utf8");
-  } catch {
-    // ignore write errors
+  } catch (err) {
+    console.warn("[announcementService] Failed to update local announcement store:", err);
   }
 }
 
@@ -116,50 +139,74 @@ export function toAnnouncementRecord(r: Row): AnnouncementRecord {
     targetClasses: normalizeTargetClasses(r.target_classes),
     authorId: String(r.author_id || "teacher"),
     authorName: r.author_name || "Teacher",
+    authorRole: null,
     priority: validatePriority(r.priority),
-    isActive: r.is_active !== false,
-    isPinned: Boolean(r.is_pinned),
+    isActive: parseStrictBoolean(r.is_active, true),
+    isPinned: parseStrictBoolean(r.is_pinned, false),
     expiresAt: r.expires_at || null,
     createdAt: r.created_at || new Date().toISOString(),
     updatedAt: r.updated_at || r.created_at || new Date().toISOString(),
   };
 }
 
-async function resolveAuthor(authorId: string, authorName?: string): Promise<{ id: string | null; name: string }> {
+function normalizeAuthorRole(raw: unknown): AnnouncementAuthorRole | null {
+  return raw === "student" || raw === "teacher" || raw === "admin" ? raw : null;
+}
+
+async function resolveAuthor(
+  authorId: string,
+  authorName?: string,
+  authorRole?: AnnouncementAuthorRole
+): Promise<{ id: string | null; name: string; role: AnnouncementAuthorRole | null }> {
   const fallbackName = authorName?.trim() || "Teacher";
   if (!backendSupabaseConfigured) {
-    return { id: isUuid(authorId) ? authorId : null, name: fallbackName };
+    return { id: isUuid(authorId) ? authorId : null, name: fallbackName, role: authorRole ?? null };
   }
 
   try {
     const db = getSupabaseAdmin();
     if (isUuid(authorId)) {
-      const { data } = await db.from("profiles").select("id, full_name").eq("id", authorId).maybeSingle();
+      const { data } = await db.from("profiles").select("id, full_name, role").eq("id", authorId).maybeSingle();
       if (data?.id) {
-        return { id: data.id, name: authorName?.trim() || data.full_name || "Teacher" };
+        return {
+          id: data.id,
+          name: authorName?.trim() || data.full_name || "Teacher",
+          role: normalizeAuthorRole(data.role) ?? authorRole ?? null,
+        };
       }
     }
 
-    // Fallback to first teacher or admin profile for foreign key compliance
-    const { data: teacher } = await db
+    // Prefer a profile with the authenticated role when resolving admin-key sessions.
+    let profileQuery = db
       .from("profiles")
-      .select("id, full_name")
+      .select("id, full_name, role")
       .in("role", ["teacher", "admin"])
-      .limit(1)
-      .maybeSingle();
+      .limit(1);
+    if (authorRole === "teacher" || authorRole === "admin") {
+      profileQuery = profileQuery.eq("role", authorRole);
+    }
+    const { data: teacher } = await profileQuery.maybeSingle();
     if (teacher?.id) {
-      return { id: teacher.id, name: authorName?.trim() || teacher.full_name || "Teacher" };
+      return {
+        id: teacher.id,
+        name: authorName?.trim() || teacher.full_name || "Teacher",
+        role: normalizeAuthorRole(teacher.role) ?? authorRole ?? null,
+      };
     }
 
-    const { data: anyProf } = await db.from("profiles").select("id, full_name").limit(1).maybeSingle();
+    const { data: anyProf } = await db.from("profiles").select("id, full_name, role").limit(1).maybeSingle();
     if (anyProf?.id) {
-      return { id: anyProf.id, name: authorName?.trim() || anyProf.full_name || "Teacher" };
+      return {
+        id: anyProf.id,
+        name: authorName?.trim() || anyProf.full_name || "Teacher",
+        role: normalizeAuthorRole(anyProf.role) ?? authorRole ?? null,
+      };
     }
   } catch {
     // ignore profile lookup errors
   }
 
-  return { id: null, name: fallbackName };
+  return { id: null, name: fallbackName, role: authorRole ?? null };
 }
 
 export function validatePriority(raw: unknown): AnnouncementPriority {
@@ -171,7 +218,9 @@ export function validatePriority(raw: unknown): AnnouncementPriority {
 
 function sortAnnouncements(list: AnnouncementRecord[]): AnnouncementRecord[] {
   return [...list].sort((a, b) => {
-    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+    const aPin = parseStrictBoolean(a.isPinned, false);
+    const bPin = parseStrictBoolean(b.isPinned, false);
+    if (aPin !== bPin) return aPin ? -1 : 1;
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 }
@@ -197,7 +246,7 @@ export function matchesClassFilter(targetClasses: string[], classLevel?: number 
  * Lists all announcements for teacher/admin management (merging Supabase and local store).
  * Cached on the server (2.5 min fresh + 5 min SWR) and immediately invalidated on write.
  */
-export async function listAllAnnouncements(): Promise<AnnouncementRecord[]> {
+export async function listAllAnnouncements(forceRefresh = false): Promise<AnnouncementRecord[]> {
   return serverCache.getOrFetch<AnnouncementRecord[]>(
     "announcements:all",
     async () => {
@@ -215,8 +264,37 @@ export async function listAllAnnouncements(): Promise<AnnouncementRecord[]> {
             .limit(100);
 
           if (!error && Array.isArray(data)) {
+            const persistedIds = new Set<string>();
             for (const r of data as Row[]) {
-              dbItems.push(toAnnouncementRecord(r));
+              const record = toAnnouncementRecord(r);
+              persistedIds.add(record.id);
+              dbItems.push(record);
+            }
+            if (persistedIds.size > 0) {
+              saveLocalAnnouncementsStore(localItems.filter((item) => !persistedIds.has(item.id)));
+            }
+
+            const authorIds = Array.from(
+              new Set(dbItems.map((item) => item.authorId).filter(isUuid))
+            );
+            if (authorIds.length > 0) {
+              const { data: authors, error: authorsError } = await db
+                .from("profiles")
+                .select("id, role")
+                .in("id", authorIds);
+              if (authorsError) {
+                console.warn("[announcementService] Could not load announcement author roles:", authorsError);
+              } else {
+                const rolesById = new Map(
+                  (authors ?? []).map((author) => [
+                    String(author.id),
+                    normalizeAuthorRole(author.role),
+                  ])
+                );
+                for (const item of dbItems) {
+                  item.authorRole = rolesById.get(item.authorId) ?? null;
+                }
+              }
             }
           }
         } catch {
@@ -226,8 +304,16 @@ export async function listAllAnnouncements(): Promise<AnnouncementRecord[]> {
 
       const byId = new Map<string, AnnouncementRecord>();
       for (const item of [...dbItems, ...localItems]) {
-        if (!byId.has(item.id)) {
+        const existing = byId.get(item.id);
+        if (!existing) {
           byId.set(item.id, item);
+        } else {
+          // Prefer whichever record has the newer updatedAt timestamp so a recent unpin/edit wins
+          const existingTime = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+          const itemTime = new Date(item.updatedAt || item.createdAt || 0).getTime();
+          if (itemTime > existingTime) {
+            byId.set(item.id, item);
+          }
         }
       }
 
@@ -237,6 +323,7 @@ export async function listAllAnnouncements(): Promise<AnnouncementRecord[]> {
       ttlMs: 150 * 1000,
       staleWhileRevalidateMs: 300 * 1000,
       tags: ["announcements"],
+      forceRefresh,
     }
   );
 }
@@ -260,7 +347,8 @@ export async function listActiveAnnouncements(classLevel?: number | string): Pro
 export async function createAnnouncement(
   authorId: string,
   authorName: string,
-  input: AnnouncementInput
+  input: AnnouncementInput,
+  authorRole?: AnnouncementAuthorRole
 ): Promise<AnnouncementRecord> {
   const title = (input.title || "").trim();
   if (title.length < 3) throw new HttpError(400, "Announcement title must be at least 3 characters.");
@@ -271,15 +359,16 @@ export async function createAnnouncement(
 
   const priority = validatePriority(input.priority);
   const targetClasses = normalizeTargetClasses(input.targetClasses);
-  const isPinned = Boolean(input.isPinned);
-  const isActive = input.isActive !== false;
+  const isPinned = parseStrictBoolean(input.isPinned, false);
+  const isActive = parseStrictBoolean(input.isActive, true);
   const expiresAt = input.expiresAt ? new Date(input.expiresAt).toISOString() : null;
   const nowIso = new Date().toISOString();
   const id = randomUUID();
 
-  const resolvedAuthor = await resolveAuthor(authorId, authorName || input.authorName);
+  const resolvedAuthor = await resolveAuthor(authorId, authorName || input.authorName, authorRole);
 
   let createdRecord: AnnouncementRecord | null = null;
+  let persistedInDatabase = false;
 
   if (backendSupabaseConfigured) {
     try {
@@ -309,6 +398,7 @@ export async function createAnnouncement(
 
       if (!error && data) {
         createdRecord = toAnnouncementRecord(data as Row);
+        persistedInDatabase = true;
       } else if (error && insertPayload.author_id) {
         // Retry without author_id if foreign key constraint failed
         delete insertPayload.author_id;
@@ -319,6 +409,7 @@ export async function createAnnouncement(
           .single();
         if (!retry.error && retry.data) {
           createdRecord = toAnnouncementRecord(retry.data as Row);
+          persistedInDatabase = true;
         }
       }
     } catch {
@@ -334,6 +425,7 @@ export async function createAnnouncement(
       targetClasses,
       authorId: resolvedAuthor.id || authorId || "teacher",
       authorName: resolvedAuthor.name,
+      authorRole: resolvedAuthor.role,
       priority,
       isActive,
       isPinned,
@@ -344,7 +436,7 @@ export async function createAnnouncement(
   }
 
   const existing = loadLocalAnnouncementsStore().filter((a) => a.id !== createdRecord!.id);
-  saveLocalAnnouncementsStore([createdRecord, ...existing]);
+  saveLocalAnnouncementsStore(persistedInDatabase ? existing : [createdRecord, ...existing]);
   serverCache.invalidateByTags("announcements");
 
   return createdRecord;
@@ -379,10 +471,10 @@ export async function updateAnnouncement(
     updatePayload.target_classes = normalizeTargetClasses(updates.targetClasses);
   }
   if (updates.isPinned !== undefined) {
-    updatePayload.is_pinned = Boolean(updates.isPinned);
+    updatePayload.is_pinned = parseStrictBoolean(updates.isPinned, false);
   }
   if (updates.isActive !== undefined) {
-    updatePayload.is_active = Boolean(updates.isActive);
+    updatePayload.is_active = parseStrictBoolean(updates.isActive, true);
   }
   if (updates.expiresAt !== undefined) {
     updatePayload.expires_at = updates.expiresAt ? new Date(updates.expiresAt).toISOString() : null;
@@ -393,15 +485,36 @@ export async function updateAnnouncement(
   if (backendSupabaseConfigured) {
     try {
       const db = getSupabaseAdmin();
-      const { data, error } = await db
+      let { data, error } = await db
         .from("announcements")
         .update(updatePayload)
         .eq("id", id)
         .select(COLUMNS)
         .maybeSingle();
 
+      if (error && "updated_at" in updatePayload) {
+        const { updated_at: _omit, ...fallbackPayload } = updatePayload;
+        const retry = await db
+          .from("announcements")
+          .update(fallbackPayload)
+          .eq("id", id)
+          .select("id, title, content, target_classes, author_id, author_name, priority, is_active, is_pinned, expires_at, created_at")
+          .maybeSingle();
+        data = retry.data as any;
+        error = retry.error;
+      }
+
       if (!error && data) {
-        updatedRecord = toAnnouncementRecord(data as Row);
+        updatedRecord = {
+          ...toAnnouncementRecord(data as Row),
+          ...(updates.isPinned !== undefined
+            ? { isPinned: parseStrictBoolean(updates.isPinned, false) }
+            : {}),
+          ...(updates.isActive !== undefined
+            ? { isActive: parseStrictBoolean(updates.isActive, true) }
+            : {}),
+          updatedAt: nowIso,
+        };
       }
     } catch {
       // Fallback to local store below
@@ -419,8 +532,8 @@ export async function updateAnnouncement(
       content: updates.content !== undefined ? updates.content.trim() : current.content,
       priority: updates.priority !== undefined ? validatePriority(updates.priority) : current.priority,
       targetClasses: updates.targetClasses !== undefined ? normalizeTargetClasses(updates.targetClasses) : current.targetClasses,
-      isPinned: updates.isPinned !== undefined ? Boolean(updates.isPinned) : current.isPinned,
-      isActive: updates.isActive !== undefined ? Boolean(updates.isActive) : current.isActive,
+      isPinned: updates.isPinned !== undefined ? parseStrictBoolean(updates.isPinned, false) : current.isPinned,
+      isActive: updates.isActive !== undefined ? parseStrictBoolean(updates.isActive, true) : current.isActive,
       expiresAt: updates.expiresAt !== undefined ? (updates.expiresAt ? new Date(updates.expiresAt).toISOString() : null) : current.expiresAt,
       updatedAt: nowIso,
     };

@@ -18,10 +18,10 @@ export async function handleDoubts(req: BackendRequest): Promise<BackendResponse
       case "POST": {
         const parsed = validateDoubtInput(body);
         if (!parsed.ok) return fail(400, parsed.error);
-        return ok({ doubts: await createDoubt(user.userId, parsed.value) }, 201);
+        return ok({ doubts: await createDoubt(user.userId, parsed.value, user.role) }, 201);
       }
       case "DELETE":
-        return ok({ doubts: await deleteDoubt(user.userId, body.id) });
+        return ok({ doubts: await deleteDoubt(user.userId, body.id, user.role) });
       case "PATCH": {
         if (user.role !== "admin" && user.role !== "teacher") {
           throw new HttpError(403, "Teacher or Admin access is required.");

@@ -42,6 +42,8 @@ const QOTD_COLUMNS = "id, question_text, options, correct_answer, explanation, s
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (val: unknown): val is string => typeof val === "string" && UUID_REGEX.test(val);
 
+const isValidGeminiKey = (k: string) => k.length >= 20 && !/^gemini-/i.test(k);
+
 export function getTodayDateString(d = new Date()): string {
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
   return local.toISOString().split("T")[0];
@@ -333,7 +335,7 @@ async function evaluateWithGemini(
   studentAnswer: string
 ): Promise<{ isCorrect: boolean; accuracyPercent: number; feedback: string } | null> {
   const apiKey = (process.env.GEMINI_API_KEY || process.env.AI_API_KEY || "").trim();
-  if (!apiKey) return null;
+  if (!isValidGeminiKey(apiKey)) return null;
 
   const preferredModel = (process.env.GEMINI_MODEL || process.env.PRIMARY_GEMINI_MODEL || "").trim();
   const modelsToTry = [preferredModel, ...CANDIDATE_MODELS].filter(

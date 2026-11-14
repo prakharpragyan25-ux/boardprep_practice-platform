@@ -19,6 +19,8 @@ await runSqlFiles({
     'harden_new_user_role.sql',
     'harden_profile_rls.sql',
     'harden_storage_policies.sql',
+    'harden_qotd_answer_columns.sql',
     'performance_indexes.sql',
+    'harden_remaining_security.sql',
   ],
 });

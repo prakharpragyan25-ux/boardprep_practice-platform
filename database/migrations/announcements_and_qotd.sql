@@ -78,7 +78,7 @@ DROP POLICY IF EXISTS "Anyone can read announcements" ON public.announcements;
 CREATE POLICY "Anyone can read announcements"
     ON public.announcements FOR SELECT
     TO authenticated, anon
-    USING (true);
+    USING (is_active = true AND (expires_at IS NULL OR expires_at > NOW()));
 
 DROP POLICY IF EXISTS "Teachers and admins can manage announcements" ON public.announcements;
 CREATE POLICY "Teachers and admins can manage announcements"

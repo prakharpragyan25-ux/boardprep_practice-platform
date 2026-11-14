@@ -38,7 +38,7 @@ export async function requireTeacherOrAdminForRevision(req: BackendRequest): Pro
  * Opening a revision sheet needs a signed-in user. The bucket is private, so the only
  * way to read a PDF is a storage link minted here; anonymous callers must not get one.
  */
-async function requireRevisionViewer(req: BackendRequest): Promise<{ userId: string }> {
+export async function requireRevisionViewer(req: BackendRequest): Promise<{ userId: string }> {
   if (hasAdminSession(req.headers["cookie"])) {
     return { userId: "admin-key" };
   }

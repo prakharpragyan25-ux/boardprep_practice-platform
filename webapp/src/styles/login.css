@@ -1,4 +1,4 @@
-/* Sign-in screens: coloured header with soft shapes, light panel overlapping it. */
+/* Sign-in screens: coloured header with soft shapes, dark glass panel below it. */
 .auth-card {
   position: relative;
   width: 100%;
@@ -87,35 +87,65 @@
 .auth-link { background: none; border: 0; padding: 0.4rem 0.2rem; font: inherit; color: var(--navy-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .auth-link:disabled { opacity: 0.5; cursor: not-allowed; text-decoration: none; }
 
-/* Glass look over the study-desk photo */
+/* Darkened glass look over the study-desk photo (eliminates bright left-side glare on mobile) */
 .auth-page {
   background:
-    linear-gradient(color-mix(in srgb, var(--navy-deep) 35%, transparent), color-mix(in srgb, var(--navy-deep) 55%, transparent)),
+    linear-gradient(color-mix(in srgb, var(--navy-deep) 58%, transparent), color-mix(in srgb, var(--navy-deep) 74%, transparent)),
     url("/login-bg.webp") center / cover no-repeat fixed;
 }
 .auth-card {
-  background: color-mix(in srgb, var(--cream) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--cream) 30%, transparent);
+  background: linear-gradient(
+    135deg,
+    rgba(16, 14, 12, 0.88) 0%,
+    rgba(21, 17, 13, 0.80) 55%,
+    rgba(18, 15, 12, 0.86) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--cream) 22%, transparent);
   color: var(--cream);
-  -webkit-backdrop-filter: blur(22px) saturate(1.2);
-  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.15);
+  backdrop-filter: blur(24px) saturate(1.15);
 }
-.auth-head { background: color-mix(in srgb, var(--yellow) 82%, transparent); }
-.auth-body { background: transparent; }
+.auth-head { background: color-mix(in srgb, var(--yellow) 86%, var(--navy)); }
+.auth-body {
+  background: linear-gradient(
+    90deg,
+    rgba(10, 9, 8, 0.62) 0%,
+    rgba(15, 13, 11, 0.42) 55%,
+    rgba(15, 13, 11, 0.32) 100%
+  );
+}
 .auth-body p, .auth-body a, .auth-body .field > span, .auth-link { color: var(--cream); }
 .auth-body .input {
-  background: color-mix(in srgb, var(--cream) 16%, transparent);
+  background: linear-gradient(
+    90deg,
+    rgba(12, 11, 10, 0.84) 0%,
+    rgba(22, 19, 17, 0.74) 60%,
+    rgba(24, 21, 18, 0.72) 100%
+  );
   color: var(--cream);
-  border: 1px solid color-mix(in srgb, var(--cream) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cream) 22%, transparent);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
 }
-.auth-body .input::placeholder { color: color-mix(in srgb, var(--cream) 70%, transparent); }
-.auth-body .input:focus-visible { outline-color: var(--yellow); }
+.auth-body .input::placeholder {
+  color: color-mix(in srgb, var(--cream) 60%, transparent);
+}
+.auth-body .input:-webkit-autofill,
+.auth-body .input:-webkit-autofill:hover,
+.auth-body .input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--cream);
+  -webkit-box-shadow: 0 0 0 1000px #161310 inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+.auth-body .input:focus-visible {
+  outline-color: var(--yellow);
+  background: rgba(14, 12, 11, 0.90);
+}
 .auth-body .error { color: var(--yellow); }
 .auth-btn { background: var(--yellow); color: var(--navy-deep); }
 .auth-btn:hover { background: color-mix(in srgb, var(--yellow) 88%, var(--orange)); }
-.auth-note { background: color-mix(in srgb, var(--cream) 14%, transparent); color: var(--cream); border: 1px solid color-mix(in srgb, var(--cream) 24%, transparent); }
+.auth-note { background: rgba(16, 14, 12, 0.78); color: var(--cream); border: 1px solid color-mix(in srgb, var(--cream) 22%, transparent); }
 @supports not (backdrop-filter: blur(1px)) {
-  .auth-card { background: color-mix(in srgb, var(--navy) 88%, transparent); }
+  .auth-card { background: color-mix(in srgb, var(--navy) 92%, transparent); }
 }
 .auth-head { padding-bottom: 2.2rem; min-height: 170px; }
 .auth-body { margin-top: 0; padding-top: 1.5rem; border-radius: 0; }

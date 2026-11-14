@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/adminKey.test.mts"
+    "test": "node --experimental-strip-types --test tests/adminKey.test.mts tests/doubts_and_tutor.test.ts tests/mocks_and_scoring.test.ts tests/serverCache.test.mts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

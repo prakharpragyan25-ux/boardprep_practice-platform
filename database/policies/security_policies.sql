@@ -11,6 +11,7 @@ ALTER TABLE public.test_attempts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attempt_answers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.test_progress ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.daily_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tutor_messages ENABLE ROW LEVEL SECURITY;
 
 -- 2. HELPER FUNCTIONS: Check if logged-in user is an admin or teacher
 CREATE OR REPLACE FUNCTION public.is_admin()
@@ -196,3 +197,24 @@ CREATE POLICY "Teachers and admins can update doubts"
     TO authenticated
     USING (public.is_teacher_or_admin())
     WITH CHECK (public.is_teacher_or_admin());
+
+-- 8. POLICIES: TUTOR_MESSAGES
+ALTER TABLE public.tutor_messages ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Students can read own tutor messages or teachers/admins read all" ON public.tutor_messages;
+CREATE POLICY "Students can read own tutor messages or teachers/admins read all"
+    ON public.tutor_messages FOR SELECT
+    TO authenticated
+    USING (auth.uid() = student_id OR public.is_teacher_or_admin());
+
+DROP POLICY IF EXISTS "Students can insert own tutor messages" ON public.tutor_messages;
+CREATE POLICY "Students can insert own tutor messages"
+    ON public.tutor_messages FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = student_id);
+
+DROP POLICY IF EXISTS "Students or teachers/admins can delete tutor messages" ON public.tutor_messages;
+CREATE POLICY "Students or teachers/admins can delete tutor messages"
+    ON public.tutor_messages FOR DELETE
+    TO authenticated
+    USING (auth.uid() = student_id OR public.is_teacher_or_admin());

@@ -6,6 +6,7 @@ import CardDoodle from "@/components/CardDoodle";
 import { scopeText, useClassChoice } from "@/components/teacher/teacher";
 import { useSession } from "@/components/session";
 import {
+  ANNOUNCEMENTS_SYNC_EVENT,
   createAnnouncementAction,
   deleteAnnouncementAction,
   loadAllAnnouncements,
@@ -35,12 +36,12 @@ export default function AnnouncementsPage() {
   const [isPinned, setIsPinned] = useState(false);
   const [expiresAt, setExpiresAt] = useState<string>("");
 
-  const refreshAnnouncements = useCallback(async () => {
+  const refreshAnnouncements = useCallback(async (forceNetwork = true) => {
     try {
       const list = await loadAllAnnouncements((synced) => {
         setAnnouncements(synced);
         setLoading(false);
-      });
+      }, forceNetwork);
       setAnnouncements(list);
     } catch {
       // keep existing
@@ -58,15 +59,23 @@ export default function AnnouncementsPage() {
         setAnnouncements(synced);
         setLoading(false);
       }
-    }).then((list) => {
+    }, true).then((list) => {
       if (!cancelled) {
         setAnnouncements(list);
         setLoading(false);
       }
     });
 
+    const onLocalSync = (e: Event) => {
+      const detail = (e as CustomEvent<Announcement[]>).detail;
+      if (!cancelled && Array.isArray(detail)) {
+        setAnnouncements(detail);
+      }
+    };
+    window.addEventListener(ANNOUNCEMENTS_SYNC_EVENT, onLocalSync);
+
     const interval = setInterval(() => {
-      if (!cancelled) void refreshAnnouncements();
+      if (!cancelled) void refreshAnnouncements(true);
     }, 60_000);
 
     let channel: any = null;
@@ -75,7 +84,7 @@ export default function AnnouncementsPage() {
         channel = supabase()
           .channel("teacher-announcements-sync")
           .on("postgres_changes", { event: "*", schema: "public", table: "announcements" }, () => {
-            refreshAnnouncements();
+            void refreshAnnouncements(true);
           })
           .subscribe();
       } catch {
@@ -85,6 +94,7 @@ export default function AnnouncementsPage() {
 
     return () => {
       cancelled = true;
+      window.removeEventListener(ANNOUNCEMENTS_SYNC_EVENT, onLocalSync);
       clearInterval(interval);
       if (channel) {
         try {
@@ -139,7 +149,7 @@ export default function AnnouncementsPage() {
         content: content.trim(),
         priority,
         targetClasses,
-        isPinned,
+        isPinned: Boolean(isPinned),
         isActive: true,
         expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
         authorName,
@@ -153,7 +163,7 @@ export default function AnnouncementsPage() {
       if (res.announcements) {
         setAnnouncements(res.announcements);
       } else {
-        await refreshAnnouncements();
+        await refreshAnnouncements(true);
       }
 
       // Reset form
@@ -170,20 +180,33 @@ export default function AnnouncementsPage() {
   };
 
   const handleTogglePin = async (id: string, current: boolean) => {
+    const nextPinned = !Boolean(current);
+    setAnnouncements((prev) =>
+      [...prev]
+        .map((a) => (a.id === id ? { ...a, isPinned: nextPinned, updatedAt: new Date().toISOString() } : a))
+        .sort((a, b) => {
+          if (Boolean(a.isPinned) !== Boolean(b.isPinned)) return a.isPinned ? -1 : 1;
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        })
+    );
     try {
-      const res = await updateAnnouncementAction(id, { isPinned: !current });
+      const res = await updateAnnouncementAction(id, { isPinned: nextPinned });
       if (res.announcements) setAnnouncements(res.announcements);
-      else await refreshAnnouncements();
+      else await refreshAnnouncements(true);
     } catch {
       // ignore
     }
   };
 
   const handleToggleActive = async (id: string, current: boolean) => {
+    const nextActive = !Boolean(current);
+    setAnnouncements((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, isActive: nextActive, updatedAt: new Date().toISOString() } : a))
+    );
     try {
-      const res = await updateAnnouncementAction(id, { isActive: !current });
+      const res = await updateAnnouncementAction(id, { isActive: nextActive });
       if (res.announcements) setAnnouncements(res.announcements);
-      else await refreshAnnouncements();
+      else await refreshAnnouncements(true);
     } catch {
       // ignore
     }
@@ -194,7 +217,7 @@ export default function AnnouncementsPage() {
     try {
       const res = await deleteAnnouncementAction(id);
       if (res.announcements) setAnnouncements(res.announcements);
-      else await refreshAnnouncements();
+      else await refreshAnnouncements(true);
       setStatusMessage("Announcement removed.");
       setTimeout(() => setStatusMessage(""), 4000);
     } catch {
@@ -449,6 +472,10 @@ export default function AnnouncementsPage() {
               const isUrgent = item.priority === "urgent";
               const isLow = item.priority === "low";
               const isExpired = item.expiresAt ? new Date(item.expiresAt).getTime() < Date.now() : false;
+              const pinned = Boolean(item.isPinned);
+              const authorRole =
+                item.authorRole ??
+                (item.authorName === session.displayName ? session.role : null);
 
               return (
                 <div
@@ -457,7 +484,7 @@ export default function AnnouncementsPage() {
                     padding: "1rem 1.15rem",
                     borderRadius: "12px",
                     background: "var(--surface)",
-                    border: `1px solid ${item.isPinned ? "var(--yellow)" : "var(--line)"}`,
+                    border: `1px solid ${pinned ? "var(--yellow)" : "var(--line)"}`,
                     opacity: item.isActive && !isExpired ? 1 : 0.65,
                     display: "flex",
                     flexDirection: "column",
@@ -466,7 +493,7 @@ export default function AnnouncementsPage() {
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.6rem", flexWrap: "wrap" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
-                      {item.isPinned && (
+                      {pinned && (
                         <span
                           style={{
                             fontSize: "0.7rem",
@@ -539,7 +566,7 @@ export default function AnnouncementsPage() {
 
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", borderTop: "1px solid var(--line)", paddingTop: "0.5rem" }}>
                     <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
-                      <span>By <strong>{item.authorName}</strong></span>
+                      <span>By: <strong>{item.authorName}</strong> ({authorRole ?? "Unknown role"})</span>
                       {item.expiresAt && (
                         <span style={{ marginLeft: "0.8rem", display: "inline-block" }}>
                           Expires: {new Date(item.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
@@ -552,9 +579,9 @@ export default function AnnouncementsPage() {
                         type="button"
                         className="btn btn-ghost"
                         style={{ fontSize: "0.78rem", padding: "0.3rem 0.65rem", minHeight: "36px" }}
-                        onClick={() => handleTogglePin(item.id, item.isPinned)}
+                        onClick={() => handleTogglePin(item.id, pinned)}
                       >
-                        {item.isPinned ? "Unpin" : "Pin"}
+                        {pinned ? "Unpin" : "Pin"}
                       </button>
                       <button
                         type="button"

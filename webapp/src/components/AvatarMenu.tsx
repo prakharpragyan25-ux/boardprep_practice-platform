@@ -14,7 +14,7 @@ const items: Record<AppRole, { href: string; label: string }[]> = {
     { href: "/student/dashboard", label: "Student study view" },
   ],
   admin: [
-    { href: "/admin", label: "Admin: Overview & Doubts" },
+    { href: "/admin", label: "Admin Dashboard" },
     { href: "/admin/users", label: "Admin: Users & Roles" },
     { href: "/admin/curriculum", label: "Admin: Curriculum" },
     { href: "/admin/storage", label: "Admin: Storage Hub" },

@@ -28,6 +28,8 @@ export type TutorAnswer = {
 
 export type TutorReply = TutorAnswer;
 
+const isValidGeminiKey = (k: string) => k.length >= 20 && !/^gemini-/i.test(k);
+
 /**
  * Pure rate-limit check. `timestamps` are the times (ms) of the student's recent questions.
  * Returns how many seconds to wait, or 0 when another question is allowed.
@@ -221,7 +223,7 @@ export async function askGemini(
   command: TutorCommand
 ): Promise<{ text: string; matched: boolean } | null> {
   const apiKey = (process.env.GEMINI_API_KEY || process.env.AI_API_KEY || "").trim();
-  if (!apiKey) return null;
+  if (!isValidGeminiKey(apiKey)) return null;
 
   const preferredModel = (process.env.GEMINI_MODEL || process.env.PRIMARY_GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
   const modelsToTry = [

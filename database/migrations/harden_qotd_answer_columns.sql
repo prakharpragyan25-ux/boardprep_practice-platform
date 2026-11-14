@@ -11,8 +11,6 @@
 --
 -- Run after database/migrations/announcements_and_qotd.sql.
 
-BEGIN;
-
 -- 1. Browser roles may no longer read whole rows.
 REVOKE SELECT ON public.qotd FROM anon, authenticated;
 
@@ -72,5 +70,3 @@ GRANT SELECT (
     needed_hits,
     created_at
 ) ON public.daily_questions TO authenticated;
-
-COMMIT;

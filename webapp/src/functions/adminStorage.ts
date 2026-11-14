@@ -242,6 +242,93 @@ function inferClassFromPath(p: string): 10 | 12 | null {
   return null;
 }
 
+export function resolveSubjectForClass(
+  classLevel: 10 | 12,
+  rawSubject: string
+): { subjectId: string; subjectName: string; subjectSlug: string } {
+  const cls: 10 | 12 = Number(classLevel) === 12 ? 12 : 10;
+  const cleaned = (rawSubject || "")
+    .trim()
+    .toLowerCase()
+    .replace(/-(?:10|12)$/, "")
+    .replace(/[_\s]+/g, "-");
+
+  switch (cleaned) {
+    case "mathematics":
+    case "maths":
+    case "math":
+      return {
+        subjectId: `maths-${cls}`,
+        subjectName: "Mathematics",
+        subjectSlug: "maths",
+      };
+    case "science":
+      return {
+        subjectId: `science-${cls}`,
+        subjectName: "Science",
+        subjectSlug: "science",
+      };
+    case "social-science":
+    case "socialscience":
+    case "sst":
+      return {
+        subjectId: `social-science-${cls}`,
+        subjectName: "Social Science",
+        subjectSlug: "social-science",
+      };
+    case "english":
+      return {
+        subjectId: `english-${cls}`,
+        subjectName: "English",
+        subjectSlug: "english",
+      };
+    case "hindi":
+      return {
+        subjectId: `hindi-${cls}`,
+        subjectName: "Hindi",
+        subjectSlug: "hindi",
+      };
+    case "artificial-intelligence":
+    case "artificialintelligence":
+    case "ai":
+      return {
+        subjectId: `ai-${cls}`,
+        subjectName: "Artificial Intelligence",
+        subjectSlug: "ai",
+      };
+    case "physics":
+      return {
+        subjectId: `physics-${cls}`,
+        subjectName: "Physics",
+        subjectSlug: "physics",
+      };
+    case "chemistry":
+      return {
+        subjectId: `chemistry-${cls}`,
+        subjectName: "Chemistry",
+        subjectSlug: "chemistry",
+      };
+    default: {
+      const fallbackSlug =
+        cleaned.replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "maths";
+      const matched = subjectById(`${fallbackSlug}-${cls}`) ?? subjectById(rawSubject.trim());
+      if (matched) {
+        const slug = matched.id.replace(/-(?:10|12)$/, "");
+        return {
+          subjectId: matched.id,
+          subjectName: matched.name === "Maths" ? "Mathematics" : matched.name,
+          subjectSlug: slug,
+        };
+      }
+      return {
+        subjectId: `${fallbackSlug}-${cls}`,
+        subjectName: rawSubject.trim() || "Mathematics",
+        subjectSlug: fallbackSlug,
+      };
+    }
+  }
+}
+
 export async function getStorageAuditData(filters?: {
   classLevel?: 10 | 12;
 }): Promise<{
@@ -271,8 +358,8 @@ export async function getStorageAuditData(filters?: {
 async function getStorageAuditDataUncached(filters?: {
   classLevel?: 10 | 12;
 }) {
-  // 1. Load Revision Sheets
-  const rawRevisions = await RevisionService.listRevisionSheets();
+  // 1. Load Revision Sheets (including unpublished sheets for admin storage audit)
+  const rawRevisions = await RevisionService.listRevisionSheets({ includeUnpublished: true });
 
   // 2. Load PYQs
   let rawPyqs: StoragePyqItem[] = [];
@@ -438,7 +525,7 @@ async function getStorageAuditDataUncached(filters?: {
       });
     }
 
-    const isPub = !memoryUnpublishedIds.has(r.id);
+    const isPub = (r.isPublished !== false) && !memoryUnpublishedIds.has(r.id);
 
     return {
       id: r.id,
@@ -596,6 +683,28 @@ export async function updateStorageContentItem(input: {
     }
   }
 
+  const fallbackClass: 10 | 12 = input.classLevel === 12 ? 12 : 10;
+
+  if (input.itemType === "revision") {
+    const localPatch: Parameters<typeof RevisionService.updateLocalRevisionSheet>[1] = {};
+    if (input.title !== undefined && input.title.trim()) {
+      localPatch.title = input.title.trim();
+    }
+    if (input.classLevel === 10 || input.classLevel === 12) {
+      localPatch.classLevel = input.classLevel;
+    }
+    if (input.subject !== undefined && input.subject.trim()) {
+      const resolved = resolveSubjectForClass(fallbackClass, input.subject);
+      localPatch.subjectId = resolved.subjectId;
+      localPatch.subjectName = resolved.subjectName;
+      localPatch.subjectSlug = resolved.subjectSlug;
+    }
+    if (input.isPublished !== undefined) {
+      localPatch.isPublished = Boolean(input.isPublished);
+    }
+    RevisionService.updateLocalRevisionSheet(id, localPatch);
+  }
+
   if (!backendSupabaseConfigured) {
     if (input.itemType === "pyq") {
       const target = fallbackPyqs.find((p) => p.id === id);
@@ -606,9 +715,10 @@ export async function updateStorageContentItem(input: {
           target.class_level = input.classLevel;
         }
         if (input.subject) {
-          target.subject = input.subject.trim();
-          target.subjectId = input.subject.trim().toLowerCase();
-          target.subject_id = target.subjectId;
+          const resolved = resolveSubjectForClass(target.classLevel, input.subject);
+          target.subject = resolved.subjectName;
+          target.subjectId = resolved.subjectSlug;
+          target.subject_id = resolved.subjectSlug;
         }
         if (input.year) target.year = input.year;
       }
@@ -619,6 +729,16 @@ export async function updateStorageContentItem(input: {
   const db = getSupabaseAdmin();
 
   if (input.itemType === "mock") {
+    let targetClass: 10 | 12 = fallbackClass;
+    if (input.classLevel !== 10 && input.classLevel !== 12 && input.subject !== undefined) {
+      const { data: existingTest } = await db
+        .from("tests")
+        .select("class_level")
+        .eq("id", id)
+        .maybeSingle();
+      if (Number(existingTest?.class_level) === 12) targetClass = 12;
+    }
+
     const patch: Record<string, unknown> = {};
     if (input.title !== undefined && input.title.trim()) {
       patch.title = input.title.trim();
@@ -627,7 +747,15 @@ export async function updateStorageContentItem(input: {
       patch.class_level = input.classLevel;
     }
     if (input.subject !== undefined && input.subject.trim()) {
-      patch.subject_id = input.subject.trim();
+      const resolved = resolveSubjectForClass(targetClass, input.subject);
+      patch.subject_id = resolved.subjectId;
+      // Ensure the subject exists in public.subjects so foreign key constraint is satisfied
+      await db
+        .from("subjects")
+        .upsert(
+          { id: resolved.subjectId, class_level: targetClass, name: resolved.subjectName },
+          { onConflict: "id" }
+        );
     }
     if (input.isPublished !== undefined) {
       patch.is_published = Boolean(input.isPublished);
@@ -640,6 +768,18 @@ export async function updateStorageContentItem(input: {
   }
 
   if (input.itemType === "revision") {
+    let targetClass: 10 | 12 = fallbackClass;
+    if (input.classLevel !== 10 && input.classLevel !== 12 && input.subject !== undefined) {
+      try {
+        const { data: existingRev } = await db
+          .from("revision_sheets")
+          .select("class_level")
+          .eq("id", id)
+          .maybeSingle();
+        if (Number(existingRev?.class_level) === 12) targetClass = 12;
+      } catch {}
+    }
+
     const patch: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
@@ -650,11 +790,20 @@ export async function updateStorageContentItem(input: {
       patch.class_level = input.classLevel;
     }
     if (input.subject !== undefined && input.subject.trim()) {
-      patch.subject_name = input.subject.trim();
-      patch.subject_id = input.subject.trim();
+      const resolved = resolveSubjectForClass(targetClass, input.subject);
+      patch.subject_id = resolved.subjectId;
+      patch.subject_name = resolved.subjectName;
+      patch.subject_slug = resolved.subjectSlug;
+    }
+    if (input.isPublished !== undefined) {
+      patch.is_published = Boolean(input.isPublished);
     }
     try {
-      await db.from("revision_sheets").update(patch).eq("id", id);
+      const { error } = await db.from("revision_sheets").update(patch).eq("id", id);
+      if (error && "is_published" in patch) {
+        const { is_published: _omit, ...fallbackPatch } = patch;
+        await db.from("revision_sheets").update(fallbackPatch).eq("id", id);
+      }
     } catch {
       // Ignore if stored locally or in papers table
     }
@@ -662,6 +811,16 @@ export async function updateStorageContentItem(input: {
   }
 
   if (input.itemType === "pyq") {
+    let targetClass: 10 | 12 = fallbackClass;
+    if (input.classLevel !== 10 && input.classLevel !== 12 && input.subject !== undefined) {
+      const { data: existingPaper } = await db
+        .from("papers")
+        .select("class_level")
+        .eq("id", id)
+        .maybeSingle();
+      if (Number(existingPaper?.class_level) === 12) targetClass = 12;
+    }
+
     const patch: Record<string, unknown> = {};
     if (input.title !== undefined && input.title.trim()) {
       patch.title = input.title.trim();
@@ -669,14 +828,21 @@ export async function updateStorageContentItem(input: {
     if (input.classLevel === 10 || input.classLevel === 12) {
       patch.class_level = input.classLevel;
     }
+    let resolvedSubject: ReturnType<typeof resolveSubjectForClass> | null = null;
     if (input.subject !== undefined && input.subject.trim()) {
-      patch.subject_id = input.subject.trim().toLowerCase();
+      resolvedSubject = resolveSubjectForClass(targetClass, input.subject);
+      patch.subject_id = resolvedSubject.subjectSlug;
     }
     if (input.year !== undefined && Number.isFinite(input.year)) {
       patch.year = Number(input.year);
     }
     if (Object.keys(patch).length > 0) {
-      const { error } = await db.from("papers").update(patch).eq("id", id);
+      let { error } = await db.from("papers").update(patch).eq("id", id);
+      if (error && resolvedSubject) {
+        patch.subject_id = resolvedSubject.subjectId;
+        const retry = await db.from("papers").update(patch).eq("id", id);
+        error = retry.error;
+      }
       if (error) throw new HttpError(500, `Failed to update PYQ paper: ${error.message}`);
     }
     return { ok: true };

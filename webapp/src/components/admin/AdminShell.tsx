@@ -38,10 +38,15 @@ type NavItem = {
 const ADMIN_NAV_ITEMS: NavItem[] = [
   {
     href: "/admin",
-    label: "Overview & Doubts / AI Audit",
+    label: "Admin Dashboard",
+    shortLabel: "Dashboard",
+    icon: "sparkle",
+  },
+  {
+    href: "/admin/doubts",
+    label: "Doubts & AI Audit",
     shortLabel: "Doubts & AI Audit",
     icon: "doubt",
-    matchPrefix: ["/admin/doubts"],
   },
   {
     href: "/admin/users",
@@ -56,6 +61,12 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     icon: "book",
   },
   {
+    href: "/admin/announcements",
+    label: "Announcements Manager",
+    shortLabel: "Announcements",
+    icon: "megaphone",
+  },
+  {
     href: "/admin/storage",
     label: "Storage & Content Audit Hub",
     shortLabel: "Storage & Content",
@@ -65,13 +76,13 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
 
 function isRouteActive(pathname: string, item: NavItem): boolean {
   if (item.href === "/admin") {
-    return (
-      pathname === "/admin" ||
-      pathname === "/admin/" ||
-      Boolean(item.matchPrefix?.some((p) => pathname.startsWith(p)))
-    );
+    return pathname === "/admin" || pathname === "/admin/";
   }
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return (
+    pathname === item.href ||
+    pathname.startsWith(`${item.href}/`) ||
+    Boolean(item.matchPrefix?.some((p) => pathname.startsWith(p)))
+  );
 }
 
 /*
@@ -123,7 +134,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     ADMIN_NAV_ITEMS.find((item) => isRouteActive(pathname, item)) ??
     ADMIN_NAV_ITEMS[0];
 
-  const isOverview = pathname === "/admin" || pathname === "/admin/doubts";
+  const isDoubtsPage = pathname === "/admin/doubts" || pathname.startsWith("/admin/doubts/");
 
   return (
     <AdminClassContext.Provider value={{ classFilter, setClassFilter }}>
@@ -154,13 +165,13 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           </div>
         </div>
 
-        {!isOverview && (
+        {!isDoubtsPage && (
           <div className="tch-back-wrap">
             <Link href="/admin" className="tch-back">
               <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
                 <Icon name="chevron" size={16} />
               </span>
-              Back to Admin Overview
+              Back to Admin Dashboard
             </Link>
           </div>
         )}
@@ -171,8 +182,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             <SplitText
               key={activeNav.href}
               text={
-                isOverview
-                  ? `Admin Hub · ${session.displayName || "Admin"}`
+                isDoubtsPage
+                  ? `Doubts & AI Audit · ${session.displayName || "Admin"}`
                   : activeNav.label
               }
               tag="h1"
@@ -185,7 +196,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             <TextType
               as="p"
               className="muted sd-sub tch-subline"
-              text="CBSE Class 10 & Class 12 command center · Manage users, syllabus chapters, storage buckets, doubts escalation, and Gemini AI telemetry."
+              text="CBSE Class 10 & Class 12 command center · Manage users, announcements, syllabus chapters, storage buckets, doubts escalation, and Gemini AI telemetry."
               typingSpeed={18}
               initialDelay={300}
               showCursor={false}

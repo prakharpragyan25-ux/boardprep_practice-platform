@@ -77,7 +77,7 @@ export function isUuid(val: unknown): val is string {
 // In-memory fallback (kept empty - no fake seed data)
 export const memoryDoubts: Row[] = [];
 
-export async function listDoubts(studentId?: string, role?: string): Promise<DoubtRecord[]> {
+export async function listDoubts(studentId?: string, role: string = "student"): Promise<DoubtRecord[]> {
   if (!backendSupabaseConfigured) {
     return memoryDoubts
       .filter((d) => !studentId || d.student_id === studentId || studentId === "admin" || studentId === "teacher")
@@ -115,7 +115,11 @@ export async function listDoubts(studentId?: string, role?: string): Promise<Dou
   return allRows.map(toDoubtRecord);
 }
 
-export async function createDoubt(studentId: string, input: DoubtInput): Promise<DoubtRecord[]> {
+export async function createDoubt(
+  studentId: string,
+  input: DoubtInput,
+  role: string = "student"
+): Promise<DoubtRecord[]> {
   if (!backendSupabaseConfigured) {
     throw new HttpError(500, "Backend database is not configured.");
   }
@@ -155,13 +159,20 @@ export async function createDoubt(studentId: string, input: DoubtInput): Promise
     throw error;
   }
   serverCache.invalidateByTags("doubts");
-  return listDoubts(studentId);
+  return listDoubts(studentId, role);
 }
 
-export async function deleteDoubt(studentId: string, id: unknown): Promise<DoubtRecord[]> {
+export async function deleteDoubt(
+  studentId: string,
+  id: unknown,
+  role: string = "student"
+): Promise<DoubtRecord[]> {
   if (!isIdValid(id)) throw new HttpError(400, "Doubt id is not valid.");
   if (!backendSupabaseConfigured) {
     throw new HttpError(500, "Backend database is not configured.");
+  }
+  if (role === "student" && !isUuid(studentId)) {
+    throw new HttpError(403, "You can only delete your own doubts.");
   }
   const db = getSupabaseAdmin();
   let query = db.from("doubts").delete().eq("id", id);
@@ -171,7 +182,7 @@ export async function deleteDoubt(studentId: string, id: unknown): Promise<Doubt
   const { error } = await query;
   if (error) throw error;
   serverCache.invalidateByTags("doubts");
-  return listDoubts(studentId);
+  return listDoubts(studentId, role);
 }
 
 /** Answer & Resolve a doubt. Sets status to 'resolved', stores answer, responder ID and answered_at timestamp. */

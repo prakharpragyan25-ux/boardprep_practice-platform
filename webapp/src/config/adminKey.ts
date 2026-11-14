@@ -74,19 +74,41 @@ function pruneFailures(now: number) {
   for (const [key, entry] of fails) {
     if (entry.until <= now) fails.delete(key);
   }
-  // Map preserves insertion order, so this evicts the oldest tracked addresses first.
+  // Evict unlocked entries (n < MAX_FAILS) first before evicting any locked entry.
+  if (fails.size >= MAX_TRACKED_IPS) {
+    for (const [key, entry] of fails) {
+      if (fails.size < MAX_TRACKED_IPS) break;
+      if (key !== "__global__" && entry.n < MAX_FAILS) {
+        fails.delete(key);
+      }
+    }
+  }
   while (fails.size >= MAX_TRACKED_IPS) {
-    const oldest = fails.keys().next();
-    if (oldest.done) break;
-    fails.delete(oldest.value);
+    let evicted = false;
+    for (const key of fails.keys()) {
+      if (key !== "__global__") {
+        fails.delete(key);
+        evicted = true;
+        break;
+      }
+    }
+    if (!evicted) break;
   }
 }
 
 export function adminAttemptAllowed(ip: string, now = Date.now()): boolean {
   pruneFailures(now);
-  const global = fails.get("__global__");
-  if (global && global.until > now && global.n >= MAX_GLOBAL_FAILS) return false;
   const f = fails.get(ip);
+  const hasFailure = Boolean(f && f.until > now && f.n >= 1);
+  const global = fails.get("__global__");
+  if (
+    global &&
+    global.until > now &&
+    global.n >= MAX_GLOBAL_FAILS &&
+    (hasFailure || ip === "unknown")
+  ) {
+    return false;
+  }
   return !f || f.until <= now || f.n < MAX_FAILS;
 }
 
