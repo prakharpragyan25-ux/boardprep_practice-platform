@@ -10,13 +10,13 @@ if (self.location.hostname === "localhost" || self.location.hostname === "127.0.
 }
 
 /*
- * BoardPrep Service Worker (v4):
+ * BoardPrep Service Worker (v5):
  * - Uses Cache-First for `/_next/static/*`, `/_next/image*`, and `/public/*.webp` (and `/*.webp`) assets.
  * - Never intercepts or blocks `/api/*` requests on slow network timeouts; `clientCache.ts` handles API SWR & deduplication cleanly.
  * - Uses Stale-While-Revalidate for public page navigations with offline fallback.
  */
-const STATIC_CACHE = "boardprep-static-v4";
-const PAGE_CACHE = "boardprep-pages-v4";
+const STATIC_CACHE = "boardprep-static-v5";
+const PAGE_CACHE = "boardprep-pages-v5";
 const OFFLINE = "/offline";
 
 // Freshness window: 3 minutes; max stale window: 30 minutes
@@ -103,7 +103,7 @@ function getCacheAgeMs(cachedResponse) {
 }
 
 function isPrivatePage(pathname) {
-  return /^\/(student|teacher|admin|login)(\/|$)/.test(pathname);
+  return pathname === "/" || /^\/(student|teacher|admin|login)(\/|$)/.test(pathname);
 }
 
 self.addEventListener("fetch", (event) => {
