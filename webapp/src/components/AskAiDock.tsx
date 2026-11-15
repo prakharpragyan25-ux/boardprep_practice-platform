@@ -7,6 +7,7 @@ import "@/styles/study-tools.css";
 import { useSession } from "@/components/session";
 import {
   askTutor,
+  adminStarterQuestions,
   starterQuestions,
   teacherStarterQuestions,
   type TutorUserRole,
@@ -25,7 +26,7 @@ let counter = 0;
  *  1. A round button in the corner. Tap it and a large chat panel opens over the page. Ask there and the answer appears there.
  *  2. When the user selects text on the page (a question, a paragraph), a small "Ask AI about this" chip appears next to it.
  *     Tap it and the panel opens and asks that text straight away.
- * Students can ask study-related questions only; teachers can ask anything including website navigation help.
+ * Students are study-only; teachers get website help, and admins also get admin-panel guidance within their permissions.
  */
 export default function AskAiDock() {
   const path = usePathname() ?? "";
@@ -42,17 +43,24 @@ export default function AskAiDock() {
   const run = useRef(0);
   const chip = useRef<{ range: Range; text: string } | null>(null);
 
+  const isAdmin = session.role === "admin" || Boolean(session.admin);
+  const isAdminAssistant = isAdmin && path.startsWith("/admin");
   const isTeacher =
-    session.role === "teacher" ||
-    ((session.role === "admin" || Boolean(session.admin)) && !path.startsWith("/student"));
-  const effectiveRole: TutorUserRole = isTeacher ? "teacher" : "student";
+    session.role === "teacher" || (isAdmin && !path.startsWith("/student"));
+  const effectiveRole: TutorUserRole = isAdminAssistant
+    ? "admin"
+    : isTeacher
+    ? "teacher"
+    : "student";
 
   const hidden =
     path.startsWith("/student/ai-chat") ||
     path.startsWith("/teacher/ai-chat") ||
     path.startsWith("/student/tests/");
 
-  const starters = isTeacher
+  const starters = isAdminAssistant
+    ? adminStarterQuestions(4)
+    : isTeacher
     ? teacherStarterQuestions(4)
     : starterQuestions(classLevel, 3);
 
@@ -195,13 +203,21 @@ export default function AskAiDock() {
               <strong>Ask AI</strong>
               <small>
                 {isTeacher
-                  ? "Teacher Assistant • Ask anything & website help"
+                  ? isAdminAssistant
+                    ? "Admin Assistant • Teacher tools & Admin panel guidance"
+                    : "Teacher Assistant • Ask anything & website help"
                   : `Class ${classLevel} • Study Questions Only`}
               </small>
             </div>
             <div className="ask-head-actions">
               <Link
-                href={isTeacher ? "/teacher/ai-chat" : "/student/ai-chat"}
+                href={
+                  isAdminAssistant
+                    ? "/teacher/ai-chat?assistant=admin"
+                    : isTeacher
+                    ? "/teacher/ai-chat"
+                    : "/student/ai-chat"
+                }
                 className="ask-full"
                 onClick={() => setOpen(false)}
               >
@@ -216,7 +232,9 @@ export default function AskAiDock() {
               <div style={{ margin: "auto 0", display: "flex", flexDirection: "column", gap: "0.85rem" }}>
                 <p className="muted ask-empty" style={{ margin: 0 }}>
                   {isTeacher
-                    ? "Ask anything — subject concepts, question ideas, or help with the website (like where to upload revision PDFs, publish mock tests, or schedule Question of the Day)."
+                    ? isAdminAssistant
+                      ? "Ask about subject concepts, teacher tools, or admin tasks like managing users, curriculum, announcements, and storage."
+                      : "Ask anything — subject concepts, question ideas, or help with the website (like where to upload revision PDFs, publish mock tests, or schedule Question of the Day)."
                     : "Ask any study-related question, or copy a question from a paper or book and paste it below. You stay on this page."}
                 </p>
                 {starters.length > 0 && (
@@ -256,7 +274,9 @@ export default function AskAiDock() {
               value={text}
               placeholder={
                 isTeacher
-                  ? "Ask anything or ask for website help (e.g., where to upload revision PDFs)..."
+                  ? isAdminAssistant
+                    ? "Ask about teacher tools or admin-panel guidance..."
+                    : "Ask anything or ask for website help (e.g., where to upload revision PDFs)..."
                   : "Paste or type a study-related question..."
               }
               onChange={(e) => setText(e.target.value)}

@@ -2,9 +2,11 @@ import { getSupabaseAdmin, HttpError } from "../config/supabaseAdmin";
 import { serverCache } from "../lib/serverCache";
 import {
   STUDENT_STUDY_ONLY_REPLY,
+  answerAdminWebsiteHelp,
   answerBuiltInStudyQuestion,
   answerFromSyllabus,
   answerWebsiteHelp,
+  adminStarterQuestions,
   findMatches,
   isClearlyOffTopicForStudent,
   isStudyRelatedQuestion,
@@ -22,11 +24,13 @@ export const QUESTION_MAX = 500;
 
 export {
   STUDENT_STUDY_ONLY_REPLY,
+  answerAdminWebsiteHelp,
   answerBuiltInStudyQuestion,
   answerWebsiteHelp,
   isClearlyOffTopicForStudent,
   isStudyRelatedQuestion,
   isWebsiteHelpQuestion,
+  adminStarterQuestions,
   teacherStarterQuestions,
   type TutorUserRole,
 };
@@ -95,7 +99,13 @@ export function validateQuestion(raw: {
     return { ok: false, error: `Keep your question under ${QUESTION_MAX} characters.` };
   }
   const role: TutorUserRole | undefined =
-    raw.role === "teacher" ? "teacher" : raw.role === "student" ? "student" : undefined;
+    raw.role === "admin"
+      ? "admin"
+      : raw.role === "teacher"
+      ? "teacher"
+      : raw.role === "student"
+      ? "student"
+      : undefined;
 
   return {
     ok: true,
@@ -111,6 +121,9 @@ export function parseClassLevel(raw: unknown): 10 | 12 {
 }
 
 export function starters(classLevel: 10 | 12, role: TutorUserRole = "student") {
+  if (role === "admin") {
+    return adminStarterQuestions();
+  }
   if (role === "teacher") {
     return teacherStarterQuestions();
   }
@@ -240,12 +253,18 @@ function buildStudentSystemPrompt(classLevel: 10 | 12): string {
   ].join("\n");
 }
 
-function buildTeacherSystemPrompt(classLevel: 10 | 12): string {
+function buildStaffSystemPrompt(
+  classLevel: 10 | 12,
+  role: "teacher" | "admin"
+): string {
+  const isAdmin = role === "admin";
   return [
-    `You are the BoardPrep AI Assistant for Teachers (currently viewing Class ${classLevel}).`,
-    "Teachers have unrestricted access: you can answer ANY question they ask — including academic subject questions, question paper creation, lesson planning, general knowledge, everyday questions, AND help with using or navigating the BoardPrep website.",
+    `You are the BoardPrep AI Assistant for ${isAdmin ? "Administrators" : "Teachers"} (currently viewing Class ${classLevel}).`,
+    isAdmin
+      ? "Like the teacher assistant, you can answer academic questions, lesson-planning questions, general questions, and help with teacher tools. You also provide guidance for the Admin Panel. Give guidance only; the user must perform actions in the app."
+      : "Teachers have unrestricted access: you can answer ANY question they ask — including academic subject questions, question paper creation, lesson planning, general knowledge, everyday questions, AND help with using or navigating the BoardPrep website.",
     "",
-    "BoardPrep Website Guide for Teachers:",
+    `BoardPrep Website Guide for ${isAdmin ? "Teachers and Administrators" : "Teachers"}:`,
     "- **Teacher Hub (`/teacher/dashboard` or `/teacher`):** Main teacher dashboard with classroom stats, class filter chips (All classes, Class 10-A, 10-B, 10-C, 12-A, 12-C), and 7 Classroom Tools.",
     "- **Where to Upload Revision Sheet PDFs & Videos (`/teacher/revision` or `/teacher/upload`):**",
     "  1. From the Teacher Hub, click **Upload Revision Sheets** (`/teacher/revision`) or open `/teacher/upload`.",
@@ -272,16 +291,42 @@ function buildTeacherSystemPrompt(classLevel: 10 | 12): string {
     "- **Switching Views:** Click **Switch to Student View** in the Teacher Dashboard banner or top bar to preview `/student/dashboard`, and **Teacher View** to return to `/teacher/dashboard`.",
     "",
     "Instructions:",
-    "1. Answer any question from the teacher warmly, directly, and thoroughly.",
+    `1. Answer any question from ${isAdmin ? "the administrator" : "the teacher"} warmly, directly, and thoroughly.`,
     "2. When asked about website features (e.g. where to upload revision PDFs), give clear step-by-step instructions and include markdown links like `[Upload Revision Sheets](/teacher/revision)`.",
     "3. If `/steps` is used, format the answer in numbered steps (Step 1, Step 2...). If `/explain` is used, give an intuitive walkthrough with examples.",
+    ...(isAdmin
+      ? [
+          "",
+          "Admin Panel Guide:",
+          "- **Admin Dashboard (`/admin`):** Admin Control Center with quick links to the platform management areas.",
+          "- **Users & Roles (`/admin/users`):** Manage user accounts and role assignments.",
+          "- **Syllabus & Chapters (`/admin/curriculum`):** Manage curriculum subjects, chapters, and chapter keywords.",
+          "- **Announcements (`/admin/announcements`):** Manage platform announcements.",
+          "- **Storage & Content (`/admin/storage`):** Review and manage stored content and storage buckets.",
+          "- **Doubts & AI Audit (`/admin/doubts`):** Review student doubts and AI activity.",
+          "",
+          "Admin permissions and limits:",
+          "1. Explain only the capabilities exposed by the relevant Admin Panel page; never suggest bypassing sign-in, role checks, or app permissions.",
+          "2. Do not claim to have changed accounts, roles, curriculum, announcements, or stored content. The assistant provides instructions; changes must be made through the app.",
+          "3. Do not expose or request passwords, access keys, API keys, or other secrets. If an action is unavailable, direct the user to the app's normal access controls or administrator.",
+        ]
+      : []),
   ].join("\n");
+}
+
+function buildTeacherSystemPrompt(classLevel: 10 | 12): string {
+  return buildStaffSystemPrompt(classLevel, "teacher");
+}
+
+function buildAdminSystemPrompt(classLevel: 10 | 12): string {
+  return buildStaffSystemPrompt(classLevel, "admin");
 }
 
 export function buildTutorSystemPrompt(
   classLevel: 10 | 12,
   role: TutorUserRole = "student"
 ): string {
+  if (role === "admin") return buildAdminSystemPrompt(classLevel);
   return role === "teacher"
     ? buildTeacherSystemPrompt(classLevel)
     : buildStudentSystemPrompt(classLevel);
@@ -325,7 +370,9 @@ export async function askGemini(
   const systemPrompt = buildTutorSystemPrompt(classLevel, role);
   const hint = commandHint(command);
   const promptParts = [
-    role === "teacher"
+    role === "admin"
+      ? `User Role: Administrator (Class ${classLevel} context)`
+      : role === "teacher"
       ? `User Role: Teacher (Class ${classLevel} context)`
       : `Student Class Level: Class ${classLevel}`,
     hint ? `Instruction: ${hint}` : "",
@@ -385,7 +432,7 @@ export async function askGemini(
 }
 
 /**
- * Pure local/fallback answer resolver for a student or teacher question
+ * Pure local/fallback answer resolver for a student, teacher, or admin question
  * (used when Gemini is not configured or unreachable, and in unit tests).
  */
 export function resolveFallbackAnswer(input: {
@@ -394,9 +441,16 @@ export function resolveFallbackAnswer(input: {
   command: TutorCommand;
   role?: TutorUserRole;
 }): TutorAnswer {
-  const role: TutorUserRole = input.role === "teacher" ? "teacher" : "student";
+  const role: TutorUserRole =
+    input.role === "admin" ? "admin" : input.role === "teacher" ? "teacher" : "student";
 
-  if (role === "teacher") {
+  if (role === "teacher" || role === "admin") {
+    if (role === "admin") {
+      const adminHelp = answerAdminWebsiteHelp(input.question);
+      if (adminHelp) {
+        return { text: adminHelp, matched: true, source: "syllabus" };
+      }
+    }
     const webHelp = answerWebsiteHelp(input.question);
     if (webHelp) {
       return { text: webHelp, matched: true, source: "syllabus" };
@@ -415,7 +469,20 @@ export function resolveFallbackAnswer(input: {
     }
     return {
       text: [
-        "I am your **BoardPrep Teacher Assistant**! Here is how I can help you right now:",
+        role === "admin"
+          ? "I am your **BoardPrep Admin Assistant**! I can help with teacher tools, admin-panel navigation, and academic questions."
+          : "I am your **BoardPrep Teacher Assistant**! Here is how I can help you right now:",
+        ...(role === "admin"
+          ? [
+              "- **Admin Dashboard:** Open [Admin Control Center](/admin).",
+              "- **Users & Roles:** Manage accounts and role assignments at [User & Role Manager](/admin/users).",
+              "- **Curriculum:** Manage subjects and chapters at [Syllabus & Chapters Manager](/admin/curriculum).",
+              "- **Announcements:** Manage notices at [Announcements Manager](/admin/announcements).",
+              "- **Storage & Content:** Review stored content at [Storage & Content Audit Hub](/admin/storage).",
+              "- **Doubts & AI Audit:** Review student doubts and AI activity at [Doubts & AI Audit](/admin/doubts).",
+              "- **Permissions:** The assistant gives guidance only; changes must be made in the app, which enforces your account's permissions.",
+            ]
+          : []),
         "- **Upload Revision PDFs:** Go to [Upload Revision Sheets](/teacher/revision) (or [/teacher/upload](/teacher/upload)) to upload chapter PDFs to `REVISION_SHEETS`.",
         "- **Publish Mock Tests:** Go to [Upload Mock Tests](/teacher/mock) to create timed MCQ and AI-evaluated subjective papers.",
         "- **Question of the Day:** Go to [Question of the Day](/teacher/qotd) to schedule daily questions.",
@@ -461,7 +528,8 @@ export async function answerQuestion(
     role?: TutorUserRole;
   }
 ): Promise<TutorAnswer> {
-  const role: TutorUserRole = input.role === "teacher" ? "teacher" : "student";
+  const role: TutorUserRole =
+    input.role === "admin" ? "admin" : input.role === "teacher" ? "teacher" : "student";
   const now = Date.now();
   const timestamps = await recentQuestionTimes(studentId, now);
   const wait = rateLimitWaitSeconds(timestamps, now);

@@ -6,6 +6,8 @@ import {
 } from "@/functions/adminCurriculum";
 import {
   STUDENT_STUDY_ONLY_REPLY,
+  answerAdminWebsiteHelp,
+  adminStarterQuestions,
   isWebsiteHelpQuestion,
   answerWebsiteHelp,
   isClearlyOffTopicForStudent,
@@ -32,6 +34,8 @@ export type SyllabusMatch = { entry: SyllabusEntry; score: number };
 
 export {
   STUDENT_STUDY_ONLY_REPLY,
+  answerAdminWebsiteHelp,
+  adminStarterQuestions,
   isWebsiteHelpQuestion,
   answerWebsiteHelp,
   isClearlyOffTopicForStudent,

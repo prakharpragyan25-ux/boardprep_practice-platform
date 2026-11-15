@@ -20,14 +20,14 @@ import {
   type BackendResponse,
 } from "./http";
 
-function resolveEffectiveRole(
+export function resolveEffectiveRole(
   verifiedRole: "student" | "teacher" | "admin" | null,
   requestedRole?: TutorUserRole
 ): TutorUserRole {
   if (verifiedRole === "student") return "student";
   if (verifiedRole === "teacher") return "teacher";
-  if (verifiedRole === "admin") return requestedRole ?? "teacher";
-  return requestedRole ?? "student";
+  if (verifiedRole === "admin") return requestedRole ?? "admin";
+  return requestedRole === "admin" ? "student" : requestedRole ?? "student";
 }
 
 /**
@@ -46,6 +46,8 @@ export async function handleTutor(req: BackendRequest): Promise<BackendResponse>
             ? "teacher"
             : req.query?.role === "student"
             ? "student"
+            : req.query?.role === "admin"
+            ? "admin"
             : undefined;
         const token = bearerToken(req.headers["authorization"]);
         let messages: Awaited<ReturnType<typeof loadHistory>> = [];
