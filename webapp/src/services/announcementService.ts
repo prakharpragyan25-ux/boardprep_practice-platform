@@ -435,8 +435,10 @@ export async function createAnnouncement(
     };
   }
 
-  const existing = loadLocalAnnouncementsStore().filter((a) => a.id !== createdRecord!.id);
-  saveLocalAnnouncementsStore(persistedInDatabase ? existing : [createdRecord, ...existing]);
+  if (!backendSupabaseConfigured) {
+    const existing = loadLocalAnnouncementsStore().filter((a) => a.id !== createdRecord!.id);
+    saveLocalAnnouncementsStore(persistedInDatabase ? existing : [createdRecord, ...existing]);
+  }
   serverCache.invalidateByTags("announcements");
 
   return createdRecord;
@@ -521,6 +523,14 @@ export async function updateAnnouncement(
     }
   }
 
+  if (backendSupabaseConfigured) {
+    if (updatedRecord) {
+      serverCache.invalidateByTags("announcements");
+      return updatedRecord;
+    }
+    throw new HttpError(404, "Announcement not found.");
+  }
+
   const localItems = loadLocalAnnouncementsStore();
   const localIdx = localItems.findIndex((a) => a.id === id);
 
@@ -543,12 +553,6 @@ export async function updateAnnouncement(
     return merged;
   }
 
-  if (updatedRecord) {
-    saveLocalAnnouncementsStore([updatedRecord, ...localItems]);
-    serverCache.invalidateByTags("announcements");
-    return updatedRecord;
-  }
-
   throw new HttpError(404, "Announcement not found.");
 }
 
@@ -565,9 +569,11 @@ export async function deleteAnnouncement(id: string): Promise<boolean> {
     }
   }
 
-  const localItems = loadLocalAnnouncementsStore();
-  const nextLocal = localItems.filter((a) => a.id !== id);
-  saveLocalAnnouncementsStore(nextLocal);
+  if (!backendSupabaseConfigured) {
+    const localItems = loadLocalAnnouncementsStore();
+    const nextLocal = localItems.filter((a) => a.id !== id);
+    saveLocalAnnouncementsStore(nextLocal);
+  }
   serverCache.invalidateByTags("announcements");
 
   return true;

@@ -83,6 +83,8 @@ export default function AdminUsersPage() {
   const [notice, setNotice] = useState<string>("");
   const [error, setError] = useState<string>("");
   const [confirmModal, setConfirmModal] = useState<ConfirmDialogState>(null);
+  const [editingUserId, setEditingUserId] = useState("");
+  const [editDraft, setEditDraft] = useState({ full_name: "", email: "", reg_no: "" });
 
   // Add User & Bulk Import Modal state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -166,15 +168,27 @@ export default function AdminUsersPage() {
     void fetchUsers();
   }, [fetchUsers]);
 
-  // Optimistic PATCH update for role, class_level, section, subject, or suspension
+  function beginEditingUser(user: AdminUser) {
+    setEditingUserId(user.id);
+    setEditDraft({
+      full_name: user.full_name,
+      email: user.email,
+      reg_no: user.reg_no ?? "",
+    });
+  }
+
+  // Optimistic PATCH update for profile details, role fields, or suspension
   async function handlePatchUser(
     user: AdminUser,
     patch: Partial<{
       role: UserRole;
-      class_level: 10 | 12;
-      section: string;
-      subject: string;
+      class_level: 10 | 12 | null;
+      section: string | null;
+      subject: string | null;
       is_suspended: boolean;
+      full_name: string;
+      email: string;
+      reg_no: string | null;
     }>,
     toastMessage: string
   ) {
@@ -187,11 +201,13 @@ export default function AdminUsersPage() {
       prev.map((u) => {
         if (u.id !== user.id) return u;
         const nextRole = patch.role ?? u.role;
+        const isAdmin = nextRole === "admin";
         return {
           ...u,
           ...patch,
+          class_level: isAdmin ? null : patch.class_level ?? u.class_level,
           section:
-            nextRole === "teacher"
+            nextRole === "teacher" || isAdmin
               ? null
               : patch.section ?? u.section ?? "A",
           subject:
@@ -229,10 +245,13 @@ export default function AdminUsersPage() {
           prev.map((u) => (u.id === user.id ? { ...u, ...json.user } : u))
         );
       }
+      invalidateClientCache("admin:users:");
       setNotice(toastMessage);
+      return true;
     } catch (e) {
       setUsers(previousUsers);
       setError(e instanceof Error ? e.message : "Failed to update user.");
+      return false;
     } finally {
       setBusyId("");
     }
@@ -634,7 +653,10 @@ export default function AdminUsersPage() {
                   type="button"
                   className="tch-chip"
                   aria-pressed={roleFilter === rf.id}
-                  onClick={() => setRoleFilter(rf.id)}
+                  onClick={() => {
+                    setRoleFilter(rf.id);
+                    if (rf.id === "admin") setClassFilter("all");
+                  }}
                   style={{ minHeight: "38px", padding: "0 0.9rem", fontSize: "0.85rem" }}
                 >
                   <span>{rf.label}</span>
@@ -730,13 +752,56 @@ export default function AdminUsersPage() {
                     >
                       {/* User Info */}
                       <td>
-                        <div style={{ fontWeight: 700, color: "var(--ink)" }}>
-                          {u.full_name || "Unnamed User"}
-                        </div>
-                        <small style={{ display: "block" }}>
-                          {u.email || "No email"}
-                          {u.reg_no ? ` · Reg: ${u.reg_no}` : ""}
-                        </small>
+                        {editingUserId === u.id ? (
+                          <div style={{ display: "grid", gap: "0.35rem", minWidth: "190px" }}>
+                            <input
+                              className="tch-input"
+                              aria-label={`Name for ${u.full_name}`}
+                              value={editDraft.full_name}
+                              onChange={(e) => setEditDraft((draft) => ({ ...draft, full_name: e.target.value }))}
+                              placeholder="Full name"
+                              disabled={isBusy}
+                            />
+                            <input
+                              className="tch-input"
+                              aria-label={`Email for ${u.full_name}`}
+                              type="email"
+                              value={editDraft.email}
+                              onChange={(e) => setEditDraft((draft) => ({ ...draft, email: e.target.value }))}
+                              placeholder="Email"
+                              disabled={isBusy}
+                            />
+                            <input
+                              className="tch-input"
+                              aria-label={`Registration number for ${u.full_name}`}
+                              value={editDraft.reg_no}
+                              onChange={(e) => setEditDraft((draft) => ({ ...draft, reg_no: e.target.value }))}
+                              placeholder="Registration number"
+                              disabled={isBusy}
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
+                              <span style={{ fontWeight: 700, color: "var(--ink)" }}>
+                                {u.full_name || "Unnamed User"}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btn-ghost small"
+                                disabled={isBusy}
+                                onClick={() => beginEditingUser(u)}
+                                style={{ minHeight: "28px", padding: "0.15rem 0.45rem", fontSize: "0.75rem" }}
+                              >
+                                Edit details
+                              </button>
+                            </div>
+                            <small style={{ display: "block" }}>
+                              {u.email || "No email"}
+                              {u.reg_no ? ` · Reg: ${u.reg_no}` : ""}
+                            </small>
+                          </>
+                        )}
                       </td>
 
                       {/* Role Selector */}
@@ -769,36 +834,42 @@ export default function AdminUsersPage() {
 
                       {/* Class Level Selector */}
                       <td>
-                        <div style={{ display: "inline-flex", gap: "0.35rem" }}>
-                          {([10, 12] as const).map((cls) => (
-                            <button
-                              key={cls}
-                              type="button"
-                              className="tch-chip"
-                              aria-pressed={u.class_level === cls}
-                              disabled={isBusy}
-                              onClick={() =>
-                                void handlePatchUser(
-                                  u,
-                                  { class_level: cls },
-                                  `Reassigned ${u.full_name} to Class ${cls}.`
-                                )
-                              }
-                              style={{
-                                minHeight: "32px",
-                                padding: "0 0.65rem",
-                                fontSize: "0.8rem",
-                              }}
-                            >
-                              Class {cls}
-                            </button>
-                          ))}
-                        </div>
+                        {u.role === "admin" ? (
+                          <span>NULL</span>
+                        ) : (
+                          <div style={{ display: "inline-flex", gap: "0.35rem" }}>
+                            {([10, 12] as const).map((cls) => (
+                              <button
+                                key={cls}
+                                type="button"
+                                className="tch-chip"
+                                aria-pressed={u.class_level === cls}
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handlePatchUser(
+                                    u,
+                                    { class_level: cls },
+                                    `Reassigned ${u.full_name} to Class ${cls}.`
+                                  )
+                                }
+                                style={{
+                                  minHeight: "32px",
+                                  padding: "0 0.65rem",
+                                  fontSize: "0.8rem",
+                                }}
+                              >
+                                Class {cls}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </td>
 
                       {/* Section (for students/admins) or Subject (for teachers) */}
                       <td>
-                        {u.role === "teacher" ? (
+                        {u.role === "admin" ? (
+                          <span>NULL</span>
+                        ) : u.role === "teacher" ? (
                           <select
                             aria-label={`Subject for teacher ${u.full_name}`}
                             className="tch-input"
@@ -876,6 +947,46 @@ export default function AdminUsersPage() {
                       {/* Reset Progress & Delete User Actions */}
                       <td>
                         <div className="tch-actions">
+                          {editingUserId === u.id ? (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-primary small"
+                                disabled={isBusy}
+                                onClick={() => {
+                                  const fullName = editDraft.full_name.trim();
+                                  const email = editDraft.email.trim().toLowerCase();
+                                  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                                    setError("Enter a name and a valid email address.");
+                                    return;
+                                  }
+                                  void handlePatchUser(
+                                    u,
+                                    {
+                                      full_name: fullName,
+                                      email,
+                                      reg_no: editDraft.reg_no.trim() || null,
+                                    },
+                                    `Updated profile details for ${fullName}.`
+                                  ).then((saved) => {
+                                    if (saved) setEditingUserId("");
+                                  });
+                                }}
+                                style={{ minHeight: "34px", fontSize: "0.8rem" }}
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost small"
+                                disabled={isBusy}
+                                onClick={() => setEditingUserId("")}
+                                style={{ minHeight: "34px", fontSize: "0.8rem" }}
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : null}
                           <button
                             type="button"
                             className="btn btn-secondary small"
@@ -1042,19 +1153,23 @@ export default function AdminUsersPage() {
                   </div>
 
                   <div>
-                    <label htmlFor="add-class" style={{ display: "block", fontWeight: 700, marginBottom: "0.35rem", fontSize: "0.85rem" }}>
+                    <label style={{ display: "block", fontWeight: 700, marginBottom: "0.35rem", fontSize: "0.85rem" }}>
                       Class Level
                     </label>
-                    <select
-                      id="add-class"
-                      className="tch-input"
-                      value={newClassLevel}
-                      onChange={(e) => setNewClassLevel(Number(e.target.value) as 10 | 12)}
-                      style={{ width: "100%" }}
-                    >
-                      <option value={10}>Class 10</option>
-                      <option value={12}>Class 12</option>
-                    </select>
+                    {newRole === "admin" ? (
+                      <span>NULL</span>
+                    ) : (
+                      <select
+                        id="add-class"
+                        className="tch-input"
+                        value={newClassLevel}
+                        onChange={(e) => setNewClassLevel(Number(e.target.value) as 10 | 12)}
+                        style={{ width: "100%" }}
+                      >
+                        <option value={10}>Class 10</option>
+                        <option value={12}>Class 12</option>
+                      </select>
+                    )}
                   </div>
                 </div>
 
@@ -1077,7 +1192,7 @@ export default function AdminUsersPage() {
                       ))}
                     </select>
                   </div>
-                ) : (
+                ) : newRole === "student" ? (
                   <div>
                     <label htmlFor="add-section" style={{ display: "block", fontWeight: 700, marginBottom: "0.35rem", fontSize: "0.85rem" }}>
                       Class Section
@@ -1095,6 +1210,13 @@ export default function AdminUsersPage() {
                         </option>
                       ))}
                     </select>
+                  </div>
+                ) : (
+                  <div>
+                    <label style={{ display: "block", fontWeight: 700, marginBottom: "0.35rem", fontSize: "0.85rem" }}>
+                      Class Section
+                    </label>
+                    <span>NULL</span>
                   </div>
                 )}
 
@@ -1229,8 +1351,8 @@ export default function AdminUsersPage() {
                             <td>{pu.fullName}</td>
                             <td>{pu.email}</td>
                             <td>{pu.role}</td>
-                            <td>{pu.classLevel ? `Cls ${pu.classLevel}` : "-"}</td>
-                            <td>{pu.role === "teacher" ? pu.subject : pu.section}</td>
+                            <td>{pu.role === "admin" ? "NULL" : pu.classLevel ? `Cls ${pu.classLevel}` : "-"}</td>
+                            <td>{pu.role === "admin" ? "NULL" : pu.role === "teacher" ? pu.subject : pu.section}</td>
                             <td>{pu.regNo || "Auto"}</td>
                           </tr>
                         ))}

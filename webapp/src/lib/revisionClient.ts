@@ -11,6 +11,7 @@ import { supabase, supabaseConfigured } from "@/lib/supabase";
 
 export const REVISION_BUCKET_NAME = "REVISION_SHEETS";
 const CUSTOM_REVISION_STORAGE_KEY = "boardprep.custom_revision_sheets.v1";
+const MAX_OFFLINE_FALLBACK_BYTES = 2 * 1024 * 1024; // 2 MB
 
 export type RevisionSheetItem = {
   id: string;
@@ -279,7 +280,7 @@ export async function loadRevisionSheetOnDemand(options: OpenRevisionPdfOptions)
 
 /**
  * Uploads a revision sheet PDF to the `REVISION_SHEETS` Supabase storage bucket
- * via the backend API (and direct Supabase Storage fallback) and persists it for students.
+ * via `POST /api/revision` using `multipart/form-data` (single upload, no Base64 JSON bloat).
  */
 export async function uploadRevisionSheet(
   payload: UploadRevisionSheetPayload
@@ -319,29 +320,22 @@ export async function uploadRevisionSheet(
 
   const uniqueSuffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const storagePath = `${classLevel}/${resolvedSubjectSlug}/${safeChapterSlug}-${uniqueSuffix}.pdf`;
-  const dataUrl = await fileToDataUrl(file);
 
-  // 1. Try direct upload to Supabase Storage bucket REVISION_SHEETS if client is authenticated
-  if (typeof window !== "undefined" && supabaseConfigured) {
-    try {
-      const client = supabase();
-      await client.storage.from(REVISION_BUCKET_NAME).upload(storagePath, file, {
-        contentType: "application/pdf",
-        upsert: true,
-      });
-    } catch {
-      // Backend service-role upload below handles RLS / bucket creation
-    }
-  }
-
-  // 2. Upload via backend API (uses service-role key to upload to REVISION_SHEETS & save metadata)
   const token = await getAccessToken();
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
+  const headers: Record<string, string> = {};
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
+
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("title", trimmedTitle);
+  formData.append("classLevel", String(classLevel));
+  formData.append("subjectId", resolvedSubjectId);
+  formData.append("subjectName", resolvedSubjectName);
+  formData.append("subjectSlug", resolvedSubjectSlug);
+  formData.append("chapterSlug", safeChapterSlug);
+  formData.append("chapterName", resolvedChapterName);
 
   let serverSheet: RevisionSheetItem | undefined;
   let apiError: string | undefined;
@@ -350,18 +344,7 @@ export async function uploadRevisionSheet(
     const res = await fetch("/api/revision", {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        title: trimmedTitle,
-        classLevel,
-        subjectId: resolvedSubjectId,
-        subjectName: resolvedSubjectName,
-        subjectSlug: resolvedSubjectSlug,
-        chapterSlug: safeChapterSlug,
-        chapterName: resolvedChapterName,
-        fileName: file.name,
-        fileBase64: dataUrl,
-        storagePath,
-      }),
+      body: formData,
     });
 
     const json = (await res.json().catch(() => ({}))) as {
@@ -369,61 +352,75 @@ export async function uploadRevisionSheet(
       error?: string;
     };
     if (!res.ok) {
-      if (res.status === 400 || res.status === 403) {
+      if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 413) {
         apiError = json.error || "Could not upload revision sheet.";
       }
     } else if (json.sheet) {
       serverSheet = json.sheet;
     }
   } catch {
-    // Offline fallback saves locally
+    // Offline fallback saves locally below
   }
 
   if (apiError) {
     throw new Error(apiError);
   }
 
-  const created: RevisionSheetItem = serverSheet
-    ? {
-        ...serverSheet,
-        subject: serverSheet.subject ?? serverSheet.subjectName,
-        chapter: serverSheet.chapter ?? serverSheet.chapterName,
-        isCustom: true,
-        localDataUrl: dataUrl,
-      }
-    : {
-        id:
-          typeof crypto !== "undefined" && "randomUUID" in crypto
-            ? crypto.randomUUID()
-            : `rev-${Date.now()}`,
-        title: trimmedTitle,
-        subject: resolvedSubjectName,
-        chapter: resolvedChapterName,
-        classLevel,
-        subjectId: resolvedSubjectId,
-        subjectName: resolvedSubjectName,
-        subjectSlug: resolvedSubjectSlug,
-        chapterSlug: safeChapterSlug,
-        chapterName: resolvedChapterName,
-        storageBucket: REVISION_BUCKET_NAME,
-        storagePath,
-        pdfUrl: `/api/revision/pdf?chapter=${encodeURIComponent(
-          safeChapterSlug
-        )}&class=${classLevel}&subject=${encodeURIComponent(
-          resolvedSubjectSlug
-        )}&path=${encodeURIComponent(storagePath)}`,
-        isCustom: true,
-        createdAt: new Date().toISOString(),
-        localDataUrl: dataUrl,
-      };
+  if (serverSheet) {
+    const created: RevisionSheetItem = {
+      ...serverSheet,
+      subject: serverSheet.subject ?? serverSheet.subjectName,
+      chapter: serverSheet.chapter ?? serverSheet.chapterName,
+      isCustom: true,
+    };
+    // Never persist multi-megabyte localDataUrl blobs into localStorage when server upload succeeds
+    const existing = loadLocalCustomRevisionSheets()
+      .filter((s) => s.id !== created.id && s.storagePath !== created.storagePath)
+      .map(({ localDataUrl: _drop, ...rest }) => rest);
+    saveLocalCustomRevisionSheets([created, ...existing]);
+    invalidateClientCache("revision:");
+    return created;
+  }
+
+  // Offline fallback: only read fileToDataUrl when network fails and file is <= 2 MB
+  const offlineDataUrl =
+    file.size <= MAX_OFFLINE_FALLBACK_BYTES
+      ? await fileToDataUrl(file).catch(() => undefined)
+      : undefined;
+
+  const createdOffline: RevisionSheetItem = {
+    id:
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `rev-${Date.now()}`,
+    title: trimmedTitle,
+    subject: resolvedSubjectName,
+    chapter: resolvedChapterName,
+    classLevel,
+    subjectId: resolvedSubjectId,
+    subjectName: resolvedSubjectName,
+    subjectSlug: resolvedSubjectSlug,
+    chapterSlug: safeChapterSlug,
+    chapterName: resolvedChapterName,
+    storageBucket: REVISION_BUCKET_NAME,
+    storagePath,
+    pdfUrl: `/api/revision/pdf?chapter=${encodeURIComponent(
+      safeChapterSlug
+    )}&class=${classLevel}&subject=${encodeURIComponent(
+      resolvedSubjectSlug
+    )}&path=${encodeURIComponent(storagePath)}`,
+    isCustom: true,
+    createdAt: new Date().toISOString(),
+    ...(offlineDataUrl ? { localDataUrl: offlineDataUrl } : {}),
+  };
 
   const existing = loadLocalCustomRevisionSheets().filter(
-    (s) => s.id !== created.id && s.storagePath !== created.storagePath
+    (s) => s.id !== createdOffline.id && s.storagePath !== createdOffline.storagePath
   );
-  saveLocalCustomRevisionSheets([created, ...existing]);
+  saveLocalCustomRevisionSheets([createdOffline, ...existing]);
   invalidateClientCache("revision:");
 
-  return created;
+  return createdOffline;
 }
 
 /**
@@ -482,7 +479,7 @@ async function getRevisionPdfSignedUrlUncached(options: OpenRevisionPdfOptions):
 
   const localFallback =
     localCustom?.localDataUrl ||
-    pdfUrl ||
+    (pdfUrl && !pdfUrl.startsWith("/api/revision/pdf") ? pdfUrl : undefined) ||
     `/revision/cheat-sheets/${classLevel}/${subjectSlug}/${chapterSlug}.pdf`;
 
   // 1. Request signed URL from backend API (which uses service-role key on REVISION_SHEETS bucket)
@@ -539,7 +536,8 @@ async function getRevisionPdfSignedUrlUncached(options: OpenRevisionPdfOptions):
         process.env.NEXT_PUBLIC_REVISION_BUCKET,
         runtimeEnv?.NEXT_PUBLIC_REVISION_BUCKET,
         "revision_sheets",
-        "PYQS",
+        "revision",
+        "cheat-sheets",
       ].filter(Boolean) as string[];
 
       const normSubject = (subjectSlug || "general").toLowerCase();

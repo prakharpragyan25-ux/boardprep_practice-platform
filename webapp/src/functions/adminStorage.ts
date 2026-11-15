@@ -8,6 +8,7 @@ import {
   RevisionService,
   REVISION_BUCKET_NAME,
   safePdfPath,
+  signStreamQuery,
 } from "../services/revisionService";
 import { listPapers } from "../services/pyqService";
 import {
@@ -995,8 +996,9 @@ export async function handleAdminStorage(
           if (!localPdf) {
             throw new HttpError(404, "Could not find a local PDF for this storage path.");
           }
+          const { queryString } = signStreamQuery({ path: storagePath });
           return ok({
-            signedUrl: `/api/revision/pdf?stream=1&path=${encodeURIComponent(storagePath)}`,
+            signedUrl: `/api/revision/pdf?${queryString}`,
           });
         }
 

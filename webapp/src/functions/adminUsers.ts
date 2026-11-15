@@ -147,9 +147,9 @@ const fallbackUsers: AdminUserRecord[] = [
     reg_no: "CBSE12-008",
     regNo: "CBSE12-008",
     role: "student",
-    class_level: 12,
-    classLevel: 12,
-    section: "A",
+    class_level: null,
+    classLevel: null,
+    section: null,
     subject: null,
     is_suspended: false,
     isSuspended: false,
@@ -319,7 +319,7 @@ export async function listAdminUsers(filters: {
   const mergedUsers = await serverCache.getOrFetch<AdminUserRecord[]>(
     "users:merged:all",
     async () => fetchAllMergedUsersFromDb(),
-    { ttlMs: 180_000, staleWhileRevalidateMs: 300_000, tags: ["users"] }
+    { ttlMs: 180_000, staleWhileRevalidateMs: 300_000, tags: ["users", "users:merged"] }
   );
 
   const filtered = applyUserFilters(mergedUsers, filters);
@@ -408,11 +408,13 @@ async function fetchAllMergedUsersFromDb(): Promise<AdminUserRecord[]> {
         : authInfo?.meta?.reg_no
         ? String(authInfo.meta.reg_no)
         : null;
-    const role = normalizeRole(row.role ?? authInfo?.meta?.role);
+    const role = normalizeRole(row.role);
     const classLevel =
-      normalizeClassLevel(row.class_level ?? authInfo?.meta?.class_level) ?? 10;
+      role === "admin"
+        ? null
+        : normalizeClassLevel(row.class_level ?? authInfo?.meta?.class_level) ?? 10;
     const section =
-      role === "teacher"
+      role === "teacher" || role === "admin"
         ? null
         : row.section
         ? String(row.section)
@@ -473,7 +475,7 @@ async function fetchAllMergedUsersFromDb(): Promise<AdminUserRecord[]> {
     const fullName = String(
       authInfo.meta?.full_name || (email ? email.split("@")[0] : "User")
     );
-    const role = normalizeRole(authInfo.meta?.role);
+    const role: AdminUserRole = "student";
     const classLevel = normalizeClassLevel(authInfo.meta?.class_level) ?? 10;
     const bannedUntil = authInfo.bannedUntil
       ? new Date(authInfo.bannedUntil).getTime()
@@ -494,9 +496,8 @@ async function fetchAllMergedUsersFromDb(): Promise<AdminUserRecord[]> {
       role,
       class_level: classLevel,
       classLevel,
-      section: role === "teacher" ? null : String(authInfo.meta?.section || "A"),
-      subject:
-        role === "teacher" ? String(authInfo.meta?.subject || "Mathematics") : null,
+      section: String(authInfo.meta?.section || "A"),
+      subject: null,
       is_suspended: isSuspended,
       isSuspended,
       last_sign_in_at: authInfo.lastSignInAt ?? null,
@@ -518,6 +519,7 @@ export async function updateAdminUser(input: {
   section?: string | null;
   subject?: string | null;
   fullName?: string;
+  email?: string;
   regNo?: string | null;
   isSuspended?: boolean;
 }): Promise<AdminUserRecord> {
@@ -548,11 +550,13 @@ export async function updateAdminUser(input: {
     const existing = fallbackUsers[idx];
     const nextRole = input.role ?? existing.role;
     const nextClass =
-      input.classLevel !== undefined
+      nextRole === "admin"
+        ? null
+        : input.classLevel !== undefined
         ? (Number(input.classLevel) as 10 | 12)
         : existing.class_level;
     const nextSection =
-      nextRole === "teacher"
+      nextRole === "teacher" || nextRole === "admin"
         ? null
         : input.section !== undefined
         ? input.section?.trim() || "A"
@@ -565,6 +569,17 @@ export async function updateAdminUser(input: {
         : null;
     const nextName =
       input.fullName !== undefined ? input.fullName.trim() : existing.full_name;
+    const nextEmail =
+      input.email !== undefined ? input.email.trim().toLowerCase() : existing.email;
+    if (input.email !== undefined && !EMAIL_REGEX.test(nextEmail)) {
+      throw new HttpError(400, "A valid email address is required.");
+    }
+    if (
+      input.email !== undefined &&
+      fallbackUsers.some((u) => u.id !== userId && u.email.toLowerCase() === nextEmail)
+    ) {
+      throw new HttpError(409, `A user with email "${nextEmail}" already exists.`);
+    }
     const nextRegNo =
       input.regNo !== undefined ? input.regNo : existing.reg_no;
     const nextSuspended =
@@ -574,6 +589,7 @@ export async function updateAdminUser(input: {
       ...existing,
       full_name: nextName,
       fullName: nextName,
+      email: nextEmail,
       reg_no: nextRegNo,
       regNo: nextRegNo,
       role: nextRole,
@@ -620,7 +636,9 @@ export async function updateAdminUser(input: {
   const nextRole: AdminUserRole =
     input.role ?? normalizeRole(currentProfile?.role);
   const nextClassLevel: 10 | 12 | null =
-    input.classLevel !== undefined
+    nextRole === "admin"
+      ? null
+      : input.classLevel !== undefined
       ? input.classLevel === null
         ? null
         : (Number(input.classLevel) as 10 | 12)
@@ -628,7 +646,7 @@ export async function updateAdminUser(input: {
 
   // Respect enforce_profile_role_fields() trigger in public.profiles
   const nextSection =
-    nextRole === "teacher"
+    nextRole === "teacher" || nextRole === "admin"
       ? null
       : (input.section !== undefined
           ? input.section?.trim()
@@ -651,6 +669,27 @@ export async function updateAdminUser(input: {
 
   if (input.fullName !== undefined && input.fullName.trim()) {
     updatePayload.full_name = input.fullName.trim();
+  }
+  if (input.email !== undefined) {
+    const nextEmail = input.email.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(nextEmail)) {
+      throw new HttpError(400, "A valid email address is required.");
+    }
+    const { data: emailOwner, error: emailCheckError } = await withTimeout(
+      db
+        .from("profiles")
+        .select("id")
+        .ilike("email", nextEmail)
+        .neq("id", userId)
+        .maybeSingle()
+    );
+    if (emailCheckError) {
+      throw new HttpError(500, `Failed to check email address: ${emailCheckError.message}`);
+    }
+    if (emailOwner) {
+      throw new HttpError(409, `A user with email "${nextEmail}" already exists.`);
+    }
+    updatePayload.email = nextEmail;
   }
   if (input.regNo !== undefined) {
     updatePayload.reg_no = input.regNo ? input.regNo.trim() : null;
@@ -732,9 +771,25 @@ export async function updateAdminUser(input: {
     if (input.isSuspended !== undefined) {
       authPatch.ban_duration = input.isSuspended ? "87600h" : "none";
     }
-    await withTimeout(db.auth.admin.updateUserById(userId, authPatch as any));
-  } catch {
-    // Ignore if auth user record is managed purely via profiles trigger
+    if (input.email !== undefined) {
+      authPatch.email = input.email.trim().toLowerCase();
+      authPatch.email_confirm = true;
+    }
+    const { error: authUpdateError } = await withTimeout(
+      db.auth.admin.updateUserById(userId, authPatch as any)
+    );
+    if (authUpdateError && input.email !== undefined) {
+      throw new HttpError(500, `Could not update auth email: ${authUpdateError.message}`);
+    }
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    if (input.email !== undefined) {
+      throw new HttpError(
+        500,
+        `Could not update auth email: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+    // Non-email auth metadata may also be synchronized by the profiles trigger.
   }
 
   const isSuspended =
@@ -761,8 +816,14 @@ export async function updateAdminUser(input: {
     role: normalizeRole(updatedRow.role),
     class_level: cLevel,
     classLevel: cLevel,
-    section: updatedRow.section ? String(updatedRow.section) : null,
-    subject: updatedRow.subject ? String(updatedRow.subject) : null,
+    section:
+      normalizeRole(updatedRow.role) === "admin" || !updatedRow.section
+        ? null
+        : String(updatedRow.section),
+    subject:
+      normalizeRole(updatedRow.role) === "admin" || !updatedRow.subject
+        ? null
+        : String(updatedRow.subject),
     is_suspended: isSuspended,
     isSuspended,
     last_sign_in_at: null,
@@ -868,7 +929,7 @@ export async function createAdminUser(
   const rawClass =
     input.classLevel !== undefined ? input.classLevel : input.class_level;
   let classLevel: 10 | 12 | null = null;
-  if (rawClass !== undefined && rawClass !== null && String(rawClass).trim() !== "") {
+  if (rawRole !== "admin" && rawClass !== undefined && rawClass !== null && String(rawClass).trim() !== "") {
     const cNum = Number(rawClass);
     if (cNum !== 10 && cNum !== 12) {
       throw new HttpError(400, "Class level must be 10 or 12.");
@@ -879,7 +940,7 @@ export async function createAdminUser(
   }
 
   const section =
-    rawRole === "teacher"
+    rawRole === "teacher" || rawRole === "admin"
       ? null
       : (input.section !== undefined && input.section !== null && String(input.section).trim() !== "")
       ? String(input.section).trim()
@@ -1204,7 +1265,6 @@ export async function handleAdminUsers(
           : body.regNo !== undefined
           ? String(body.regNo)
           : undefined;
-
       const user = await createAdminUser({
         fullName: rawName,
         email: rawEmail,
@@ -1266,6 +1326,7 @@ export async function handleAdminUsers(
           : body.fullName !== undefined
           ? String(body.fullName)
           : undefined;
+      const email = body.email !== undefined ? String(body.email) : undefined;
 
       const regNo =
         body.reg_no !== undefined
@@ -1294,6 +1355,7 @@ export async function handleAdminUsers(
         section,
         subject,
         fullName,
+        email,
         regNo,
         isSuspended,
       });

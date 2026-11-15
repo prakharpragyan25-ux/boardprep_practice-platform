@@ -7,7 +7,7 @@ import {
   verifyStudentToken,
 } from "../config/supabaseAdmin";
 import { asObject, fail, ok, okPublicRead, toResponse, type BackendRequest, type BackendResponse } from "./http";
-import { RevisionService } from "../services/revisionService";
+import { RevisionService, verifyStreamQuery } from "../services/revisionService";
 
 /** Literal tokens the local 009 demo session sends as its bearer token. */
 const DEMO_TOKENS = ["admin", "009", "dev-admin-009", "admin-key"];
@@ -35,12 +35,16 @@ export async function requireTeacherOrAdminForRevision(req: BackendRequest): Pro
 }
 
 /**
- * Opening a revision sheet needs a signed-in user. The bucket is private, so the only
- * way to read a PDF is a storage link minted here; anonymous callers must not get one.
+ * Opening a revision sheet needs a signed-in user or a valid server-signed stream token.
+ * The bucket is private, so the only way to read a PDF is a storage/stream link minted here;
+ * anonymous callers must not get one.
  */
 export async function requireRevisionViewer(req: BackendRequest): Promise<{ userId: string }> {
   if (hasAdminSession(req.headers["cookie"])) {
     return { userId: "admin-key" };
+  }
+  if (verifyStreamQuery(req.query)) {
+    return { userId: "signed-stream" };
   }
   const token = bearerToken(req.headers["authorization"]);
   if (

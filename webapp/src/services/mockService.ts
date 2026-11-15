@@ -719,13 +719,6 @@ export async function createMockTest(rawInput: any): Promise<Test> {
     createdAt,
   };
 
-  // Always save to local store so in-memory / fallback works seamlessly
-  const store = loadCustomStore();
-  store.tests.unshift(createdTest);
-  store.questions.push(...builtQuestions);
-  Object.assign(store.answerKeys, builtAnswerKeys);
-  saveCustomStore(store);
-
   if (supabaseIsConfigured) {
     const db = getSupabaseAdmin();
     const subjectMeta = sampleSubjectById(input.subjectId!);
@@ -794,8 +787,13 @@ export async function createMockTest(rawInput: any): Promise<Test> {
       }))
     );
     if (tqErr) throw new HttpError(500, `Could not link questions to test: ${tqErr.message}`);
-
-    removePersistedMock(testId, builtQuestions.map((question) => question.id));
+  } else {
+    // Offline/unconfigured mode only: persist to .data/custom-mocks.json
+    const store = loadCustomStore();
+    store.tests.unshift(createdTest);
+    store.questions.push(...builtQuestions);
+    Object.assign(store.answerKeys, builtAnswerKeys);
+    saveCustomStore(store);
   }
 
   serverCache.invalidateByTags("mocks", "storage", "curriculum");
@@ -809,23 +807,23 @@ export async function deleteMockTest(testId: string): Promise<{ ok: true }> {
   const trimmed = testId.trim();
   if (!trimmed) throw new HttpError(400, "Test ID is required.");
 
-  const store = loadCustomStore();
-  const existingIdx = store.tests.findIndex((t) => t.id === trimmed);
-  if (existingIdx !== -1) {
-    const removed = store.tests[existingIdx];
-    store.tests.splice(existingIdx, 1);
-    const qIdSet = new Set(removed.questionIds);
-    store.questions = store.questions.filter((q) => !qIdSet.has(q.id));
-    for (const qId of qIdSet) {
-      delete store.answerKeys[qId];
-    }
-    saveCustomStore(store);
-  }
-
   if (supabaseIsConfigured) {
     const db = getSupabaseAdmin();
     const { error } = await db.from("tests").delete().eq("id", trimmed);
     if (error) throw new HttpError(500, error.message);
+  } else {
+    const store = loadCustomStore();
+    const existingIdx = store.tests.findIndex((t) => t.id === trimmed);
+    if (existingIdx !== -1) {
+      const removed = store.tests[existingIdx];
+      store.tests.splice(existingIdx, 1);
+      const qIdSet = new Set(removed.questionIds);
+      store.questions = store.questions.filter((q) => !qIdSet.has(q.id));
+      for (const qId of qIdSet) {
+        delete store.answerKeys[qId];
+      }
+      saveCustomStore(store);
+    }
   }
 
   serverCache.invalidateByTags("mocks", "storage");
@@ -1108,6 +1106,10 @@ export async function submitTestAttempt(
   answers: Record<string, string>,
   inlineCustomTest?: { test?: Test; questions?: Question[] }
 ): Promise<Attempt> {
+  const hasAnyAnswer = Object.values(answers ?? {}).some((v) => String(v ?? "").trim().length > 0);
+  if (!hasAnyAnswer) {
+    throw new HttpError(400, "Please answer at least one question before submitting the test.");
+  }
   const safeInlineCustomTest = supabaseIsConfigured ? undefined : inlineCustomTest;
   const store = loadCustomStore();
   const customTest = store.tests.find((t) => t.id === testId) ?? safeInlineCustomTest?.test;
@@ -1254,11 +1256,14 @@ export async function submitTestAttempt(
   }
 
   const db = getSupabaseAdmin();
-  const { data: testRow } = await db
+  const { data: testRow, error: testRowErr } = await db
     .from("tests")
-    .select("id, title, class_level")
+    .select("id, title, class_level, is_published")
     .eq("id", testId)
+    .eq("is_published", true)
     .maybeSingle();
+  if (testRowErr) throw testRowErr;
+  if (!testRow) throw new HttpError(404, "Test not found.");
 
   const { data: tqRows, error: tqErr } = await db
     .from("test_questions")

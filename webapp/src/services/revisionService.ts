@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getSupabaseAdmin, backendSupabaseConfigured, HttpError } from "../config/supabaseAdmin";
@@ -48,6 +48,7 @@ export type RevisionPdfRequest = {
   storagePath?: string;
   pdfUrl?: string;
   userJwtToken?: string;
+  includeUnpublished?: boolean;
 };
 
 export type RevisionPdfResult = {
@@ -88,6 +89,104 @@ export function safePdfPath(raw: string | null | undefined): string | null {
   const parts = clean.split("/");
   if (parts.some((part) => part === "" || part === "." || part === "..")) return null;
   return parts.join("/");
+}
+
+/**
+ * Strips anything outside /^[a-zA-Z0-9_-]+$/ and rejects `/` and `..` so chapterSlug
+ * and subjectSlug cannot be used to inject multi-segment paths.
+ */
+export function safeSlug(raw: string | null | undefined): string {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes("/") || trimmed.includes("\\") || trimmed.includes("..")) {
+    return "";
+  }
+  const cleaned = trimmed.replace(/[^a-zA-Z0-9_-]/g, "");
+  return /^[a-zA-Z0-9_-]+$/.test(cleaned) ? cleaned : "";
+}
+
+const STREAM_FALLBACK_SECRET = randomBytes(32).toString("hex");
+const STREAM_TTL_MS = 60 * 60 * 1000;
+
+function getStreamSecret(): string {
+  return (
+    (process.env.ADMIN_SESSION_SECRET ?? "").trim() ||
+    (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim() ||
+    (process.env.ADMIN_ACCESS_KEY ?? "").trim() ||
+    STREAM_FALLBACK_SECRET
+  );
+}
+
+function buildStreamPayload(params: {
+  id?: string;
+  chapter?: string;
+  class?: string | number;
+  subject?: string;
+  path?: string;
+  exp: number | string;
+}): string {
+  return [
+    "stream=1",
+    `id=${String(params.id ?? "").trim()}`,
+    `chapter=${String(params.chapter ?? "").trim()}`,
+    `class=${String(params.class ?? "").trim()}`,
+    `subject=${String(params.subject ?? "").trim()}`,
+    `path=${String(params.path ?? "").trim()}`,
+    `exp=${String(params.exp).trim()}`,
+  ].join("&");
+}
+
+export function signStreamQuery(
+  params: {
+    id?: string;
+    chapter?: string;
+    class?: string | number;
+    subject?: string;
+    path?: string;
+  },
+  now = Date.now()
+): { exp: number; sig: string; queryString: string } {
+  const exp = now + STREAM_TTL_MS;
+  const payload = buildStreamPayload({ ...params, exp });
+  const sig = createHmac("sha256", getStreamSecret()).update(payload).digest("hex");
+  const search = new URLSearchParams();
+  search.set("stream", "1");
+  if (params.chapter !== undefined && String(params.chapter) !== "") search.set("chapter", String(params.chapter));
+  if (params.class !== undefined && String(params.class) !== "") search.set("class", String(params.class));
+  if (params.subject !== undefined && String(params.subject) !== "") search.set("subject", String(params.subject));
+  if (params.id) search.set("id", String(params.id));
+  if (params.path) search.set("path", String(params.path));
+  search.set("exp", String(exp));
+  search.set("sig", sig);
+  return { exp, sig, queryString: search.toString() };
+}
+
+export function verifyStreamQuery(
+  query: Record<string, string | undefined> | URLSearchParams | undefined | null,
+  now = Date.now()
+): boolean {
+  if (!query) return false;
+  const get = (k: string): string => {
+    if (query instanceof URLSearchParams) return query.get(k) ?? "";
+    return typeof query[k] === "string" ? query[k]! : "";
+  };
+  if (get("stream") !== "1") return false;
+  const expText = get("exp");
+  const givenSig = get("sig");
+  const exp = Number(expText);
+  if (!Number.isFinite(exp) || exp < now || !givenSig) return false;
+  const payload = buildStreamPayload({
+    id: get("id"),
+    chapter: get("chapter"),
+    class: get("class"),
+    subject: get("subject"),
+    path: get("path"),
+    exp,
+  });
+  const expectedSig = createHmac("sha256", getStreamSecret()).update(payload).digest("hex");
+  const want = Buffer.from(expectedSig, "hex");
+  const have = Buffer.from(givenSig, "hex");
+  return want.length === have.length && timingSafeEqual(want, have);
 }
 
 /**
@@ -169,7 +268,6 @@ function getCandidateBuckets(): string[] {
     process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET,
     process.env.NEXT_PUBLIC_REVISION_BUCKET,
     process.env.SUPABASE_REVISION_BUCKET,
-    process.env.SUPABASE_STORAGE_BUCKET,
   ];
 
   for (const b of envBuckets) {
@@ -179,17 +277,10 @@ function getCandidateBuckets(): string[] {
   }
 
   const defaults = [
-    "REVISION_SHEETS",
+    REVISION_BUCKET_NAME,
     "revision_sheets",
-    "PYQS",
-    "MOCKS",
     "revision",
     "cheat-sheets",
-    "revision-sheets",
-    "papers",
-    "pdfs",
-    "materials",
-    "public",
   ];
   for (const d of defaults) {
     buckets.push(d);
@@ -222,21 +313,23 @@ function getCandidatePaths(
     if (basename) paths.push(basename);
   }
 
-  const normSubject = (subjectSlug || "general").toLowerCase();
+  const cleanChapter = safeSlug(chapterSlug);
+  const cleanSubject = safeSlug(subjectSlug) || "general";
+  const normSubject = cleanSubject.toLowerCase();
   const subjectList = SUBJECT_ALIASES[normSubject] || [normSubject];
 
-  if (chapterSlug) {
+  if (cleanChapter) {
     for (const sub of subjectList) {
-      paths.push(`${classLevel}/${sub}/${chapterSlug}.pdf`);
-      paths.push(`cheat-sheets/${classLevel}/${sub}/${chapterSlug}.pdf`);
-      paths.push(`revision/cheat-sheets/${classLevel}/${sub}/${chapterSlug}.pdf`);
-      paths.push(`revision/${classLevel}/${sub}/${chapterSlug}.pdf`);
-      paths.push(`${sub}/${chapterSlug}.pdf`);
+      paths.push(`${classLevel}/${sub}/${cleanChapter}.pdf`);
+      paths.push(`cheat-sheets/${classLevel}/${sub}/${cleanChapter}.pdf`);
+      paths.push(`revision/cheat-sheets/${classLevel}/${sub}/${cleanChapter}.pdf`);
+      paths.push(`revision/${classLevel}/${sub}/${cleanChapter}.pdf`);
+      paths.push(`${sub}/${cleanChapter}.pdf`);
     }
 
-    paths.push(`${chapterSlug}.pdf`);
-    paths.push(`${classLevel}-${normSubject}-${chapterSlug}.pdf`);
-    paths.push(`${classLevel}/${chapterSlug}.pdf`);
+    paths.push(`${cleanChapter}.pdf`);
+    paths.push(`${classLevel}-${normSubject}-${cleanChapter}.pdf`);
+    paths.push(`${classLevel}/${cleanChapter}.pdf`);
   }
 
   return Array.from(new Set(paths.map((p) => p.replace(/^\/+/, ""))))
@@ -509,27 +602,6 @@ export class RevisionService {
       storagePath = safePdfPath(generatedPath) ?? `pdf/${uniqueSuffix}.pdf`;
     }
 
-    let localPdfPath: string | null = null;
-    let uploadedPdfToStorage = false;
-    let persistedMetadataInRevisionTable = false;
-
-    // Save local PDF copy for offline/fallback preview until storage confirms the upload.
-    if (pdfBuffer) {
-      try {
-        const baseDir = path.resolve(CUSTOM_PDF_DIR);
-        localPdfPath = path.resolve(baseDir, storagePath);
-        if (!localPdfPath.startsWith(baseDir + path.sep)) {
-          throw new HttpError(400, "Invalid storage path for the revision sheet.");
-        }
-        fs.mkdirSync(path.dirname(localPdfPath), { recursive: true });
-        fs.writeFileSync(localPdfPath, pdfBuffer);
-      } catch (err) {
-        if (err instanceof HttpError) throw err;
-        // ignore local fs errors
-      }
-    }
-
-    // Upload to Supabase Storage bucket REVISION_SHEETS when configured
     if (backendSupabaseConfigured) {
       const db = getSupabaseAdmin();
       await ensureRevisionBucketExists(db);
@@ -548,7 +620,6 @@ export class RevisionService {
             `Failed to upload PDF to Supabase bucket ${REVISION_BUCKET_NAME}: ${uploadErr.message}`
           );
         }
-        uploadedPdfToStorage = true;
       }
 
       // Persist metadata in public.revision_sheets
@@ -578,9 +649,7 @@ export class RevisionService {
           { onConflict: "storage_path" }
         );
 
-        if (!dbErr) {
-          persistedMetadataInRevisionTable = true;
-        } else {
+        if (dbErr) {
           // Fallback: also store in public.papers with source_label = 'revision-sheet' if revision_sheets table isn't created yet
           const { error: fallbackErr } = await db
             .from("papers")
@@ -604,13 +673,19 @@ export class RevisionService {
       } catch (err) {
         console.warn("[revisionService] Failed to persist revision sheet metadata:", err);
       }
-    }
-
-    if (uploadedPdfToStorage && localPdfPath) {
+    } else if (pdfBuffer) {
+      // Offline/unconfigured mode only: save local PDF copy
       try {
-        if (fs.existsSync(localPdfPath)) fs.unlinkSync(localPdfPath);
+        const baseDir = path.resolve(CUSTOM_PDF_DIR);
+        const localPdfPath = path.resolve(baseDir, storagePath);
+        if (!localPdfPath.startsWith(baseDir + path.sep)) {
+          throw new HttpError(400, "Invalid storage path for the revision sheet.");
+        }
+        fs.mkdirSync(path.dirname(localPdfPath), { recursive: true });
+        fs.writeFileSync(localPdfPath, pdfBuffer);
       } catch (err) {
-        console.warn("[revisionService] Failed to remove uploaded local PDF copy:", err);
+        if (err instanceof HttpError) throw err;
+        // ignore local fs errors
       }
     }
 
@@ -633,12 +708,12 @@ export class RevisionService {
       createdAt,
     };
 
-    const existing = loadLocalRevisionStore().filter(
-      (i) => i.id !== record.id && i.storagePath !== record.storagePath
-    );
-    saveLocalRevisionStore(
-      persistedMetadataInRevisionTable ? existing : [record, ...existing]
-    );
+    if (!backendSupabaseConfigured) {
+      const existing = loadLocalRevisionStore().filter(
+        (i) => i.id !== record.id && i.storagePath !== record.storagePath
+      );
+      saveLocalRevisionStore([record, ...existing]);
+    }
     serverCache.invalidateByTags("revision", "storage");
 
     return record;
@@ -830,15 +905,18 @@ export class RevisionService {
           localMatch?.storagePath
         );
 
-        // Check public.revision_sheets first
+        // Check public.revision_sheets first (only published sheets unless includeUnpublished is true)
         try {
           let rQuery = db.from("revision_sheets").select("title, storage_bucket, storage_path");
+          if (!input.includeUnpublished) {
+            rQuery = rQuery.eq("is_published", true);
+          }
           if (sheetId) {
             rQuery = rQuery.eq("id", sheetId);
           } else if (storagePathInput) {
             rQuery = rQuery.eq("storage_path", storagePathInput);
           } else if (chapterSlug) {
-            rQuery = rQuery.eq("class_level", classLevel).eq("chapter_slug", chapterSlug);
+            rQuery = rQuery.eq("class_level", classLevel).eq("chapter_slug", safeSlug(chapterSlug));
           }
           const { data: revRow } = await rQuery.limit(1).maybeSingle();
           const cleanRowPath = safePdfPath(revRow?.storage_path ? String(revRow.storage_path) : "");
@@ -859,23 +937,6 @@ export class RevisionService {
                   source: "supabase-signed",
                 };
               }
-            }
-          }
-        } catch {}
-
-        // Also check public.papers
-        try {
-          const likeChapter = chapterSlug.replace(/[%_\\]/g, "");
-          if (likeChapter) {
-            const { data: paperRow } = await db
-              .from("papers")
-              .select("storage_path")
-              .eq("class_level", classLevel)
-              .ilike("storage_path", `%${likeChapter}%`)
-              .maybeSingle();
-            const paperPath = safePdfPath(paperRow?.storage_path ? String(paperRow.storage_path) : "");
-            if (paperPath) {
-              candidatePaths.unshift(paperPath);
             }
           }
         } catch {}
@@ -910,13 +971,14 @@ export class RevisionService {
     // Check if there is a locally uploaded PDF in .data/revision-pdfs
     const localUploaded = RevisionService.getLocalUploadedPdfBuffer(input);
     if (localUploaded) {
-      const streamUrl = `/api/revision/pdf?stream=1&chapter=${encodeURIComponent(
-        chapterSlug || localMatch?.chapterSlug || ""
-      )}&class=${classLevel}&subject=${encodeURIComponent(
-        subjectSlug || localMatch?.subjectSlug || ""
-      )}${sheetId ? `&id=${encodeURIComponent(sheetId)}` : ""}${
-        storagePathInput ? `&path=${encodeURIComponent(storagePathInput)}` : ""
-      }`;
+      const { queryString } = signStreamQuery({
+        id: sheetId || undefined,
+        chapter: safeSlug(chapterSlug || localMatch?.chapterSlug || ""),
+        class: classLevel,
+        subject: safeSlug(subjectSlug || localMatch?.subjectSlug || ""),
+        path: storagePathInput || undefined,
+      });
+      const streamUrl = `/api/revision/pdf?${queryString}`;
       return {
         title: localUploaded.title,
         signedUrl: streamUrl,

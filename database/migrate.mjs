@@ -22,5 +22,6 @@ await runSqlFiles({
     'harden_qotd_answer_columns.sql',
     'performance_indexes.sql',
     'harden_remaining_security.sql',
+    'harden_rpc_and_rls_v2.sql',
   ],
 });

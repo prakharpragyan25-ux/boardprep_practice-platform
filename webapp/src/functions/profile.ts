@@ -19,7 +19,7 @@ import {
 export type UserProfileData = {
   userId: string;
   role: "student" | "teacher" | "admin";
-  classLevel: 10 | 12;
+  classLevel: 10 | 12 | null;
   section: string | null;
   subject: string | null;
 };
@@ -41,12 +41,13 @@ export async function handleProfile(req: BackendRequest): Promise<BackendRespons
         cacheKey,
         async () => {
           if (!backendSupabaseConfigured || !isUuid(user.userId)) {
+            const isAdmin = user.role === "admin";
             return {
               userId: user.userId,
               role: user.role,
-              classLevel: (user.classLevel === 12 ? 12 : 10) as 10 | 12,
-              section: user.role === "teacher" ? null : "A",
-              subject: user.subject ?? null,
+              classLevel: isAdmin ? null : (user.classLevel === 12 ? 12 : 10) as 10 | 12,
+              section: user.role === "teacher" || isAdmin ? null : "A",
+              subject: user.role === "teacher" ? user.subject ?? "Mathematics" : null,
             };
           }
           const db = getSupabaseAdmin();
@@ -60,10 +61,14 @@ export async function handleProfile(req: BackendRequest): Promise<BackendRespons
             data?.role === "teacher" || data?.role === "admin"
               ? data.role
               : user.role;
-          const classLevel: 10 | 12 =
-            Number(data?.class_level ?? user.classLevel) === 12 ? 12 : 10;
+          const classLevel: 10 | 12 | null =
+            role === "admin"
+              ? null
+              : Number(data?.class_level ?? user.classLevel) === 12
+              ? 12
+              : 10;
           const section =
-            role === "teacher"
+            role === "teacher" || role === "admin"
               ? null
               : data?.section?.trim() || "A";
           const subject =
@@ -82,7 +87,7 @@ export async function handleProfile(req: BackendRequest): Promise<BackendRespons
         {
           ttlMs: 3 * 60 * 1000,
           staleWhileRevalidateMs: 10 * 60 * 1000,
-          tags: ["users", "auth", `profile:${user.userId}`],
+          tags: ["users:merged", `profile:${user.userId}`],
         }
       );
 
@@ -90,6 +95,9 @@ export async function handleProfile(req: BackendRequest): Promise<BackendRespons
     }
 
     if (req.method === "PATCH" || req.method === "POST") {
+      if (user.role === "admin") {
+        throw new HttpError(403, "Admin profile class fields are not editable.");
+      }
       const body = asObject(req.body);
       const rawClass = body.classLevel ?? body.class_level;
       const classLevel: 10 | 12 = Number(rawClass) === 12 ? 12 : 10;
@@ -106,14 +114,15 @@ export async function handleProfile(req: BackendRequest): Promise<BackendRespons
         subject: existing?.subject ?? user.subject ?? null,
       };
 
-      // Update server memory immediately so subsequent reads are instant
-      // Drop the old auth/profile snapshots first, then write the new value. The old order
-      // cleared the entry it had just written because it carried the same tags.
-      serverCache.invalidateByTags("users", "auth");
+      // Update server memory immediately so subsequent reads are instant.
+      // Only invalidate this user's profile tag and the merged user list so other users'
+      // verified auth tokens are not evicted across the server.
+      serverCache.invalidateByTags(`profile:${user.userId}`);
+      serverCache.invalidateKey("users:merged:all");
       serverCache.set(cacheKey, updated, {
         ttlMs: 3 * 60 * 1000,
         staleWhileRevalidateMs: 10 * 60 * 1000,
-        tags: ["users", "auth", `profile:${user.userId}`],
+        tags: ["users:merged", `profile:${user.userId}`],
       });
 
       // Asynchronously persist to Supabase on the server via write-behind queue

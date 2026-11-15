@@ -66,14 +66,10 @@ async function requireTeacherOrAdmin(req: BackendRequest): Promise<{ userId: str
 async function resolveStudentOrDemoUser(req: BackendRequest): Promise<{ userId: string }> {
   const token = bearerToken(req.headers["authorization"]);
   if (token && supabaseIsConfigured) {
-    try {
-      const user = await verifyStudentToken(token);
-      return { userId: user.userId };
-    } catch (err) {
-      if (!isDevShortcutAllowed()) throw err;
-    }
+    const user = await verifyStudentToken(token);
+    return { userId: user.userId };
   }
-  if (isDevShortcutAllowed()) {
+  if (!supabaseIsConfigured && isDevShortcutAllowed()) {
     return { userId: "local-student" };
   }
   if (!supabaseIsConfigured) {

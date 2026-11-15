@@ -8,6 +8,16 @@ import { createContext, useContext, useEffect, useState } from "react";
  */
 
 export const SUBJECT = "Mathematics";
+export const TEACHER_SUBJECTS = [
+  "Mathematics",
+  "Science",
+  "Social Science",
+  "English",
+  "Hindi",
+  "Artificial Intelligence",
+  "Physics",
+  "Chemistry",
+];
 
 export type Klass = { id: string; name: string; students: number; active: number; avg: number };
 
@@ -79,6 +89,10 @@ export function useStored<T>(key: string, init: T): [T, (v: T) => void, boolean]
 const Ctx = createContext<{ sel: string; setSel: (s: string) => void }>({ sel: "all", setSel: () => undefined });
 export const useClassChoice = () => useContext(Ctx);
 export const ClassChoiceProvider = Ctx.Provider;
+
+const SubjectCtx = createContext(SUBJECT);
+export const useTeacherSubject = () => useContext(SubjectCtx);
+export const TeacherSubjectProvider = SubjectCtx.Provider;
 
 export const dayLabel = (i: number) => {
   const d = new Date(Date.now() + i * 86_400_000);

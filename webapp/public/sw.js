@@ -29,15 +29,17 @@ self.addEventListener("install", (event) => {
       const cache = await caches.open(STATIC_CACHE);
       try {
         const res = await fetch(OFFLINE, { cache: "reload" });
-        await cache.put(OFFLINE, res.clone());
-        const html = await res.text();
-        const files = new Set(html.match(/\/_next\/static\/[^"'\\)\s]+/g) || []);
-        files.add("/mascot-study.webp");
-        files.add("/mascot-idea.webp");
-        files.add("/mascot-idea-head.webp");
-        files.add("/avatar-default.webp");
-        files.add("/login-bg.webp");
-        await Promise.all([...files].map((f) => cache.add(f).catch(() => undefined)));
+        if (res.ok) {
+          await cache.put(OFFLINE, res.clone());
+          const html = await res.text();
+          const files = new Set(html.match(/\/_next\/static\/[^"'\\)\s]+/g) || []);
+          files.add("/mascot-study.webp");
+          files.add("/mascot-idea.webp");
+          files.add("/mascot-idea-head.webp");
+          files.add("/avatar-default.webp");
+          files.add("/login-bg.webp");
+          await Promise.all([...files].map((f) => cache.add(f).catch(() => undefined)));
+        }
       } catch {
         // ignore install prefetch failure
       }
@@ -137,8 +139,21 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Authenticated pages contain per-user HTML/RSC data; never cache them in a shared browser profile cache.
-  if (isPrivatePage(url.pathname)) return;
+  // Never cache authenticated HTML/RSC data, but show the offline page on failed full navigations.
+  if (isPrivatePage(url.pathname)) {
+    if (req.mode === "navigate") {
+      event.respondWith(
+        (async () => {
+          try {
+            return await fetch(req);
+          } catch {
+            return (await caches.match(OFFLINE)) || Response.error();
+          }
+        })(),
+      );
+    }
+    return;
+  }
 
   // 2. Public page navigations & Next.js RSC transitions: Stale-While-Revalidate
   const isRsc = url.searchParams.has("_rsc") || req.headers.get("RSC") === "1";

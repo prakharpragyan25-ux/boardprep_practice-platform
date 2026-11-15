@@ -48,8 +48,8 @@ export default function OfflineGate() {
     setChecking(true);
     setNote("");
     try {
-      // a tiny request to this same site; it only has to reach the server
-      await fetch("/offline", { method: "HEAD", cache: "no-store" });
+      const response = await fetch("/api/health", { method: "HEAD", cache: "no-store" });
+      if (!response.ok) throw new Error("Health check failed.");
       setOffline(false);
       setBack(true);
     } catch {

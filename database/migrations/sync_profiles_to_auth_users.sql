@@ -243,9 +243,14 @@ BEGIN
     END IF;
 
     -- Enforce role-specific columns:
+    -- admin -> class, section, and subject are NULL
     -- teacher -> uses `subject` (defaults to 'Mathematics'), `section` = NULL
-    -- student/admin -> uses `section` (defaults to 'A'), `subject` = NULL, `class_level` defaults to 10
-    IF NEW.role = 'teacher' THEN
+    -- student -> uses `section` (defaults to 'A'), `subject` = NULL
+    IF NEW.role = 'admin' THEN
+        NEW.class_level := NULL;
+        NEW.section := NULL;
+        NEW.subject := NULL;
+    ELSIF NEW.role = 'teacher' THEN
         NEW.section := NULL;
         IF NEW.subject IS NULL OR BTRIM(NEW.subject) = '' THEN
             NEW.subject := 'Mathematics';
@@ -290,6 +295,10 @@ DROP TRIGGER IF EXISTS trg_enforce_profile_role_fields ON public.profiles;
 CREATE TRIGGER trg_enforce_profile_role_fields
     BEFORE INSERT OR UPDATE ON public.profiles
     FOR EACH ROW EXECUTE FUNCTION public.enforce_profile_role_fields();
+
+UPDATE public.profiles
+SET class_level = NULL, section = NULL, subject = NULL
+WHERE role = 'admin';
 
 
 -- 4. Update `handle_new_user()` (AFTER INSERT ON auth.users) to avoid recursion

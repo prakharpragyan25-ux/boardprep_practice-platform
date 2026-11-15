@@ -1,5 +1,5 @@
 import "./rootEnv.ts";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /*
  * Admin key. A long secret that only the owner knows (ADMIN_ACCESS_KEY in the server environment, never in the browser).
@@ -26,8 +26,13 @@ const MAX_GLOBAL_FAILS = 100;
  */
 const GLOBAL_LOCK_MS = 60 * 1000;
 
+/** Random per-process fallback secret for signing/verifying local demo admin cookies when ADMIN_ACCESS_KEY is not set. */
+const PROCESS_FALLBACK_SECRET = randomBytes(32).toString("hex");
+
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const configuredKey = () => (process.env.ADMIN_ACCESS_KEY ?? "").trim();
+const isDevShortcutAllowed = () =>
+  process.env.NODE_ENV !== "production" || process.env.BOARDPREP_DEMO_LOGIN === "1";
 
 export const adminKeyConfigured = () => configuredKey().length >= ADMIN_KEY_MIN;
 
@@ -36,7 +41,13 @@ export function checkAdminKey(input: unknown): boolean {
   return timingSafeEqual(digest(input.trim()), digest(configuredKey()));
 }
 
-const secret = () => (process.env.ADMIN_SESSION_SECRET ?? "").trim() || configuredKey();
+const secret = () => {
+  const sessionSecret = (process.env.ADMIN_SESSION_SECRET ?? "").trim();
+  if (sessionSecret.length >= ADMIN_KEY_MIN) return sessionSecret;
+  if (adminKeyConfigured()) return configuredKey();
+  return PROCESS_FALLBACK_SECRET;
+};
+
 const mac = (exp: number) => createHmac("sha256", secret()).update(`admin.${exp}`).digest("hex");
 
 export function signAdminToken(now = Date.now()): { token: string; maxAgeSeconds: number } {
@@ -45,7 +56,7 @@ export function signAdminToken(now = Date.now()): { token: string; maxAgeSeconds
 }
 
 export function verifyAdminToken(token: string | undefined | null, now = Date.now()): boolean {
-  if (!adminKeyConfigured() || !token) return false;
+  if ((!adminKeyConfigured() && !isDevShortcutAllowed()) || !token) return false;
   const [expText, given] = token.split(".");
   const exp = Number(expText);
   if (!Number.isFinite(exp) || exp < now || !given) return false;

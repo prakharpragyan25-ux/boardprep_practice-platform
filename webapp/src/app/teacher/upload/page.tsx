@@ -5,7 +5,7 @@ import Link from "next/link";
 import Icon from "@/components/Icon";
 import CardDoodle from "@/components/CardDoodle";
 import { useSession } from "@/components/session";
-import { useClassChoice } from "@/components/teacher/teacher";
+import { useClassChoice, useTeacherSubject } from "@/components/teacher/teacher";
 import { subjects as allSubjects } from "@/data/contentMeta";
 import {
   createMock,
@@ -60,6 +60,7 @@ function makeDraftQuestion(
 export default function UploadPage() {
   const session = useSession();
   const { sel } = useClassChoice();
+  const teacherSubject = useTeacherSubject();
 
   // Class level: strictly Class 10 or Class 12 (no section option — given to all students of the class)
   const [classLevel, setClassLevel] = useState<10 | 12>(() =>
@@ -72,14 +73,14 @@ export default function UploadPage() {
   );
 
   const defaultSubjectForClass = useMemo(() => {
-    const teacherSubj = (session.subject || "").toLowerCase();
+    const teacherSubj = teacherSubject.toLowerCase();
     const matched = classSubjects.find(
       (s) =>
         s.name.toLowerCase().includes(teacherSubj) ||
         teacherSubj.includes(s.name.toLowerCase())
     );
     return matched ?? classSubjects[0];
-  }, [classSubjects, session.subject]);
+  }, [classSubjects, teacherSubject]);
 
   const [subjectId, setSubjectId] = useState<string>(
     () => defaultSubjectForClass?.id ?? "maths-10"
