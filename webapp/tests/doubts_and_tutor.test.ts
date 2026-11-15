@@ -10,6 +10,8 @@ import {
 } from "../src/services/syllabusMatcher";
 import {
   STUDENT_STUDY_ONLY_REPLY,
+  adminStarterQuestions,
+  buildTutorSystemPrompt,
   rateLimitWaitSeconds,
   resolveFallbackAnswer,
   validateQuestion,
@@ -17,6 +19,7 @@ import {
   RATE_LIMIT_WINDOW_MS,
 } from "../src/services/tutorService";
 import { bearerToken } from "../src/config/supabaseAdmin";
+import { resolveEffectiveRole } from "../src/functions/tutor";
 
 test("doubt validation: whitespace does not count towards the minimum", () => {
   assert.equal(validateDoubtInput({ classLevel: 10, subjectId: "maths-10", text: "   too short   " }).ok, false);
@@ -136,6 +139,33 @@ test("teachers can ask anything including website help like where to upload revi
   assert.match(generalTeacher.text, /Teacher Assistant/);
 });
 
+test("admin assistant adds admin-panel guidance while retaining teacher guidance", () => {
+  const prompt = buildTutorSystemPrompt(10, "admin");
+  assert.match(prompt, /BoardPrep AI Assistant for Administrators/);
+  assert.match(prompt, /\/teacher\/revision/);
+  assert.match(prompt, /\/admin\/users/);
+  assert.match(prompt, /never suggest bypassing sign-in, role checks, or app permissions/);
+  assert.match(prompt, /Do not claim to have changed accounts, roles, curriculum/);
+
+  assert.match(
+    resolveFallbackAnswer({
+      question: "Where do I manage user roles?",
+      classLevel: 10,
+      command: null,
+      role: "admin",
+    }).text,
+    /\/admin\/users/
+  );
+  assert.equal(adminStarterQuestions().length, 4);
+});
+
+test("only verified admins receive the admin tutor role", () => {
+  assert.equal(resolveEffectiveRole("admin", "admin"), "admin");
+  assert.equal(resolveEffectiveRole("teacher", "admin"), "teacher");
+  assert.equal(resolveEffectiveRole("student", "admin"), "student");
+  assert.equal(resolveEffectiveRole(null, "admin"), "student");
+});
+
 test("/steps and /explain commands", () => {
   assert.deepEqual(parseCommand("/steps If 2x + 6 = 14, what is x?"), { command: "steps", question: "If 2x + 6 = 14, what is x?" });
   assert.deepEqual(parseCommand("/EXPLAIN  why"), { command: "explain", question: "why" });
@@ -180,6 +210,8 @@ test("question validation", () => {
   assert.ok(v.ok && v.command === "steps" && v.question === "solve 2x + 6 = 14");
   const vt = validateQuestion({ question: "where to upload revision pdf", classLevel: 10, role: "teacher" });
   assert.ok(vt.ok && vt.role === "teacher");
+  const va = validateQuestion({ question: "where to manage users", classLevel: 10, role: "admin" });
+  assert.ok(va.ok && va.role === "admin");
 });
 
 test("bearer token parsing", () => {

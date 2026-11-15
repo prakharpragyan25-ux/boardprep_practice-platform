@@ -5,10 +5,10 @@ import { dailyQuestions } from "@/data/daily";
  * Syllabus keyword matcher and role-aware study/website helpers.
  * Looks for the sample question that shares the most words with what the student
  * typed and returns that question's own explanation. Also provides study-topic
- * classification for students and BoardPrep website help for teachers.
+ * classification for students and BoardPrep website help for staff.
  */
 export type TutorCommand = "steps" | "explain" | null;
-export type TutorUserRole = "student" | "teacher";
+export type TutorUserRole = "student" | "teacher" | "admin";
 export type SyllabusEntry = { text: string; answer: string; classLevel: 10 | 12 };
 export type SyllabusMatch = { entry: SyllabusEntry; score: number };
 
@@ -99,6 +99,16 @@ export function teacherStarterQuestions(count = 4): string[] {
     "How do I create and publish a mock test?",
     "How do I schedule Question of the Day?",
     "Where can I answer or discard student doubts?",
+  ].slice(0, count);
+}
+
+/** Starter questions for admins (admin-panel guidance plus teacher tools). */
+export function adminStarterQuestions(count = 4): string[] {
+  return [
+    "Where do I manage users and roles?",
+    "Where can I update the syllabus and chapters?",
+    "Where do I manage storage and uploaded content?",
+    "How do I review student doubts and AI activity?",
   ].slice(0, count);
 }
 
@@ -217,6 +227,41 @@ export function answerWebsiteHelp(rawQuestion: string): string | null {
     "- **Class Reports & Requests:** Open [Class Reports](/teacher/reports) for participation stats or [Content Requests](/teacher/requests) to request books/PYQs from the admin.",
     "- **Switch View:** Use **Switch to Student View** in the top banner to preview [/student/dashboard](/student/dashboard).",
   ].join("\n");
+}
+
+/** Admin-specific navigation help; does not perform actions or bypass app permissions. */
+export function answerAdminWebsiteHelp(rawQuestion: string): string | null {
+  const q = rawQuestion.toLowerCase().trim();
+  if (!/\b(admin|dashboard|panel|manage|review|open|where|how|find|update|edit|create|assign|configure|access|view|list)\b/.test(q)) {
+    return null;
+  }
+
+  if (/\b(user|users|account|accounts|role|roles|permission|permissions)\b/.test(q)) {
+    return "**Users & Roles:** Open [User & Role Manager](/admin/users) to review accounts and manage role assignments. The actions available there are controlled by your signed-in account's permissions.";
+  }
+  if (/\b(curriculum|syllabus|chapter|chapters|subject|subjects)\b/.test(q)) {
+    return "**Syllabus & Chapters:** Open [Syllabus & Chapters Manager](/admin/curriculum) to manage curriculum subjects, chapters, and chapter keywords.";
+  }
+  if (/\b(storage|bucket|buckets|file|files|content)\b/.test(q)) {
+    return "**Storage & Content:** Open [Storage & Content Audit Hub](/admin/storage) to review and manage stored content and storage buckets.";
+  }
+  if (/\b(announcement|announcements|notice|notices)\b/.test(q)) {
+    return "**Announcements:** Open [Announcements Manager](/admin/announcements) to manage platform announcements.";
+  }
+  if (/\b(doubt|doubts|ai audit|ai activity|telemetry)\b/.test(q)) {
+    return "**Doubts & AI Audit:** Open [Doubts & AI Audit](/admin/doubts) to review student doubts and AI activity.";
+  }
+  if (/\b(admin|dashboard|panel|control center)\b/.test(q)) {
+    return [
+      "**Admin Control Center:** Open the [Admin Dashboard](/admin).",
+      "- [Users & Roles](/admin/users) for user accounts and role assignments.",
+      "- [Syllabus & Chapters](/admin/curriculum) for curriculum management.",
+      "- [Announcements](/admin/announcements) for platform notices.",
+      "- [Storage & Content](/admin/storage) for stored content.",
+      "- [Doubts & AI Audit](/admin/doubts) for student doubts and AI activity.",
+    ].join("\n");
+  }
+  return null;
 }
 
 const ACADEMIC_CONTEXT_WORDS =

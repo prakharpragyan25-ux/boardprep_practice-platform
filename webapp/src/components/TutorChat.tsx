@@ -11,6 +11,7 @@ import { useClassLevel } from "@/lib/useClassLevel";
 import {
   STUDENT_STUDY_ONLY_REPLY,
   askTutor,
+  adminStarterQuestions,
   clearTutorHistory,
   loadTutorHistory,
   starterQuestions,
@@ -37,10 +38,17 @@ export default function TutorChat() {
   const [classLevel] = useClassLevel();
   const searchParams = useSearchParams();
 
+  const isAdmin = session.role === "admin" || Boolean(session.admin);
+  const isAdminAssistant =
+    isAdmin &&
+    (pathname.startsWith("/admin") || searchParams?.get("assistant") === "admin");
   const isTeacher =
-    session.role === "teacher" ||
-    ((session.role === "admin" || Boolean(session.admin)) && !pathname.startsWith("/student"));
-  const effectiveRole: TutorUserRole = isTeacher ? "teacher" : "student";
+    session.role === "teacher" || (isAdmin && !pathname.startsWith("/student"));
+  const effectiveRole: TutorUserRole = isAdminAssistant
+    ? "admin"
+    : isTeacher
+    ? "teacher"
+    : "student";
 
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [ready, setReady] = useState(false);
@@ -158,17 +166,23 @@ export default function TutorChat() {
 
   const starters =
     serverStarters ??
-    (isTeacher ? teacherStarterQuestions() : starterQuestions(classLevel));
+    (isAdminAssistant
+      ? adminStarterQuestions()
+      : isTeacher
+      ? teacherStarterQuestions()
+      : starterQuestions(classLevel));
 
   return (
     <div className="stack" style={{ maxWidth: 760, margin: "0 auto", width: "100%" }}>
       {/* Page Header */}
       <div>
         <h1 style={{ fontSize: "1.9rem", margin: "0 0 0.4rem" }}>
-          {isTeacher ? "AI Assistant" : "AI Tutor"}
+          {isAdminAssistant ? "Admin AI Assistant" : isTeacher ? "AI Assistant" : "AI Tutor"}
         </h1>
         <p style={{ margin: 0, color: "var(--ink-muted)", lineHeight: 1.5 }}>
-          {isTeacher ? (
+          {isAdminAssistant ? (
+            <>Ask about academic topics, teacher tools, or admin-panel guidance. The assistant gives guidance; the app controls which changes your account can make.</>
+          ) : isTeacher ? (
             <>
               Ask anything — subject concepts, question creation, or help navigating the website (like where to upload revision PDFs or publish mock tests). Use <code>/steps</code> or <code>/explain</code> anytime.
             </>
@@ -191,12 +205,16 @@ export default function TutorChat() {
             <div className="notice" style={{ margin: "0.5rem 0", lineHeight: 1.55 }}>
               <div style={{ fontWeight: 800, fontSize: "0.85rem", color: "var(--yellow)", marginBottom: "0.25rem" }}>
                 {isTeacher
-                  ? "BoardPrep Teacher AI Assistant"
+                  ? isAdminAssistant
+                    ? "BoardPrep Admin AI Assistant"
+                    : "BoardPrep Teacher AI Assistant"
                   : `BoardPrep AI Tutor • Class ${classLevel}`}
               </div>
               <p style={{ margin: 0 }}>
                 {isTeacher
-                  ? `Hello ${session.displayName}! You can ask me anything — from subject questions and lesson ideas to help with website features like where to upload revision PDFs, how to create mock tests, or how to schedule Question of the Day.`
+                  ? isAdminAssistant
+                    ? `Hello ${session.displayName}! I can help with academic topics, teacher tools, and admin-panel navigation.`
+                    : `Hello ${session.displayName}! You can ask me anything — from subject questions and lesson ideas to help with website features like where to upload revision PDFs, how to create mock tests, or how to schedule Question of the Day.`
                   : `Hello ${session.displayName}! I am your AI Tutor. Ask me any study-related question, academic doubt, or problem you want help with, or try one of the suggestions below.`}
               </p>
             </div>
@@ -265,7 +283,9 @@ export default function TutorChat() {
           <PromptBar
             placeholder={
               isTeacher
-                ? "Ask anything, or ask for help with the website (e.g. where to upload revision PDFs)..."
+                ? isAdminAssistant
+                  ? "Ask about teacher tools or admin-panel guidance..."
+                  : "Ask anything, or ask for help with the website (e.g. where to upload revision PDFs)..."
                 : "Ask any study-related question (e.g. /steps derive quadratic formula)..."
             }
             sources={

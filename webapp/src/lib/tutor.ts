@@ -3,6 +3,8 @@ import { getSession } from "./auth";
 import { getCached, invalidateClientCache, swrFetch } from "./clientCache";
 import {
   STUDENT_STUDY_ONLY_REPLY,
+  adminStarterQuestions,
+  answerAdminWebsiteHelp,
   answerBuiltInStudyQuestion,
   answerFromSyllabus,
   answerWebsiteHelp,
@@ -23,21 +25,22 @@ export type TutorHistoryMessage = { id: string; from: "me" | "tutor"; text: stri
 
 export {
   STUDENT_STUDY_ONLY_REPLY,
+  adminStarterQuestions,
   starterQuestions,
   teacherStarterQuestions,
   type TutorUserRole,
 };
 
-/** Determines whether the current client session should operate in teacher or student mode. */
+/** Determines the assistant role from the signed-in user and current view. */
 export function detectClientTutorRole(explicitRole?: TutorUserRole): TutorUserRole {
-  if (explicitRole === "teacher" || explicitRole === "student") return explicitRole;
+  if (explicitRole) return explicitRole;
   const session = getSession();
   if (!session) return "student";
   if (session.role === "teacher") return "teacher";
   if (session.role === "admin" || session.admin) {
-    if (typeof window !== "undefined" && window.location.pathname.startsWith("/student")) {
-      return "student";
-    }
+    if (typeof window === "undefined") return "admin";
+    if (window.location.pathname.startsWith("/student")) return "student";
+    if (window.location.pathname.startsWith("/admin")) return "admin";
     return "teacher";
   }
   return "student";
@@ -45,7 +48,7 @@ export function detectClientTutorRole(explicitRole?: TutorUserRole): TutorUserRo
 
 /**
  * Offline answer from the sample questions and website guide.
- * Enforces study-only restriction for students, while allowing teachers to ask anything including website help.
+ * Enforces study-only restriction for students, while allowing staff to ask anything including website help.
  */
 export function askTutorLocal(
   question: string,
@@ -55,7 +58,14 @@ export function askTutorLocal(
   const effectiveRole = detectClientTutorRole(role);
   const { command, question: q } = parseCommand(question);
 
-  if (effectiveRole === "teacher") {
+  if (effectiveRole === "admin") {
+    const adminHelp = answerAdminWebsiteHelp(q);
+    if (adminHelp) {
+      return { text: adminHelp, matched: true, source: "syllabus" };
+    }
+  }
+
+  if (effectiveRole === "teacher" || effectiveRole === "admin") {
     const webHelp = answerWebsiteHelp(q);
     if (webHelp) {
       return { text: webHelp, matched: true, source: "syllabus" };
@@ -72,7 +82,20 @@ export function askTutorLocal(
       matched: true,
       source: "syllabus",
       text: [
-        "I am your **BoardPrep Teacher Assistant**! Here is how I can help you right now:",
+        effectiveRole === "admin"
+          ? "I am your **BoardPrep Admin Assistant**! I can help with teacher tools, admin-panel navigation, and academic questions."
+          : "I am your **BoardPrep Teacher Assistant**! Here is how I can help you right now:",
+        ...(effectiveRole === "admin"
+          ? [
+              "- **Admin Dashboard:** Open [Admin Control Center](/admin).",
+              "- **Users & Roles:** Manage accounts and role assignments at [User & Role Manager](/admin/users).",
+              "- **Curriculum:** Manage subjects and chapters at [Syllabus & Chapters Manager](/admin/curriculum).",
+              "- **Announcements:** Manage notices at [Announcements Manager](/admin/announcements).",
+              "- **Storage & Content:** Review stored content at [Storage & Content Audit Hub](/admin/storage).",
+              "- **Doubts & AI Audit:** Review student doubts and AI activity at [Doubts & AI Audit](/admin/doubts).",
+              "- **Permissions:** The assistant gives guidance only; changes must be made in the app, which enforces your account's permissions.",
+            ]
+          : []),
         "- **Upload Revision PDFs:** Go to [Upload Revision Sheets](/teacher/revision) (or [/teacher/upload](/teacher/upload)) to upload chapter PDFs to `REVISION_SHEETS`.",
         "- **Publish Mock Tests:** Go to [Upload Mock Tests](/teacher/mock) to create timed MCQ and AI-evaluated subjective papers.",
         "- **Question of the Day:** Go to [Question of the Day](/teacher/qotd) to schedule daily questions.",
