@@ -1,4 +1,4 @@
-import { getSupabaseAdmin, HttpError } from "../config/supabaseAdmin";
+import { backendSupabaseConfigured, getSupabaseAdmin, HttpError } from "../config/supabaseAdmin";
 import { serverCache } from "../lib/serverCache";
 import {
   STUDENT_STUDY_ONLY_REPLY,
@@ -21,6 +21,7 @@ import {
 export const RATE_LIMIT_MAX = 15;
 export const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 export const QUESTION_MAX = 500;
+const DB_RATE_SYNC_INTERVAL_MS = 30 * 1000;
 
 export {
   STUDENT_STUDY_ONLY_REPLY,
@@ -132,8 +133,9 @@ export function starters(classLevel: 10 | 12, role: TutorUserRole = "student") {
 
 export { starterQuestions };
 
-// In-memory timestamps cache as fallback
+// In-memory timestamps cache + periodic DB sync tracking
 const inMemoryTimestamps = new Map<string, number[]>();
+const lastDbSyncByStudent = new Map<string, number>();
 
 export function checkRateLimit(
   studentKey: string,
@@ -157,15 +159,22 @@ export function checkRateLimit(
 
 export function resetRateLimitsForTest() {
   inMemoryTimestamps.clear();
+  lastDbSyncByStudent.clear();
 }
 
 async function recentQuestionTimes(studentId: string, now: number): Promise<number[]> {
-  // Check in-memory timestamps first before querying database
-  const cached = inMemoryTimestamps.get(studentId);
-  if (cached && cached.length > 0) {
-    return cached.filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
+  const currentMem = (inMemoryTimestamps.get(studentId) ?? []).filter(
+    (ts) => now - ts < RATE_LIMIT_WINDOW_MS
+  );
+  inMemoryTimestamps.set(studentId, currentMem);
+
+  const lastSync = lastDbSyncByStudent.get(studentId) ?? 0;
+  if (!backendSupabaseConfigured || (lastSync > 0 && now - lastSync < DB_RATE_SYNC_INTERVAL_MS)) {
+    return currentMem;
   }
+
   try {
+    lastDbSyncByStudent.set(studentId, now);
     const since = new Date(now - RATE_LIMIT_WINDOW_MS).toISOString();
     const { data, error } = await getSupabaseAdmin()
       .from("tutor_messages")
@@ -174,9 +183,17 @@ async function recentQuestionTimes(studentId: string, now: number): Promise<numb
       .eq("role", "student")
       .gte("created_at", since);
     if (error || !data) return inMemoryTimestamps.get(studentId) ?? [];
-    const times = data.map((r: { created_at: string }) => new Date(r.created_at).getTime());
-    inMemoryTimestamps.set(studentId, times);
-    return times;
+
+    const dbTimes = data
+      .map((r: { created_at: string }) => new Date(r.created_at).getTime())
+      .filter((ts) => Number.isFinite(ts) && now - ts < RATE_LIMIT_WINDOW_MS);
+
+    const latestMem = (inMemoryTimestamps.get(studentId) ?? []).filter(
+      (ts) => now - ts < RATE_LIMIT_WINDOW_MS
+    );
+    const merged = Array.from(new Set([...dbTimes, ...latestMem])).sort((a, b) => a - b);
+    inMemoryTimestamps.set(studentId, merged);
+    return merged;
   } catch {
     return inMemoryTimestamps.get(studentId) ?? [];
   }
@@ -235,6 +252,7 @@ export async function clearHistory(studentId: string): Promise<void> {
     .eq("student_id", studentId);
   if (error) throw error;
   inMemoryTimestamps.delete(studentId);
+  lastDbSyncByStudent.delete(studentId);
   serverCache.invalidateByTags(`tutor:${studentId}`, "tutor-telemetry");
 }
 
@@ -271,7 +289,7 @@ function buildStaffSystemPrompt(
     "  2. Select **Class 10** or **Class 12** (assigned to all students of that class).",
     "  3. Choose the **Subject** and **Chapter**, and optionally type a **Revision Sheet Title**.",
     "  4. Under **Select Revision Sheet PDF**, pick a `.pdf` file and click **Upload Revision Sheet for Class 10/12** (stored in Supabase bucket `REVISION_SHEETS`).",
-    "  5. View or delete uploaded sheets in the **Uploaded Revision Sheets** list below, or attach a chapter video in the **Revision Sheet Video** section.",
+    "  5. View or delete uploaded sheets in the **Uploaded Revision Sheets** list below.",
     "- **Where to Upload & Publish Mock Tests (`/teacher/mock` or `/teacher/upload`):**",
     "  1. From the Teacher Hub, click **Upload Mock Tests** (`/teacher/mock`).",
     "  2. Choose **Class 10** or **Class 12**, select **Subject** and **Primary Chapter**, enter a **Mock Test Title**, and set **Time Allowed** (5 to 30 minutes).",
@@ -517,7 +535,7 @@ export function resolveFallbackAnswer(input: {
 }
 
 /**
- * Handles answering a question: rate limits, enforces role rules, calls Gemini, and persists to tutor_messages.
+ * Handles answering a question: rate limits atomically, enforces role rules, calls Gemini, and persists to tutor_messages.
  */
 export async function answerQuestion(
   studentId: string,
@@ -531,10 +549,34 @@ export async function answerQuestion(
   const role: TutorUserRole =
     input.role === "admin" ? "admin" : input.role === "teacher" ? "teacher" : "student";
   const now = Date.now();
-  const timestamps = await recentQuestionTimes(studentId, now);
-  const wait = rateLimitWaitSeconds(timestamps, now);
+
+  // Synchronously check in-memory timestamps and reserve this slot before awaiting DB or Gemini
+  // so concurrent requests from the same user cannot bypass the 15-queries-per-10-minutes limit.
+  const preExisting = (inMemoryTimestamps.get(studentId) ?? []).filter(
+    (ts) => now - ts < RATE_LIMIT_WINDOW_MS
+  );
+  const preWait = rateLimitWaitSeconds(preExisting, now);
+  if (preWait > 0) {
+    throw new HttpError(
+      429,
+      `You have asked ${RATE_LIMIT_MAX} questions recently. Please wait ${Math.ceil(
+        preWait / 60
+      )} minute(s).`
+    );
+  }
+  inMemoryTimestamps.set(studentId, [...preExisting, now]);
+
+  const syncedTimestamps = await recentQuestionTimes(studentId, now);
+  const idx = syncedTimestamps.lastIndexOf(now);
+  const priorTimestamps =
+    idx !== -1
+      ? [...syncedTimestamps.slice(0, idx), ...syncedTimestamps.slice(idx + 1)]
+      : syncedTimestamps;
+  const wait = rateLimitWaitSeconds(priorTimestamps, now);
 
   if (wait > 0) {
+    // Roll back the reserved timestamp if DB sync revealed the user is rate-limited
+    inMemoryTimestamps.set(studentId, priorTimestamps);
     throw new HttpError(
       429,
       `You have asked ${RATE_LIMIT_MAX} questions recently. Please wait ${Math.ceil(
@@ -542,11 +584,6 @@ export async function answerQuestion(
       )} minute(s).`
     );
   }
-
-  // Update in-memory rate limits
-  const currentHistory = inMemoryTimestamps.get(studentId) ?? [];
-  currentHistory.push(now);
-  inMemoryTimestamps.set(studentId, currentHistory);
 
   let answer: TutorAnswer;
 
@@ -573,6 +610,7 @@ export async function answerQuestion(
   }
 
   // Persist to public.tutor_messages
+  if (backendSupabaseConfigured) {
   try {
     const t0 = new Date(now).toISOString();
     const t1 = new Date(now + 1).toISOString();
@@ -599,6 +637,7 @@ export async function answerQuestion(
     serverCache.invalidateByTags(`tutor:${studentId}`, "tutor-telemetry");
   } catch (dbErr: any) {
     console.warn("Could not persist tutor messages to Supabase:", dbErr?.message);
+  }
   }
 
   return answer;

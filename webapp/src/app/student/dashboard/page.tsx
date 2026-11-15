@@ -85,7 +85,9 @@ function OfferGrid({ items, two, three }: { items: typeof offerings; two?: boole
 
 export default function StudyPage() {
   const session = useSession();
-  const [classLevel] = useClassLevel();
+  const isAdminPreview = session.role === "admin" || Boolean(session.admin);
+  const [classLevel, setClassLevel] = useClassLevel({ syncProfile: !isAdminPreview });
+  const [previewSection, setPreviewSection] = useState("A");
   const [attempts, setAttempts] = useState<Attempt[] | null>(() => {
     if (typeof window === "undefined") return null;
     const local = loadAttempts(session.userId);
@@ -95,6 +97,16 @@ export default function StudyPage() {
   });
   const rootRef = useRef<HTMLDivElement>(null);
   useDashboardIntro(rootRef);
+
+  useEffect(() => {
+    if (!isAdminPreview) return;
+    try {
+      const saved = localStorage.getItem("boardprep.admin.student.section");
+      if (saved && ["A", "B", "C", "D"].includes(saved)) setPreviewSection(saved);
+    } catch {
+      // Preview controls remain usable for this visit if storage is unavailable.
+    }
+  }, [isAdminPreview]);
 
   useEffect(() => {
     let active = true;
@@ -191,6 +203,47 @@ export default function StudyPage() {
             loop={false}
           />
         </div>
+        {isAdminPreview && (
+          <div
+            role="group"
+            aria-label="Student preview settings"
+            style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.55rem" }}
+          >
+            <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.8rem", fontWeight: 700 }}>
+              Preview class
+              <select
+                className="tch-input"
+                aria-label="Choose student preview class"
+                value={classLevel}
+                onChange={(event) => setClassLevel(event.target.value === "12" ? 12 : 10)}
+              >
+                <option value={10}>Class 10</option>
+                <option value={12}>Class 12</option>
+              </select>
+            </label>
+            <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.8rem", fontWeight: 700 }}>
+              Preview section
+              <select
+                className="tch-input"
+                aria-label="Choose student preview section"
+                value={previewSection}
+                onChange={(event) => {
+                  const section = event.target.value;
+                  setPreviewSection(section);
+                  try {
+                    localStorage.setItem("boardprep.admin.student.section", section);
+                  } catch {
+                    // Preview controls remain usable for this visit if storage is unavailable.
+                  }
+                }}
+              >
+                {["A", "B", "C", "D"].map((section) => (
+                  <option key={section} value={section}>Section {section}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
       </header>
 
       <QuestionRibbon userId={session.userId} classLevel={classLevel} />

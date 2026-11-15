@@ -5,10 +5,16 @@ import {
   matchesKeywords,
   scoreAttemptPure,
   scoreQuestionPure,
+  submitTestAttempt,
   validateCreateMockInput,
   validateSubmissionInput,
   type AnswerKeyRecord,
 } from "../src/services/mockService";
+import {
+  safeSlug,
+  signStreamQuery,
+  verifyStreamQuery,
+} from "../src/services/revisionService";
 import type { Question } from "../src/lib/types";
 
 const sampleQuestions: Question[] = [
@@ -246,4 +252,34 @@ test("validateSubmissionInput validates test UUID and answers map", () => {
     answers: { q1: "1", q2: "Chlorophyll" },
   });
   assert.equal(valid.ok, true);
+});
+
+test("submitTestAttempt rejects empty answers map to prevent answer key dumping", async () => {
+  await assert.rejects(
+    () => submitTestAttempt("local-student", "11111111-1111-4111-8111-111111111101", {}),
+    /answer at least one question/i
+  );
+});
+
+test("safeSlug and signed stream query protect revision PDF paths and iframe streaming", () => {
+  assert.equal(safeSlug("quadratic-equations"), "quadratic-equations");
+  assert.equal(safeSlug("../10/maths/secret"), "");
+  assert.equal(safeSlug("10/maths/2024"), "");
+
+  const now = 1_700_000_000_000;
+  const signed = signStreamQuery(
+    {
+      id: "rev-1",
+      chapter: "quadratic-equations",
+      class: 10,
+      subject: "maths",
+      path: "10/maths/quadratic-equations.pdf",
+    },
+    now
+  );
+  const params = new URLSearchParams(signed.queryString);
+  assert.equal(verifyStreamQuery(params, now + 1000), true);
+  // Tampered path or expired token must fail verification
+  params.set("path", "10/maths/other.pdf");
+  assert.equal(verifyStreamQuery(params, now + 1000), false);
 });

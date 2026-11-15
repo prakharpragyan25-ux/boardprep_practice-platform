@@ -16,7 +16,9 @@ function readStoredClass(): 10 | 12 {
 }
 
 /** The class (10 or 12) the student is studying for. Remembered in this browser and synced across all components. */
-export function useClassLevel(): [10 | 12, (value: 10 | 12) => void] {
+export function useClassLevel(
+  options: { syncProfile?: boolean } = {}
+): [10 | 12, (value: 10 | 12) => void] {
   const [classLevel, setClassLevel] = useState<10 | 12>(10);
 
   useEffect(() => {
@@ -54,8 +56,10 @@ export function useClassLevel(): [10 | 12, (value: 10 | 12) => void] {
     } catch {
       /* not remembered */
     }
-    void saveClassLevel(next); // also saved to the profile when Supabase is connected
-  }, []);
+    if (options.syncProfile !== false) {
+      void saveClassLevel(next); // also saved to the profile when Supabase is connected
+    }
+  }, [options.syncProfile]);
 
   return [classLevel, update];
 }

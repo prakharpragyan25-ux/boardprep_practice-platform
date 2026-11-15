@@ -9,7 +9,16 @@ import StatOrb from "@/components/StatOrb";
 import SplitText from "@/components/reactbits/SplitText/SplitText";
 import TextType from "@/components/reactbits/TextType/TextType";
 import { useDashboardIntro } from "@/components/useDashboardIntro";
-import { CLASSES, ClassChoiceProvider, SUBJECT, inSel, scopeText, useStored } from "@/components/teacher/teacher";
+import {
+  CLASSES,
+  ClassChoiceProvider,
+  SUBJECT,
+  TEACHER_SUBJECTS,
+  TeacherSubjectProvider,
+  inSel,
+  scopeText,
+  useStored,
+} from "@/components/teacher/teacher";
 
 /* Shared frame for every teacher page (/teacher routes),
    with cheerful student-dashboard header, StatOrbs, and centered/scrollable class chips across mobile, tablet, and PC. */
@@ -17,6 +26,10 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   const session = useSession();
   const pathname = usePathname() ?? "";
   const [sel, setSel] = useStored<string>("boardprep.teacher.class", "all");
+  const [previewSubject, setPreviewSubject] = useStored<string>(
+    "boardprep.admin.teacher.subject",
+    SUBJECT
+  );
   const rootRef = useRef<HTMLDivElement>(null);
   useDashboardIntro(rootRef);
 
@@ -39,7 +52,8 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
     );
   }
 
-  const teacherSubject = session.subject || SUBJECT;
+  const isAdminPreview = session.role === "admin" || Boolean(session.admin);
+  const teacherSubject = isAdminPreview ? previewSubject : session.subject || SUBJECT;
   const chosen = CLASSES.filter((c) => inSel(sel, c.id));
   const totalStudents = chosen.reduce((n, c) => n + c.students, 0);
   const totalActive = chosen.reduce((n, c) => n + c.active, 0);
@@ -48,8 +62,9 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   const allCount = CLASSES.reduce((n, c) => n + c.students, 0);
 
   return (
-    <ClassChoiceProvider value={{ sel, setSel }}>
-      <div className="stack sd tch" ref={rootRef}>
+    <TeacherSubjectProvider value={teacherSubject}>
+      <ClassChoiceProvider value={{ sel, setSel }}>
+        <div className="stack sd tch" ref={rootRef}>
         <div className="tch-banner-note" role="status">
           <div className="tch-banner-left">
             <span className="tch-banner-dot" aria-hidden="true" />
@@ -61,6 +76,26 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
             Switch to Student View →
           </Link>
         </div>
+        {isAdminPreview && home && (
+          <label
+            className="tch-preview-subject"
+            style={{ display: "flex", alignItems: "center", gap: "0.55rem", fontWeight: 700 }}
+          >
+            Preview subject
+            <select
+              className="tch-input"
+              aria-label="Choose preview teacher subject"
+              value={previewSubject}
+              onChange={(event) => setPreviewSubject(event.target.value)}
+            >
+              {TEACHER_SUBJECTS.map((subject) => (
+                <option key={subject} value={subject}>
+                  {subject}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         {!home && (
           <div className="tch-back-wrap">
@@ -134,7 +169,8 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
         )}
 
         {children}
-      </div>
-    </ClassChoiceProvider>
+        </div>
+      </ClassChoiceProvider>
+    </TeacherSubjectProvider>
   );
 }

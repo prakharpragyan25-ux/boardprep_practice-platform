@@ -2,11 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import Icon from "@/components/Icon";
 import CardDoodle from "@/components/CardDoodle";
 import { useSession } from "@/components/session";
-import { useClassChoice } from "@/components/teacher/teacher";
+import { useClassChoice, useTeacherSubject } from "@/components/teacher/teacher";
 import { subjects as allSubjects } from "@/data/contentMeta";
 import {
   deleteRevisionSheet,
@@ -19,7 +18,7 @@ import {
 export default function RevisionUploadPage() {
   const session = useSession();
   const { sel } = useClassChoice();
-  const pathname = usePathname() ?? "";
+  const teacherSubject = useTeacherSubject();
   const basePrefix = "/teacher";
 
   // Class level: strictly Class 10 or Class 12 (no section option — given to all students of the class)
@@ -33,14 +32,14 @@ export default function RevisionUploadPage() {
   );
 
   const defaultSubjectForClass = useMemo(() => {
-    const teacherSubj = (session.subject || "").toLowerCase();
+    const teacherSubj = teacherSubject.toLowerCase();
     const matched = classSubjects.find(
       (s) =>
         s.name.toLowerCase().includes(teacherSubj) ||
         teacherSubj.includes(s.name.toLowerCase())
     );
     return matched ?? classSubjects[0];
-  }, [classSubjects, session.subject]);
+  }, [classSubjects, teacherSubject]);
 
   // Revision Sheet PDF Upload State
   const [revTitle, setRevTitle] = useState("");
@@ -63,8 +62,6 @@ export default function RevisionUploadPage() {
   const [deleteCandidate, setDeleteCandidate] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const [video, setVideo] = useState<File | null>(null);
 
   // Sync Revision Sheet Subject & Chapter when classLevel changes
   useEffect(() => {
@@ -383,35 +380,6 @@ export default function RevisionUploadPage() {
             </ul>
           </div>
         )}
-      </section>
-
-      {/* Revision Sheet Video Upload (Preserved) */}
-      <section className="card tinted a-sand has-doodle tch-block">
-        <CardDoodle name="book" />
-        <div className="tch-block-head">
-          <span className="offer-ico">
-            <Icon name="revision" size={22} />
-          </span>
-          <div>
-            <h2>Revision Sheet Video</h2>
-            <p className="muted tch-lead">
-              Attach a short revision video for Class {classLevel} students.
-            </p>
-          </div>
-        </div>
-        <div className="tch-upload-box">
-          <label className="tch-label" htmlFor="up-video">
-            Revision sheet video
-          </label>
-          <input
-            id="up-video"
-            className="tch-file"
-            type="file"
-            accept="video/*"
-            onChange={(e) => setVideo(e.target.files?.[0] ?? null)}
-          />
-          {video && <small className="tch-tag ok">Chosen: {video.name}</small>}
-        </div>
       </section>
 
       {/* Confirmation Warning Modal */}

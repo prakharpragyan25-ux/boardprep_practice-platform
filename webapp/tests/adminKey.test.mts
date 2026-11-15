@@ -64,4 +64,11 @@ process.env.ADMIN_ACCESS_KEY = "short";
 t("short key switches the feature off", () => { assert.equal(A.adminKeyConfigured(), false); assert.equal(A.checkAdminKey("short"), false); assert.equal(A.verifyAdminToken(token), false); });
 delete process.env.ADMIN_ACCESS_KEY;
 t("no key switches the feature off", () => assert.equal(A.checkAdminKey("anything-long-enough-here"), false));
+t("demo admin cookie signed with per-process fallback secret verifies when dev shortcut is allowed", () => {
+  process.env.BOARDPREP_DEMO_LOGIN = "1";
+  const demo = A.signAdminToken();
+  assert.equal(A.verifyAdminToken(demo.token), true);
+  assert.equal(A.hasAdminSession(`${A.ADMIN_COOKIE}=${encodeURIComponent(demo.token)}`), true);
+  assert.equal(A.hasAdminSession(""), false);
+});
 console.log(`\n${n} checks passed`);

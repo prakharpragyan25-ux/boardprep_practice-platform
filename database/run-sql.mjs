@@ -49,9 +49,12 @@ function stripSslMode(urlStr) {
 function makeClient(connectionString, timeoutMs = 6000) {
   const cleanUrl = stripSslMode(connectionString);
   const isLocal = /@(localhost|127\.0\.0\.1)[:/]/.test(cleanUrl);
+  const isSupabasePooler = /\.pooler\.supabase\.com[:/]/i.test(cleanUrl);
+  const allowSelfSigned =
+    process.env.DB_SSL_ALLOW_SELF_SIGNED === '1' || isSupabasePooler;
   return new pg.Client({
     connectionString: cleanUrl,
-    ssl: isLocal ? false : { rejectUnauthorized: false },
+    ssl: isLocal ? false : { rejectUnauthorized: !allowSelfSigned },
     connectionTimeoutMillis: timeoutMs,
   });
 }
@@ -98,6 +101,7 @@ async function connectWithPoolerFallback(rawUrl, label) {
     return primary;
   } catch (err) {
     await primary.end().catch(() => {});
+    const errorMessage = String(err?.message || '');
     const isDnsOrNetError =
       err &&
       (err.code === 'ENOTFOUND' ||
@@ -105,7 +109,8 @@ async function connectWithPoolerFallback(rawUrl, label) {
         err.code === 'ENETUNREACH' ||
         err.code === 'EHOSTUNREACH' ||
         err.code === 'ETIMEDOUT' ||
-        String(err.message).includes('ENOTFOUND'));
+        errorMessage.includes('ENOTFOUND') ||
+        /timeout expired|connection timed out|connect timeout/i.test(errorMessage));
 
     if (!isDnsOrNetError || !parsed) {
       throw err;
@@ -197,26 +202,55 @@ export async function runSqlFiles({ label, folder, files }) {
           SELECT 1 FROM information_schema.tables
           WHERE table_schema = 'public' AND table_name = 'profiles'
         ) THEN
+          ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_suspended BOOLEAN NOT NULL DEFAULT FALSE;
+
           CREATE OR REPLACE FUNCTION public.is_admin()
-          RETURNS BOOLEAN AS $fn$
+          RETURNS BOOLEAN
+          LANGUAGE plpgsql
+          SECURITY DEFINER
+          SET search_path = public, pg_temp
+          AS $fn$
           BEGIN
-            RETURN EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin');
+            RETURN EXISTS (
+              SELECT 1 FROM public.profiles
+              WHERE id = auth.uid()
+                AND role = 'admin'
+                AND COALESCE(is_suspended, false) = false
+            );
           END;
-          $fn$ LANGUAGE plpgsql SECURITY DEFINER;
+          $fn$;
 
           CREATE OR REPLACE FUNCTION public.is_teacher()
-          RETURNS BOOLEAN AS $fn$
+          RETURNS BOOLEAN
+          LANGUAGE plpgsql
+          SECURITY DEFINER
+          SET search_path = public, pg_temp
+          AS $fn$
           BEGIN
-            RETURN EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'teacher');
+            RETURN EXISTS (
+              SELECT 1 FROM public.profiles
+              WHERE id = auth.uid()
+                AND role = 'teacher'
+                AND COALESCE(is_suspended, false) = false
+            );
           END;
-          $fn$ LANGUAGE plpgsql SECURITY DEFINER;
+          $fn$;
 
           CREATE OR REPLACE FUNCTION public.is_teacher_or_admin()
-          RETURNS BOOLEAN AS $fn$
+          RETURNS BOOLEAN
+          LANGUAGE plpgsql
+          SECURITY DEFINER
+          SET search_path = public, pg_temp
+          AS $fn$
           BEGIN
-            RETURN EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role IN ('teacher', 'admin'));
+            RETURN EXISTS (
+              SELECT 1 FROM public.profiles
+              WHERE id = auth.uid()
+                AND role IN ('teacher', 'admin')
+                AND COALESCE(is_suspended, false) = false
+            );
           END;
-          $fn$ LANGUAGE plpgsql SECURITY DEFINER;
+          $fn$;
         END IF;
       END
       $do$;

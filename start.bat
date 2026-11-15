@@ -13,7 +13,12 @@ if errorlevel 1 (
     exit /b 1
 )
 
-for /f %%v in ('node -p "process.versions.node.split('.')[0]"') do set NODEMAJOR=%%v
+for /f "tokens=1 delims=." %%v in ('node -p process.versions.node') do set "NODEMAJOR=%%v"
+if not defined NODEMAJOR (
+    echo Could not determine the installed Node.js version.
+    pause
+    exit /b 1
+)
 if %NODEMAJOR% LSS 20 (
     echo Node.js 20 or newer is needed. You have version %NODEMAJOR%.
     echo Install the LTS version from https://nodejs.org and run this file again.
@@ -43,11 +48,10 @@ if not exist "%ROOT%.env" (
 )
 
 rem ---- 4. Build step - skipped if run as: start.bat dev
-rem Local demo shortcut (009). Server-only, checked at run time. Not baked into the build.
-set BOARDPREP_DEMO_LOGIN=1
-echo [BoardPrep] Demo login (009) is ENABLED for this run. Do not expose this server to the internet.
-
 if /i "%~1"=="dev" (
+    rem Local demo shortcut 009. Server-only, checked at run time. Not baked into the build.
+    set BOARDPREP_DEMO_LOGIN=1
+    echo [BoardPrep] Demo login ^(009^) is ENABLED for this dev run. Do not expose this server to the internet.
     echo Starting in DEV mode...
     goto findport
 )

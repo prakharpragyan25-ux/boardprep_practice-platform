@@ -140,11 +140,7 @@ export default function SheetShelf({
       .catch(() => {
         if (!cancelled) {
           setPdfSignedUrl(
-            `/api/revision/pdf?chapter=${encodeURIComponent(
-              currentSheet.chapterSlug
-            )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
-              currentSheet.subjectSlug
-            )}`
+            `/revision/cheat-sheets/${currentSheet.classLevel}/${currentSheet.subjectSlug}/${currentSheet.chapterSlug}.pdf`
           );
         }
       })
@@ -174,11 +170,7 @@ export default function SheetShelf({
     e.preventDefault();
     setOpeningPdf(true);
 
-    const redirectFallback = `/api/revision/pdf?chapter=${encodeURIComponent(
-      currentSheet.chapterSlug
-    )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
-      currentSheet.subjectSlug
-    )}${currentSheet.isCustom ? `&id=${encodeURIComponent(currentSheet.id)}` : ""}`;
+    const staticFallback = `/revision/cheat-sheets/${currentSheet.classLevel}/${currentSheet.subjectSlug}/${currentSheet.chapterSlug}.pdf`;
 
     try {
       const url =
@@ -191,9 +183,10 @@ export default function SheetShelf({
           storagePath: currentSheet.storagePath,
           pdfUrl: currentSheet.pdfUrl,
         }));
+      setPdfSignedUrl(url);
       window.open(url, "_blank", "noopener,noreferrer");
     } catch {
-      window.open(redirectFallback, "_blank", "noopener,noreferrer");
+      window.open(staticFallback, "_blank", "noopener,noreferrer");
     } finally {
       setOpeningPdf(false);
     }
@@ -364,11 +357,7 @@ export default function SheetShelf({
               <a
                 href={
                   pdfSignedUrl ||
-                  `/api/revision/pdf?chapter=${encodeURIComponent(
-                    currentSheet.chapterSlug
-                  )}&class=${currentSheet.classLevel}&subject=${encodeURIComponent(
-                    currentSheet.subjectSlug
-                  )}${currentSheet.isCustom ? `&id=${encodeURIComponent(currentSheet.id)}` : ""}`
+                  `/revision/cheat-sheets/${currentSheet.classLevel}/${currentSheet.subjectSlug}/${currentSheet.chapterSlug}.pdf`
                 }
                 onClick={handleOpenPdf}
                 target="_blank"

@@ -38,11 +38,8 @@ const clientIp = (req: Request) => {
 
 /** Is there a valid admin-key session? Used to keep the signed-in screen honest. */
 export async function GET(req: Request) {
-  // Without ADMIN_ACCESS_KEY a demo cookie cannot be verified, but demo API calls still
-  // work through the literal token, so report the demo session to keep the UI consistent.
-  const demoWithoutKey = isDevShortcutAllowed() && !adminKeyConfigured();
   return NextResponse.json(
-    { admin: hasAdminSession(req.headers.get("cookie")) || demoWithoutKey },
+    { admin: hasAdminSession(req.headers.get("cookie")) },
     { headers: noStore }
   );
 }

@@ -26,14 +26,26 @@ DECLARE
     v_items_results JSONB := '[]'::jsonb;
     v_question_result JSONB;
 BEGIN
-    -- 1. Identify the authenticated student
+    -- 1. Identify the authenticated student and verify account is not suspended
     v_student_id := auth.uid();
     IF v_student_id IS NULL THEN
         RAISE EXCEPTION 'Unauthorized: You must be logged in to submit a test.';
     END IF;
 
-    -- 2. Verify test exists
-    IF NOT EXISTS (SELECT 1 FROM public.tests WHERE id = p_test_id) THEN
+    IF NOT EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = v_student_id
+          AND COALESCE(is_suspended, false) = false
+    ) THEN
+        RAISE EXCEPTION 'Forbidden: Your account is suspended or inactive.';
+    END IF;
+
+    -- 2. Verify published test exists
+    IF NOT EXISTS (
+        SELECT 1 FROM public.tests
+        WHERE id = p_test_id
+          AND is_published = true
+    ) THEN
         RAISE EXCEPTION 'Test not found.';
     END IF;
 
@@ -46,7 +58,7 @@ BEGIN
         ORDER BY tq.question_order ASC
     ) LOOP
         v_total_possible := v_total_possible + v_q.marks;
-        v_student_ans := TRIM(p_answers->>v_q.id::text);
+        v_student_ans := TRIM(COALESCE(p_answers, '{}'::jsonb)->>v_q.id::text);
         
         -- Fetch confidential answer key
         SELECT * INTO v_ans FROM public.question_answers WHERE question_id = v_q.id;
@@ -113,6 +125,7 @@ BEGIN
         -- Record per-question item feedback
         v_question_result := jsonb_build_object(
             'question_id', v_q.id,
+            'chapter_id', v_q.chapter_id,
             'answered', (v_student_ans IS NOT NULL AND v_student_ans <> ''),
             'is_correct', v_is_correct,
             'earned_marks', v_earned_marks,
@@ -122,6 +135,30 @@ BEGIN
         );
         v_items_results := v_items_results || v_question_result;
     END LOOP;
+
+    -- 3b. Compute per-chapter topic breakdowns (v_topic_results)
+    SELECT COALESCE(
+        jsonb_agg(
+            jsonb_build_object(
+                'chapterId', sub.chapter_id,
+                'name', COALESCE(c.name, sub.chapter_id),
+                'earned', sub.earned,
+                'total', sub.total,
+                'percentage', CASE WHEN sub.total > 0 THEN ROUND((sub.earned / sub.total) * 100)::integer ELSE 0 END
+            )
+        ),
+        '[]'::jsonb
+    )
+    INTO v_topic_results
+    FROM (
+        SELECT
+            COALESCE(item->>'chapter_id', 'general') AS chapter_id,
+            ROUND(SUM((item->>'earned_marks')::numeric), 2) AS earned,
+            ROUND(SUM((item->>'total_marks')::numeric), 2) AS total
+        FROM jsonb_array_elements(v_items_results) AS item
+        GROUP BY COALESCE(item->>'chapter_id', 'general')
+    ) sub
+    LEFT JOIN public.chapters c ON c.id = sub.chapter_id;
 
     -- 4. Insert final attempt into test_attempts
     INSERT INTO public.test_attempts (
@@ -146,6 +183,24 @@ BEGIN
         v_topic_results
     ) RETURNING id INTO v_attempt_id;
 
+    -- 4b. Persist each question's result into public.attempt_answers
+    IF jsonb_array_length(v_items_results) > 0 THEN
+        INSERT INTO public.attempt_answers (
+            attempt_id,
+            question_id,
+            student_answer,
+            is_correct,
+            earned_marks
+        )
+        SELECT
+            v_attempt_id,
+            (item->>'question_id')::uuid,
+            NULLIF(item->>'given_answer', ''),
+            COALESCE((item->>'is_correct')::boolean, false),
+            COALESCE((item->>'earned_marks')::numeric, 0)
+        FROM jsonb_array_elements(v_items_results) AS item;
+    END IF;
+
     -- 5. Clear in-progress state now that test is submitted
     DELETE FROM public.test_progress 
     WHERE student_id = v_student_id AND test_id = p_test_id;
@@ -159,6 +214,7 @@ BEGIN
         'correct_count', v_correct_count,
         'incorrect_count', v_incorrect_count,
         'unanswered_count', v_unanswered_count,
+        'topics', v_topic_results,
         'items', v_items_results
     );
 END;

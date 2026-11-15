@@ -60,9 +60,7 @@ export const toNextResponse = (r: BackendResponse, req?: Request) => {
   const isSharedPublicRoute =
     isRead &&
     !isTeacherOrAllQuery &&
-    SHARED_PUBLIC_READ_PREFIXES.some(
-      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-    );
+    SHARED_PUBLIC_READ_PREFIXES.some((prefix) => pathname === prefix);
 
   const defaultCacheControl =
     isSuccess && isRead

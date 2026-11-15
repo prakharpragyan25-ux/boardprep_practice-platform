@@ -11,8 +11,10 @@ import {
 import {
   STUDENT_STUDY_ONLY_REPLY,
   adminStarterQuestions,
+  answerQuestion,
   buildTutorSystemPrompt,
   rateLimitWaitSeconds,
+  resetRateLimitsForTest,
   resolveFallbackAnswer,
   validateQuestion,
   RATE_LIMIT_MAX,
@@ -197,6 +199,23 @@ test("rate limit: 15 questions per 10 minutes", () => {
   // 20 recent: the 6th-newest... must wait for enough to expire to get under the limit
   const many = at(Array.from({ length: 20 }, (_, i) => 10 + i * 20));
   assert.ok(rateLimitWaitSeconds(many, now) > 0);
+});
+
+test("concurrent answerQuestion calls cannot bypass 15-queries-per-10-min rate limit", async () => {
+  resetRateLimitsForTest();
+  const calls = Array.from({ length: 20 }, () =>
+    answerQuestion("concurrent-student", {
+      question: "What is photosynthesis?",
+      classLevel: 10,
+      command: null,
+      role: "student",
+    })
+  );
+  const settled = await Promise.allSettled(calls);
+  const fulfilled = settled.filter((s) => s.status === "fulfilled");
+  const rejected = settled.filter((s) => s.status === "rejected");
+  assert.equal(fulfilled.length, RATE_LIMIT_MAX);
+  assert.equal(rejected.length, 5);
 });
 
 test("question validation", () => {

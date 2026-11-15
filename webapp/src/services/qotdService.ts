@@ -80,11 +80,6 @@ async function resolveTeacherId(candidate: string | null | undefined): Promise<s
 }
 
 /**
- * List active questions from Supabase for students for a specific date and class.
- * Hides correct_answer and explanation for student security until submission.
- * Cached on the server (3 min fresh + 5 min SWR) to offload the database.
- */
-/**
  * Loads the entire QOTD table into Server RAM once (3 min fresh + 10 min SWR)
  * so all date, class, subject, and teacher filtering is computed by the Server CPU.
  */
@@ -259,7 +254,7 @@ export async function evaluateQotdAnswer(
   studentAnswer: string
 ): Promise<QotdEvaluationResult> {
   const question = await getQotdById(qotdId);
-  if (!question) {
+  if (!question || !question.is_active || question.scheduled_date > getTodayDateString()) {
     throw new HttpError(404, "Question not found in database.");
   }
 
