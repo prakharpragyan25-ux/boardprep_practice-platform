@@ -167,7 +167,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
         {!isDoubtsPage && (
           <div className="tch-back-wrap">
-            <Link href="/admin" className="tch-back">
+            <Link href="/admin" className="tch-back adm-back-dashboard">
               <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}>
                 <Icon name="chevron" size={16} />
               </span>
