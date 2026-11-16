@@ -5,7 +5,7 @@ A board exam practice app for Class 10 and Class 12 students. Students practise 
 ## Run it (one double-click)
 
 1. Install **Node.js 20 or newer** from https://nodejs.org (the LTS version). On a Mac you can also run `brew install node`.
-2. Start it:
+2. Start it: 
    - **Windows:** double-click **`start.bat`**.
    - **macOS:** double-click **`start.command`**, or run `bash start.sh` in Terminal.
    - **Linux:** run `bash start.sh`.
