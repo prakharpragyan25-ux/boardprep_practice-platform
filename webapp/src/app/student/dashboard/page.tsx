@@ -205,14 +205,14 @@ export default function StudyPage() {
         </div>
         {isAdminPreview && (
           <div
+            className="sd-preview-controls"
             role="group"
             aria-label="Student preview settings"
-            style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.55rem" }}
           >
-            <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.8rem", fontWeight: 700 }}>
+            <label className="sd-preview-label">
               Preview class
               <select
-                className="tch-input"
+                className="sd-preview-select"
                 aria-label="Choose student preview class"
                 value={classLevel}
                 onChange={(event) => setClassLevel(event.target.value === "12" ? 12 : 10)}
@@ -221,10 +221,10 @@ export default function StudyPage() {
                 <option value={12}>Class 12</option>
               </select>
             </label>
-            <label style={{ display: "grid", gap: "0.2rem", fontSize: "0.8rem", fontWeight: 700 }}>
+            <label className="sd-preview-label">
               Preview section
               <select
-                className="tch-input"
+                className="sd-preview-select"
                 aria-label="Choose student preview section"
                 value={previewSection}
                 onChange={(event) => {

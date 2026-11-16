@@ -10,6 +10,27 @@
 .sd .stat { gap: 0.5rem; padding: 0.4rem 0.95rem; min-height: 40px; }
 .sd .stat b { font-size: 1rem; font-variant-numeric: tabular-nums; }
 
+/* Admin preview controls must not depend on the teacher-only stylesheet. */
+.sd-preview-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
+.sd-preview-label { display: grid; gap: 0.2rem; font-size: 0.8rem; font-weight: 700; }
+.sd-preview-select {
+  width: 100%;
+  font: inherit;
+  font-size: 0.96rem;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--cream) 32%, transparent);
+  border-radius: 12px;
+  padding: 0.65rem 0.85rem;
+  box-sizing: border-box;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.sd-preview-select:focus-visible {
+  outline: none;
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--yellow) 28%, transparent);
+}
+
 /* skeletons: the global colour equals the card colour, so tint them inside cards */
 .sd .skeleton { background: color-mix(in srgb, var(--cream) 14%, var(--surface)); }
 .sd-skel-block { height: 90px; border-radius: 8px; }
