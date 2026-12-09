@@ -14,5 +14,8 @@
     "typecheck": "npm --prefix webapp run typecheck",
     "test": "npm --prefix webapp run test",
     "migrate": "npm --prefix database run migrate"
+  },
+  "devDependencies": {
+    "supabase": "^3.5.0"
   }
 }
