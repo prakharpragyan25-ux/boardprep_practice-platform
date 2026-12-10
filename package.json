@@ -13,7 +13,11 @@
     "start": "npm --prefix webapp run start",
     "typecheck": "npm --prefix webapp run typecheck",
     "test": "npm --prefix webapp run test",
-    "migrate": "npm --prefix database run migrate"
+    "migrate": "npm --prefix database run migrate",
+    "migrate:local": "npm --prefix database run migrate:local --"
+  },
+  "dependencies": {
+    "nextjs": "^0.0.3"
   },
   "devDependencies": {
     "supabase": "^3.5.0"
