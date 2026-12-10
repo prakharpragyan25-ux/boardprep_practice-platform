@@ -71,7 +71,7 @@
       "enabled": true,
       // Specifies an ordered list of schema files, directories, or glob patterns that describe your database.
       // Supports paths relative to supabase directory: "./schemas/*.sql", "./database".
-      "schema_paths": []
+      "schema_paths": ["annotations.sql", "schema.sql", "functions", "triggers"],
     },
 
     "seed": {
@@ -79,7 +79,7 @@
       "enabled": true,
       // Specifies an ordered list of seed files to load during db reset.
       // Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-      "sql_paths": ["./seed.sql"]
+      "sql_paths": ["./mock_tests.sql", "./mock_questions.sql", "./mock_answers.sql"]
     },
 
     "network_restrictions": {
@@ -228,7 +228,7 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      "email_sent": 30,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -258,7 +258,7 @@
       // addresses. If disabled, only the new email is required to confirm.
       "double_confirm_changes": true,
       // If enabled, users need to confirm their email address before signing in.
-      "enable_confirmations": false,
+      "enable_confirmations": true,
       // If enabled, users will need to reauthenticate or have logged in recently to change their password.
       "secure_password_change": false,
       // If enabled, users will need to provide their current password to change their password, unless
@@ -272,15 +272,15 @@
       "otp_expiry": 3600,
 
       // Use a production-ready SMTP server
-      // "smtp": {
-      //   "enabled": true,
-      //   "host": "smtp.sendgrid.net",
-      //   "port": 587,
-      //   "user": "apikey",
-      //   "pass": "env(SENDGRID_API_KEY)",
-      //   "admin_email": "admin@email.com",
-      //   "sender_name": "Admin"
-      // },
+      "smtp": {
+        "enabled": true,
+        "host": "smtp.gmail.com", // e.g., smtp.resend.com, smtp.gmail.com, smtp.sendgrid.net
+        "port": 587,
+        "user": "vaidikproboy@gmail.com",
+        "pass": "wwjjyoplymujhzbk",
+        "admin_email": "vaidikproboy@gmail.com",
+        "sender_name": "BoardPrep"
+      },
 
       // Uncomment to customize email template
       // "template": {

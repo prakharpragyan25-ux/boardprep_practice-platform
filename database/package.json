@@ -4,6 +4,8 @@
   "description": "Runs the SQL files in migrations/, policies/ and seeds/ against DATABASE_URL.",
   "scripts": {
     "migrate": "node migrate.mjs",
+    "migrate:local": "node migrate-local.mjs",
+    "migrate:hosted": "node migrate-to-hosted.mjs",
     "policies": "node policies.mjs",
     "seed": "node seed.mjs"
   },
