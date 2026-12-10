@@ -323,7 +323,7 @@
 }
 
 .tch-chip:focus-visible {
-  outline: 3px solid var(--cream);
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -989,7 +989,7 @@
 }
 
 .tch-row:focus-visible {
-  outline: 3px solid var(--cream);
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
