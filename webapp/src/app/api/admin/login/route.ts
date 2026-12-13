@@ -50,9 +50,13 @@ export async function POST(req: Request) {
   if (!adminAttemptAllowed(ip)) {
     return NextResponse.json({ error: "Too many wrong tries. Wait 15 minutes." }, { status: 429, headers: noStore });
   }
-  const body = (await req.json().catch(() => ({}))) as { key?: unknown; demo?: unknown };
+  const body = (await req.json().catch(() => ({}))) as {
+    key?: unknown;
+    demo?: unknown;
+    demoRole?: unknown;
+  };
 
-  // The 009 demo login is decided at run time by the server, never by a value baked
+  // The 009 / 003 demo admin login is decided at run time by the server, never by a value baked
   // into the build. A deployment without BOARDPREP_DEMO_LOGIN gets a clean refusal.
   if (body.demo === true) {
     if (!isDevShortcutAllowed()) {
@@ -71,6 +75,21 @@ export async function POST(req: Request) {
       maxAge: maxAgeSeconds,
     });
     return res;
+  }
+
+  // The 001 / 002 demo student and teacher logins work the same way: the server is the one
+  // that decides, at run time, whether this shortcut exists at all. No cookie is set here —
+  // the browser just gets a yes/no, and (if yes) signs itself into a local, fake test account
+  // that sends a fixed "student" / "teacher" bearer token the backend already treats as a dev
+  // shortcut. A deployment without BOARDPREP_DEMO_LOGIN rejects both codes outright.
+  if (body.demoRole === "student" || body.demoRole === "teacher") {
+    if (!isDevShortcutAllowed()) {
+      return NextResponse.json(
+        { error: "Demo sign-in is disabled on this server." },
+        { status: 403, headers: noStore }
+      );
+    }
+    return NextResponse.json({ ok: true, demoRole: body.demoRole }, { headers: noStore });
   }
 
   if (!adminKeyConfigured()) {

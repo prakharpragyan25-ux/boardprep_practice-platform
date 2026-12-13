@@ -149,3 +149,43 @@
 }
 .auth-head { padding-bottom: 2.2rem; min-height: 170px; }
 .auth-body { margin-top: 0; padding-top: 1.5rem; border-radius: 0; }
+
+/* the sign-in card is dark in every theme, so its fields keep light text even when the light theme sets dark input text */
+:root[data-theme="light"] .auth-body .input { color: var(--cream); border-color: color-mix(in srgb, var(--cream) 22%, transparent); }
+:root[data-theme="light"] .auth-body .input:hover { border-color: color-mix(in srgb, var(--cream) 45%, transparent); }
+
+/* ---------- mocha look: brown ground with a faint sketch, a mocha panel, cream fields, chocolate button ---------- */
+.auth-page {
+  background: #4a2a0d url("/sketch-brown.webp") center / cover no-repeat fixed;
+  --a-panel: #98604a; --a-choc: #3f2205; --a-cream: #fff4e6;
+}
+.auth-card {
+  background: var(--a-panel);
+  border: 0;
+  color: var(--a-cream);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-radius: 28px;
+  box-shadow: 0 10px 0 -2px #2d1805, 0 30px 60px -20px rgba(0, 0, 0, .55);
+}
+.auth-head { background: transparent; min-height: 0; padding: 2rem 1.5rem 0.4rem; }
+.auth-head::after { display: none; }
+.auth-head .auth-brand, .auth-title { color: var(--a-cream); }
+.auth-title { font-size: 2.1rem; }
+.auth-body { background: transparent; padding: 1rem 1.75rem 1.9rem; }
+.auth-body p, .auth-body a, .auth-body .field > span, .auth-link { color: var(--a-cream); }
+.auth-body .input,
+:root[data-theme="light"] .auth-body .input {
+  background: #fffaf4; color: var(--a-choc); border: 2px solid transparent; box-shadow: none; border-radius: 14px;
+}
+.auth-body .input:hover,
+:root[data-theme="light"] .auth-body .input:hover { border-color: #e4c9b6; }
+.auth-body .input::placeholder { color: #7b5a45; }
+.auth-body .input:focus-visible { outline: 3px solid var(--a-choc); outline-offset: 2px; }
+.auth-body .input:-webkit-autofill, .auth-body .input:-webkit-autofill:hover, .auth-body .input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--a-choc); box-shadow: 0 0 0 40px #fffaf4 inset;
+}
+.auth-body .error { color: #ffe0b8; }
+.auth-btn { background: var(--a-choc); color: var(--a-cream); border-radius: 14px; }
+.auth-btn:hover { background: #2c1702; }
+.auth-btn:focus-visible { outline: 3px solid var(--a-cream); }
+.auth-note { background: rgba(63, 34, 5, .45); color: var(--a-cream); border-color: transparent; }

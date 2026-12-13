@@ -89,6 +89,14 @@ export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUs
         role: "teacher",
       };
     }
+
+    // Dev & local student bypass
+    if (jwt === "student") {
+      return {
+        userId: "student",
+        role: "student",
+      };
+    }
   }
 
   const cacheKey = `auth:token:${hashCacheToken(jwt)}`;

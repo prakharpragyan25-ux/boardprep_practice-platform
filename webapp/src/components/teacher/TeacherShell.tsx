@@ -5,18 +5,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/components/session";
 import Icon from "@/components/Icon";
-import StatOrb from "@/components/StatOrb";
 import SplitText from "@/components/reactbits/SplitText/SplitText";
 import TextType from "@/components/reactbits/TextType/TextType";
 import { useDashboardIntro } from "@/components/useDashboardIntro";
 import {
-  CLASSES,
   ClassChoiceProvider,
+  OverviewProvider,
+  useOverviewLoader,
   SUBJECT,
   TEACHER_SUBJECTS,
   TeacherSubjectProvider,
-  inSel,
-  scopeText,
   useStored,
 } from "@/components/teacher/teacher";
 
@@ -30,6 +28,8 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
     "boardprep.admin.teacher.subject",
     SUBJECT
   );
+  const overview = useOverviewLoader();
+  const classes = overview.data?.classes ?? [];
   const rootRef = useRef<HTMLDivElement>(null);
   useDashboardIntro(rootRef);
 
@@ -54,28 +54,13 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
 
   const isAdminPreview = session.role === "admin" || Boolean(session.admin);
   const teacherSubject = isAdminPreview ? previewSubject : session.subject || SUBJECT;
-  const chosen = CLASSES.filter((c) => inSel(sel, c.id));
-  const totalStudents = chosen.reduce((n, c) => n + c.students, 0);
-  const totalActive = chosen.reduce((n, c) => n + c.active, 0);
-  const activePct = Math.round((totalActive / Math.max(totalStudents, 1)) * 100);
-  const avgScore = Math.round(chosen.reduce((n, c) => n + c.avg * c.students, 0) / Math.max(totalStudents, 1));
-  const allCount = CLASSES.reduce((n, c) => n + c.students, 0);
+  const allCount = classes.reduce((n, c) => n + c.students, 0);
 
   return (
     <TeacherSubjectProvider value={teacherSubject}>
+      <OverviewProvider value={overview}>
       <ClassChoiceProvider value={{ sel, setSel }}>
         <div className="stack sd tch" ref={rootRef}>
-        <div className="tch-banner-note" role="status">
-          <div className="tch-banner-left">
-            <span className="tch-banner-dot" aria-hidden="true" />
-            <span>
-              <strong>Teacher Dashboard</strong> · Session for {session.displayName}
-            </span>
-          </div>
-          <Link href="/student/dashboard" className="tch-switch-btn">
-            Switch to Student View →
-          </Link>
-        </div>
         {isAdminPreview && home && (
           <label
             className="tch-preview-subject"
@@ -122,7 +107,7 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
             <TextType
               as="p"
               className="muted sd-sub tch-subline"
-              text={`${teacherSubject} teacher · ${CLASSES.length} classes · Guiding ${allCount} students with cheerful daily practice.`}
+              text={`${teacherSubject} · ${classes.length} ${classes.length === 1 ? "class" : "classes"} · ${allCount} ${allCount === 1 ? "student" : "students"}`}
               typingSpeed={20}
               initialDelay={400}
               showCursor={false}
@@ -130,29 +115,13 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
             />
           </div>
 
-          <div className="stats tch-orbs" aria-label="Classroom pulse">
-            <StatOrb
-              tone="streak"
-              value={activePct}
-              tip={`${activePct}% active this week (${totalActive} of ${totalStudents} students in ${scopeText(sel)}).`}
-            >
-              <Icon name="flame" size={18} />
-            </StatOrb>
-            <StatOrb
-              tone="xp"
-              value={avgScore}
-              tip={`${avgScore}% class average score across ${scopeText(sel)}.`}
-            >
-              <span className="orb-xp-l">AVG %</span>
-            </StatOrb>
-          </div>
         </header>
 
         {!isUpload && (
           <div className="tch-chips" role="group" aria-label="Choose a class">
             {[
               { id: "all", name: "All classes", count: allCount },
-              ...CLASSES.map((c) => ({ id: c.id, name: `Class ${c.name}`, count: c.students })),
+              ...classes.map((c) => ({ id: c.id, name: `Class ${c.name}`, count: c.students })),
             ].map((c) => (
               <button
                 key={c.id}
@@ -171,6 +140,7 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
         {children}
         </div>
       </ClassChoiceProvider>
+      </OverviewProvider>
     </TeacherSubjectProvider>
   );
 }

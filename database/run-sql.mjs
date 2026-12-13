@@ -179,7 +179,7 @@ async function connectWithPoolerFallback(rawUrl, label) {
   }
 }
 
-export async function runSqlFiles({ label, folder, files }) {
+export async function runSqlFiles({ label, folder, files, force = false }) {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) {
     console.warn(`[${label}] DATABASE_URL is not set in root .env or in-memory environment. Skipping.`);
@@ -260,7 +260,7 @@ export async function runSqlFiles({ label, folder, files }) {
     for (const file of files) {
       const key = `${folder}/${file}`;
       const done = await client.query('SELECT 1 FROM public.applied_sql_files WHERE file = $1', [key]);
-      if (done.rowCount) {
+      if (done.rowCount && !force) {
         console.log(`[${label}] ${file}: already applied, skipping`);
         continue;
       }
@@ -269,7 +269,10 @@ export async function runSqlFiles({ label, folder, files }) {
       try {
         await client.query('BEGIN');
         await client.query(sql);
-        await client.query('INSERT INTO public.applied_sql_files (file) VALUES ($1)', [key]);
+        await client.query(
+          'INSERT INTO public.applied_sql_files (file) VALUES ($1) ON CONFLICT (file) DO UPDATE SET applied_at = NOW()',
+          [key]
+        );
         await client.query('COMMIT');
         ran++;
       } catch (err) {

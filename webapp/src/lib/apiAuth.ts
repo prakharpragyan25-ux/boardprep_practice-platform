@@ -78,6 +78,8 @@ export async function getAccessToken(): Promise<string | null> {
           ? "admin"
           : session?.role === "teacher"
           ? "teacher"
+          : session?.role === "student"
+          ? "student"
           : null;
 
       cachedToken = {

@@ -7,7 +7,8 @@
     "migrate:local": "node migrate-local.mjs",
     "migrate:hosted": "node migrate-to-hosted.mjs",
     "policies": "node policies.mjs",
-    "seed": "node seed.mjs"
+    "seed": "node seed.mjs",
+    "seed:all": "node seed-all.mjs"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

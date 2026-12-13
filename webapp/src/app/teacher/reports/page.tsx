@@ -3,11 +3,17 @@
 import { useState } from "react";
 import Icon from "@/components/Icon";
 import CardDoodle from "@/components/CardDoodle";
-import { ACTIVITIES, CLASSES, WEAK, className, inSel, scopeText, useClassChoice } from "@/components/teacher/teacher";
+import { inSel, useClassChoice, useOverview } from "@/components/teacher/teacher";
 
 /* Who did and who did not do each activity, and the weak chapters with a suggested action. */
 export default function ReportsPage() {
   const { sel } = useClassChoice();
+  const { data: live } = useOverview();
+  const CLASSES = live?.classes ?? [];
+  const ACTIVITIES = live?.activities ?? [];
+  const WEAK = live?.weak ?? [];
+  const className = (id: string) => CLASSES.find((c) => c.id === id)?.name ?? "";
+  const scopeText = (x: string) => (x === "all" ? "all your classes" : `Class ${className(x)}`);
   const [assigned, setAssigned] = useState<Record<string, boolean>>({});
   const classes = CLASSES.filter((c) => inSel(sel, c.id));
   const students = classes.reduce((n, c) => n + c.students, 0);

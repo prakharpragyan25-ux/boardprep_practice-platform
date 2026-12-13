@@ -197,7 +197,7 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
     return (
       <div className="ribbon-wrap">
         <div className="ribbon" role="status" aria-live="polite">
-          <Image className="ribbon-mascot bulb" src="/mascot-idea.webp" width={263} height={520} sizes="(max-width: 560px) 72px, 112px" priority alt="" />
+          <Image className="ribbon-mascot bulb" src="/mascot-idea-clean.webp" width={263} height={520} sizes="(max-width: 560px) 72px, 112px" priority alt="" />
           <span className="ribbon-main">
             <Title />
             <span className="ribbon-sub">Loading questions of the day...</span>
@@ -211,7 +211,7 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
     return (
       <div className="ribbon-wrap">
         <div className="ribbon" role="note">
-          <Image className="ribbon-mascot bulb" src="/mascot-idea.webp" width={263} height={520} sizes="(max-width: 560px) 72px, 112px" priority alt="" />
+          <Image className="ribbon-mascot bulb" src="/mascot-idea-clean.webp" width={263} height={520} sizes="(max-width: 560px) 72px, 112px" priority alt="" />
           <span className="ribbon-main">
             <Title />
             <span className="ribbon-sub">No questions scheduled for Class {classLevel} today. Check back tomorrow!</span>
@@ -232,7 +232,7 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
         role="group"
         aria-label={`Question of the day, ${questions.length} questions available`}
       >
-        <Image className="ribbon-mascot bulb" src="/mascot-idea.webp" width={263} height={520} sizes="(max-width: 560px) 72px, 112px" priority alt="" />
+        <Image className="ribbon-mascot bulb" src="/mascot-idea-clean.webp" width={263} height={520} sizes="(max-width: 560px) 72px, 112px" priority alt="" />
 
         <span className="ribbon-main">
           <span className="ribbon-top">
@@ -339,7 +339,7 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
           aria-label="Question of the day"
           style={{ width: "min(560px, 100%)", maxHeight: "88vh", overflowY: "auto" }}
         >
-          <Image className="pop-mascot" src="/mascot-idea-head.webp" width={263} height={244} sizes="86px" loading="lazy" alt="" />
+          <Image className="pop-mascot" src="/mascot-idea-head-clean.webp" width={263} height={244} sizes="86px" loading="lazy" alt="" />
 
           {/* Subject Switcher Tabs */}
           {questions.length > 1 && (

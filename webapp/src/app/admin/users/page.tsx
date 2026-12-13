@@ -1,5 +1,6 @@
 "use client";
 
+import TeacherClasses from "@/components/admin/TeacherClasses";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "@/lib/apiAuth";
 import { getCached, invalidateClientCache, swrFetch } from "@/lib/clientCache";
@@ -870,6 +871,7 @@ export default function AdminUsersPage() {
                         {u.role === "admin" ? (
                           <span>NULL</span>
                         ) : u.role === "teacher" ? (
+                          <>
                           <select
                             aria-label={`Subject for teacher ${u.full_name}`}
                             className="tch-input"
@@ -894,6 +896,8 @@ export default function AdminUsersPage() {
                               </option>
                             ))}
                           </select>
+                          <TeacherClasses teacherId={u.id} name={u.full_name} />
+                          </>
                         ) : (
                           <select
                             aria-label={`Section for ${u.full_name}`}

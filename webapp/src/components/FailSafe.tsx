@@ -29,7 +29,7 @@ export default function FailSafe({
         <div className="fs-art">
           {mascot === "study" ? (
             <Image
-              src="/mascot-study.webp"
+              src="/mascot-study-clean.webp"
               width={640}
               height={542}
               sizes="(max-width: 640px) 220px, 320px"
@@ -38,7 +38,7 @@ export default function FailSafe({
             />
           ) : (
             <Image
-              src="/mascot-idea.webp"
+              src="/mascot-idea-clean.webp"
               width={263}
               height={520}
               sizes="(max-width: 640px) 140px, 200px"

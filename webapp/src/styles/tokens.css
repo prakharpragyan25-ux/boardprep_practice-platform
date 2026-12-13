@@ -58,20 +58,20 @@
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--cream);
 }
 
-/* Light theme, "Cream and Teal": a formal palette. Cream page with teal line art, warm white cards with a gold edge,
-   deep teal accent and dark teal text. Same layout and tint mechanics as before. */
+/* Light theme, "White and Mocha": a formal palette. White page with mocha line art, warm white cards with a gold edge,
+   mocha accent and chocolate text. Same layout and tint mechanics as before. */
 :root[data-theme="light"] {
   color-scheme: light;
-  --paper: #fffdf8;           /* cards and fields: warm white */
-  --paper-deep: #f6eedd;      /* page: cream */
-  --latte: #ebe0c8;
-  --caramel: #7fb8ad;         /* sea green: thin details only */
-  --coffee: #0f2f2c;          /* text: dark teal ink */
-  --coffee-deep: #0a2220;
-  --sage: #d9e8dd;            /* pale sage, the card tint */
-  --sand-tone: #efe2bf;       /* pale gold, the card tint */
-  --yellow: #0f5c55;          /* deep teal: the main button and progress */
-  --on-accent: #ffffff;       /* text on teal and on the red */
+  --paper: #fffdfb;           /* cards and fields: white */
+  --paper-deep: #fbf6f2;      /* page: near white */
+  --latte: #f0e0d4;
+  --caramel: #c99a83;         /* soft mocha: thin details only */
+  --coffee: #3f2205;          /* text: chocolate ink */
+  --coffee-deep: #2c1703;
+  --sage: #efd9cc;            /* pale mocha, the card tint */
+  --sand-tone: #e6c7b3;       /* pale mocha, the card tint */
+  --yellow: #8a5440;          /* mocha: the main button and progress */
+  --on-accent: #ffffff;       /* text on orange and on the red */
   --on-emerald: var(--on-accent);
   --on-sand: var(--on-accent);
   --on-copper: var(--on-accent);

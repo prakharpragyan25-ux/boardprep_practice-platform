@@ -1,0 +1,26 @@
+{
+  "repoDir": "/opt/boardprep/repo",
+  "envFile": "/opt/boardprep/.env",
+  "stateDir": "/opt/boardprep/deployer-data",
+
+  "remote": "origin",
+  "branch": "main",
+  "pollSeconds": 60,
+
+  "livePort": 3000,
+  "testPort": 3100,
+  "waitSeconds": 150,
+  "runUnitTests": true,
+
+  "smoke": {
+    "database": true,
+    "skipPaths": [],
+    "accounts": {}
+  },
+
+  "notify": {
+    "telegramBotToken": "",
+    "telegramChatId": "",
+    "webhookUrl": ""
+  }
+}

@@ -1,0 +1,226 @@
+/* BoardPrep landing page. Mocha and chocolate, in the spirit of the "Go Camping" Dribbble shot:
+   a big rounded panel with a notched corner for the logo, a plain underlined nav, a 3D character,
+   and dark-chocolate pill buttons. It has its own palette on purpose and ignores the light/dark app theme. */
+.land {
+  --l-bg: #4a2a0d;
+  --l-bg-deep: #3a2008;
+  --l-panel: #98604a;
+  --l-panel-soft: #a96d55;
+  --l-choc: #3f2205;
+  --l-cream: #fff4e6;
+  --l-sand: #ecd2b8;
+  --l-line: #fff4e6;
+  position: relative; z-index: 1; min-height: 100vh;
+  background: var(--l-bg);
+  color: var(--l-cream);
+  font-family: var(--font-body), system-ui, sans-serif;
+  line-height: 1.55;
+  overflow-x: clip;
+}
+.land *, .land *::before, .land *::after { box-sizing: border-box; }
+:where(.land) h1, :where(.land) h2, :where(.land) h3, :where(.land) p, :where(.land) ul, :where(.land) ol, :where(.land) figure { margin: 0; padding: 0; }
+:where(.land) ul, :where(.land) ol { list-style: none; }
+.land a, .land p, .land li, .land h1, .land h2, .land h3 { color: inherit; }
+.land :focus-visible { outline: 3px solid #ffd9a8; outline-offset: 3px; border-radius: 8px; }
+.land-band.white .land-sec { padding-block: clamp(56px, 8vw, 110px); }
+.land-wrap { width: min(1180px, 100% - 2 * clamp(14px, 4vw, 40px)); margin-inline: auto; }
+.land h1, .land h2, .land h3 { font-family: var(--font-heading), system-ui, sans-serif; letter-spacing: -0.03em; }
+
+/* ---------- top: notched tab with the logo, nav on a single underline ---------- */
+.land-top { display: grid; grid-template-columns: auto 1fr; padding-top: clamp(14px, 3vw, 34px); }
+.land-tab {
+  position: relative; display: flex; align-items: center; gap: 14px;
+  background: var(--l-panel); padding: 16px clamp(18px, 3vw, 34px) 10px;
+  border-radius: 26px 26px 0 0; text-decoration: none;
+}
+.land-tab::after { /* the soft inside corner that joins the tab to the panel */
+  content: ""; position: absolute; right: -26px; bottom: 0; width: 26px; height: 26px;
+  background: radial-gradient(circle at 100% 0, transparent 26px, var(--l-panel) 26.5px);
+}
+.land-tab img { width: 60px; height: 60px; object-fit: contain; flex: none; background: #fff4e6; border-radius: 50%; padding: 4px; }
+.land-tab b { font: 800 clamp(26px, 3.4vw, 38px)/1 var(--font-heading), sans-serif; letter-spacing: -0.03em; }
+.land-nav {
+  display: flex; align-items: flex-end; justify-content: flex-end; gap: clamp(14px, 3vw, 34px); flex-wrap: wrap;
+  padding: 0 clamp(8px, 2vw, 26px) 14px 32px; border-bottom: 2px solid var(--l-line); margin-left: 26px;
+}
+.land-nav a { text-decoration: none; font-weight: 600; font-size: 15px; opacity: .92; padding: 4px 0; }
+.land-nav a:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.land-nav a.is-now { font-weight: 800; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+
+/* ---------- the big panel ---------- */
+.land-panel {
+  background: var(--l-panel); border-radius: 0 26px 26px 26px;
+  padding: clamp(26px, 5vw, 64px); box-shadow: 0 10px 0 -2px #2d1805;
+}
+.land-hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: clamp(20px, 4vw, 56px); align-items: center; }
+.land-hero h1 { font-size: clamp(38px, 6vw, 76px); font-weight: 800; line-height: .98; }
+.land-lead { margin-top: 22px; font-size: clamp(16px, 1.6vw, 19px); max-width: 52ch; }
+.land-lead + .land-lead { margin-top: 12px; opacity: .92; }
+.land-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.land-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 28px;
+  border-radius: 14px; border: 2px solid var(--l-choc); background: var(--l-choc); color: var(--l-cream);
+  font: 700 17px var(--font-body), sans-serif; text-decoration: none; cursor: pointer; transition: transform .15s, background .15s;
+}
+.land-btn:hover { transform: translateY(-2px); background: #2c1702; }
+.land-btn.ghost { background: transparent; color: var(--l-cream); border-color: var(--l-cream); }
+.land-btn.ghost:hover { background: rgba(255, 244, 230, .12); }
+.land-hero figure { position: relative; display: grid; place-items: center; min-height: 260px; }
+.land-hero figure::before { /* the ground under the character */
+  content: ""; position: absolute; left: 8%; right: 8%; bottom: 3%; height: 18%; border-radius: 50%; background: rgba(40, 20, 4, .28); filter: blur(6px);
+}
+.land-hero img { position: relative; width: min(100%, 520px); height: auto; }
+
+/* ---------- sections on the brown ground ---------- */
+.land-sec { padding-block: clamp(56px, 9vw, 120px) 0; }
+.land-sec h2 { font-size: clamp(30px, 4.4vw, 54px); font-weight: 800; line-height: 1.02; max-width: 18ch; }
+.land-sec .land-intro { margin-top: 14px; max-width: 58ch; opacity: .92; font-size: 18px; }
+
+/* what you get: two columns, students on one side, teachers on the other */
+.land-two { display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(26px, 5vw, 72px); margin-top: 40px; }
+.land-two h3 { font-size: 26px; font-weight: 750; margin-bottom: 6px; }
+.land-list li { padding: 15px 0; border-bottom: 1px solid rgba(255, 244, 230, .28); display: grid; grid-template-columns: 1fr; }
+.land-list li b { font-size: 19px; font-weight: 700; }
+.land-list li span { opacity: .86; }
+.land-list.big li b { font-size: 21px; }
+
+/* the school */
+.land-school { display: grid; grid-template-columns: .8fr 1.2fr; gap: clamp(18px, 4vw, 56px); align-items: center; }
+.land-school img { width: min(100%, 250px); height: auto; justify-self: center; }
+.land-school h2 { max-width: 20ch; }
+.land-chip { display: inline-block; margin-bottom: 14px; background: var(--l-choc); border-radius: 999px; padding: 6px 16px; font-weight: 700; font-size: 15px; }
+
+/* people */
+.land-people { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-top: 36px; }
+.land-person { background: var(--l-bg-deep); border-radius: 20px; padding: 22px 20px 24px; display: grid; gap: 4px; align-content: start; }
+.land-person .av { width: 64px; height: 64px; border-radius: 50%; background: var(--l-panel); display: grid; place-items: center; font: 800 26px var(--font-heading), sans-serif; margin-bottom: 12px; }
+.land-person b { font-size: 19px; }
+.land-person span { opacity: .8; font-size: 15px; }
+.land-person em { font-style: normal; font-size: 13px; margin-top: 10px; color: #ffd9a8; }
+.land-person.school { background: var(--l-panel); }
+.land-person.school .av { background: var(--l-choc); }
+
+.land-foot { margin-top: clamp(56px, 8vw, 100px); padding: 0 0 40px; display: flex; flex-wrap: wrap; gap: 14px 30px; justify-content: space-between; opacity: .9; font-size: 15px; }
+
+@media (max-width: 900px) {
+  .land-hero, .land-two, .land-school { grid-template-columns: 1fr; }
+  .land-people { grid-template-columns: repeat(2, 1fr); }
+  .land-hero figure { order: -1; min-height: 0; }
+  .land-hero img { width: min(80%, 360px); }
+  .land-panel { border-radius: 0 22px 22px 22px; }
+}
+@media (max-width: 640px) {
+  .land-nav a:not(.keep) { display: none; }
+  .land-nav { padding-left: 10px; }
+  .land-tab img { width: 46px; height: 46px; }
+  .land-people, .land-choose { grid-template-columns: 1fr; }
+  .land-btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .land-btn, .land-choose .tile { transition: none; }
+}
+
+/* ---------- bands: brown ground, and white with a light sketch texture so the page pops ---------- */
+.land-band.brown { background: var(--l-bg); padding-bottom: clamp(30px, 5vw, 64px); }
+.land-band.brown:last-child { padding-bottom: 10px; }
+.land-band.white {
+  background: linear-gradient(rgba(255, 255, 255, .62), rgba(255, 255, 255, .62)), #fff url("/landing-sketch.webp") center / cover no-repeat;
+  color: var(--l-choc);
+}
+.land-band.white .land-list li { border-bottom-color: rgba(63, 34, 5, .2); }
+.land-band.white .land-intro { opacity: 1; color: #5a3a1f; }
+.land-band.white .land-two h3 { color: var(--l-panel); }
+.land-band.white :focus-visible { outline-color: var(--l-panel); }
+
+.land-login-pill {
+  background: var(--l-cream); color: var(--l-choc) !important; border-radius: 999px; padding: 8px 22px !important; font-weight: 800 !important; opacity: 1 !important;
+  text-decoration: none !important; align-self: center; margin-bottom: 2px; transition: transform .15s;
+}
+.land-login-pill:hover { transform: translateY(-2px); background: #fff; }
+.land-nav { align-items: center; }
+
+.land-with-pic { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.land-with-pic img { width: clamp(110px, 16vw, 190px); height: auto; margin-bottom: -4px; }
+
+/* the pitch: four short beats */
+.land-pitch { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-top: 36px; counter-reset: beat; }
+.land-pitch li { background: var(--l-panel); color: var(--l-cream); border-radius: 22px; padding: 26px 26px 28px; }
+.land-pitch li:nth-child(even) { background: var(--l-choc); }
+.land-pitch h3 { font-size: 24px; font-weight: 750; margin-bottom: 8px; }
+.land-pitch p { font-size: 17px; opacity: .95; }
+@media (max-width: 900px) { .land-pitch { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .land-with-pic img { display: none; } .land-nav a:not(.keep) { display: none; } }
+
+/* keep the ribbon on one line: fewer links as the screen narrows, Login always stays */
+.land-nav { flex-wrap: nowrap; white-space: nowrap; }
+@media (max-width: 1000px) { .land-nav a:nth-child(4), .land-nav a:nth-child(5) { display: none; } }
+
+
+/* ---------- motion helpers, photos, marquee, colour blocks ---------- */
+.land-hero { position: relative; }
+.land-orb { position: absolute; border-radius: 50%; pointer-events: none; }
+.land-orb.o1 { width: 90px; height: 90px; right: 4%; top: 8%; background: rgba(255, 244, 230, .16); }
+.land-orb.o2 { width: 46px; height: 46px; right: 38%; bottom: 10%; background: #3f2205; opacity: .55; }
+.land-hero h1 { overflow: visible; }
+
+.land-marquee { background: #fff4e6; color: #3f2205; overflow: hidden; border-block: 3px solid #3f2205; }
+.land-marquee-track { display: flex; width: max-content; padding-block: 16px; will-change: transform; }
+.land-marquee-track span { display: inline-flex; align-items: center; gap: 28px; padding-right: 28px; font: 800 clamp(20px, 2.6vw, 30px) var(--font-heading), sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
+.land-marquee-track i { width: 14px; height: 14px; border-radius: 50%; background: #98604a; display: inline-block; }
+
+.land-band { position: relative; overflow: hidden; }
+.land-band .land-wrap { position: relative; z-index: 1; }
+.land-block { position: absolute; z-index: 0; border-radius: 48px; pointer-events: none; }
+.land-block.b1 { width: min(46vw, 520px); height: 300px; right: -6vw; top: 40px; background: #ecd2c2; transform: rotate(8deg); }
+.land-block.b2 { width: min(42vw, 460px); height: 260px; left: -8vw; bottom: 60px; background: #f0dccf; transform: rotate(-7deg); }
+
+/* team photos */
+.photo { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; background: var(--l-panel); margin-bottom: 14px; }
+.photo-initial { position: absolute; inset: 0; display: grid; place-items: center; font: 800 48px var(--font-heading), sans-serif; opacity: .55; }
+.photo-img { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.land-person.school .photo { background: var(--l-choc); }
+.land-teamphoto { position: relative; margin: 36px 0 18px; width: 100%; aspect-ratio: 16 / 6.5; border-radius: 26px; overflow: hidden; background: var(--l-panel); border: 3px dashed rgba(255, 244, 230, .45); }
+.land-teamphoto .photo-initial { font-size: clamp(22px, 3vw, 34px); opacity: .85; }
+.land-person .av { display: none; }
+.land-person { padding: 14px 14px 22px; }
+.land-person b, .land-person span:not(.photo):not(.photo-initial):not(.photo-img), .land-person em { padding-inline: 6px; }
+.land-hero figure img { will-change: transform; }
+.land-pitch li { will-change: transform; transform-style: preserve-3d; }
+@media (max-width: 640px) { .land-teamphoto { aspect-ratio: 4 / 3; } .land-block { display: none; } }
+
+
+/* ---------- team: group photo with label pills, cards underneath ---------- */
+.tm { margin-top: 34px; }
+.tm-frame { position: relative; width: 100%; aspect-ratio: 2.37 / 1; border-radius: 26px; overflow: hidden; background: #7d4d3a; border: 3px solid rgba(255, 244, 230, .5); box-shadow: 0 10px 0 rgba(0, 0, 0, .25); }
+.tm-art, .tm-photo { position: absolute; inset: 0; }
+.tm-photo { background-size: cover; background-position: center; }
+.tm-art { background: linear-gradient(#8a5642, #6f4231); }
+.tm-fig { position: absolute; transform: translate(-50%, -10%); display: grid; justify-items: center; }
+.tm-fig i { width: clamp(30px, 5vw, 56px); aspect-ratio: 1; border-radius: 50%; background: #d9b49c; }
+.tm-fig b { width: clamp(64px, 11vw, 124px); height: clamp(60px, 10vw, 110px); margin-top: 4px; border-radius: 40% 40% 8% 8%; background: #4a2a0d; }
+.tm-fig.front i { width: clamp(38px, 6.4vw, 72px); }
+.tm-fig.front b { width: clamp(84px, 14vw, 160px); height: clamp(80px, 13vw, 150px); background: #3a2008; }
+.tm-art-note { position: absolute; right: 14px; bottom: 10px; font-size: 12px; opacity: .75; }
+
+.tm-pill { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; background: rgba(63, 34, 5, .82); backdrop-filter: blur(4px); color: #fff4e6; border: 1.5px solid rgba(255, 244, 230, .55); border-radius: 999px; padding: 6px 14px; font: 700 clamp(10px, 1.25vw, 15px) var(--font-body), sans-serif; text-transform: uppercase; letter-spacing: .02em; box-shadow: 0 3px 10px rgba(0, 0, 0, .3); }
+.tm-pill em { font-style: normal; color: #f0b894; margin-right: 2px; }
+.tm-readout { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; background: #fff4e6; color: #3f2205; padding: 10px 18px; border-radius: 10px; font: 800 18px var(--font-body), sans-serif; }
+
+.tm-cards { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 16px; margin-top: 20px; }
+.tm-cards li { background: #3a2008; border: 2px solid rgba(255, 244, 230, .22); border-radius: 20px; padding: 18px 20px 20px; color: #fff4e6; }
+.tm-cards li.mentor { background: #98604a; border-color: rgba(255, 244, 230, .5); }
+.tm-cardtop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; color: #f0b894; }
+.tm-cards li.mentor .tm-cardtop { color: #fff4e6; }
+.tm-cardtop em { font: 800 13px var(--font-body), sans-serif; font-style: normal; border: 1.5px solid currentColor; border-radius: 999px; padding: 3px 12px; }
+.tm-cards b { display: block; font: 800 clamp(17px, 1.7vw, 21px)/1.15 var(--font-heading), sans-serif; letter-spacing: -0.01em; }
+.tm-cards span { display: block; margin-top: 4px; font-size: 15px; opacity: .8; }
+@media (max-width: 900px) {
+  .tm-cards { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .tm-frame { aspect-ratio: 4 / 3; }
+  .tm-pill { font-size: 9px; padding: 4px 8px; }
+}
+
+/* original Q logo on the brown tab: same shape, cream so it reads on brown */
+.land-tab .logo-lockup { --lm-ring: #fff4e6; --lm-spark: #fff4e6; }
+.land-tab .logo-mark { width: 52px; height: 52px; filter: none; }
+@media (max-width: 900px) { .land-tab .logo-mark { width: 42px; height: 42px; } }

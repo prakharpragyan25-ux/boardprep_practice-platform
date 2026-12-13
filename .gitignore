@@ -15,3 +15,7 @@ next-env.d.ts
 *.tsbuildinfo
 .tmp.driveupload
 .data/
+
+# deployer secrets and runtime data
+deployer/deployer.config.json
+deployer/run-deployer.cmd

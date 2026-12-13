@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { apiCall } from "@/lib/apiAuth";
+import type { TeacherOverview } from "@/functions/teacherOverview";
 
 /*
  * Shared pieces of the teacher dashboard: the sample classes, the "which class" choice that every teacher page follows,
@@ -99,3 +101,38 @@ export const dayLabel = (i: number) => {
   const name = i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString(undefined, { weekday: "long" });
   return `${name} · ${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
 };
+
+
+/* ---- Live class data (from /api/teacher/overview) ---- */
+type OverviewState = { data: TeacherOverview | null; loading: boolean; error: string | null; reload: () => void };
+const OverviewCtx = createContext<OverviewState>({ data: null, loading: true, error: null, reload: () => undefined });
+export const useOverview = () => useContext(OverviewCtx);
+
+export function useOverviewLoader(): OverviewState {
+  const [data, setData] = useState<TeacherOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    apiCall<TeacherOverview>("/api/teacher/overview", undefined, {
+      forceNetwork: tick > 0,
+      onUpdate: (fresh) => !cancelled && setData(fresh),
+    })
+      .then((d) => {
+        if (cancelled) return;
+        if (d) {
+          setData(d);
+          setError(null);
+        } else setError("Could not reach the server.");
+      })
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "Could not load class data."))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [tick]);
+  return { data, loading, error, reload: () => setTick((n) => n + 1) };
+}
+export const OverviewProvider = OverviewCtx.Provider;

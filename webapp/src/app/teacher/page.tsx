@@ -4,18 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/Icon";
-import type { DoodleName } from "@/components/CardDoodle";
-import OfferFrame from "@/components/OfferFrame";
-import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
-import {
-  ACTIVITIES,
-  CLASSES,
-  WEAK,
-  className,
-  inSel,
-  scopeText,
-  useClassChoice,
-} from "@/components/teacher/teacher";
+import { inSel, useClassChoice, useOverview } from "@/components/teacher/teacher";
 import { loadAllAnnouncements } from "@/lib/announcements";
 import { loadAllDoubts, loadCachedAllDoubts, type Doubt } from "@/lib/doubts";
 import { fetchMocks } from "@/lib/mocks";
@@ -24,10 +13,15 @@ import { supabase, supabaseConfigured } from "@/lib/supabase";
 
 const CardDoodle = dynamic(() => import("@/components/CardDoodle"), { ssr: false });
 
-type Tone = "emerald" | "blue" | "sand" | "copper" | "highlight";
 
 export default function TeacherHomePage() {
   const { sel } = useClassChoice();
+  const { data: live, loading, error, reload } = useOverview();
+  const CLASSES = live?.classes ?? [];
+  const ACTIVITIES = live?.activities ?? [];
+  const WEAK = live?.weak ?? [];
+  const className = (id: string) => CLASSES.find((c) => c.id === id)?.name ?? "";
+  const scopeText = (x: string) => (x === "all" ? "all your classes" : `Class ${className(x)}`);
   const basePrefix = "/teacher";
 
   const [doubts, setDoubts] = useState<Doubt[]>(() => loadCachedAllDoubts() ?? []);
@@ -113,6 +107,9 @@ export default function TeacherHomePage() {
     return true;
   });
 
+  const inactiveList = (live?.inactive ?? []).filter((x) => inSel(sel, x.classId));
+  const strugglingList = (live?.struggling ?? []).filter((x) => inSel(sel, x.classId));
+  const needStudents = [...inactiveList, ...strugglingList];
   const weakTopics = WEAK.filter((w) => inSel(sel, w.classId));
 
   const tools: {
@@ -120,17 +117,13 @@ export default function TeacherHomePage() {
     title: string;
     note: string;
     icon: IconName;
-    tone: Tone;
-    doodle: DoodleName;
-    badge?: string;
+      badge?: string;
   }[] = [
     {
       href: `${basePrefix}/mock`,
       title: "Upload Mock Tests",
       note: "Publish timed MCQ and AI-evaluated mock papers for Class 10 or 12",
       icon: "upload",
-      tone: "highlight",
-      doodle: "clip",
       badge: "Mocks",
     },
     {
@@ -138,8 +131,6 @@ export default function TeacherHomePage() {
       title: "Upload Revision Sheets",
       note: "Add chapter revision PDFs & attach videos",
       icon: "revision",
-      tone: "sand",
-      doodle: "book",
       badge: "PDFs",
     },
     {
@@ -147,149 +138,119 @@ export default function TeacherHomePage() {
       title: "Student Doubts",
       note: `${openDoubts.length} open ${openDoubts.length === 1 ? "doubt" : "doubts"} waiting for your answer`,
       icon: "doubt",
-      tone: "highlight",
-      doodle: "pencil",
     },
     {
       href: `${basePrefix}/announcements`,
       title: "Announcements",
       note: "Post exam reminders and study tips for your classes",
       icon: "megaphone",
-      tone: "emerald",
-      doodle: "wave",
     },
     {
       href: `${basePrefix}/reports`,
       title: "Class Reports",
       note: "See activity completion and chapters needing revision",
       icon: "results",
-      tone: "copper",
-      doodle: "chart",
     },
     {
       href: `${basePrefix}/qotd`,
       title: "Question of the Day",
       note: "Schedule daily practice questions 5 days ahead",
       icon: "questions",
-      tone: "emerald",
-      doodle: "bulb",
     },
     {
       href: `${basePrefix}/requests`,
       title: "Content Requests",
       note: "Request books or board papers from the admin",
       icon: "book",
-      tone: "copper",
-      doodle: "clip",
     },
     {
       href: `${basePrefix}/ai-chat`,
       title: "Ask AI Assistant",
       note: "Ask anything — subject questions, test ideas, or website help",
       icon: "ai",
-      tone: "blue",
-      doodle: "bulb",
       badge: "AI",
     },
   ];
 
   return (
     <div className="tch-content">
-      {/* Quick Stats: 4 across on desktop, 2x2 grid on tablet & mobile */}
+      {/* One slim strip of numbers */}
       <section className="tch-sec" aria-label="Class summary">
-        <div className="tch-stats">
-          <div className="card tinted a-emerald has-doodle tch-stat">
-            <CardDoodle name="atom" />
-            <span className="tch-stat-ico">
-              <Icon name="users" size={20} />
-            </span>
-            <span className="tch-stat-num">{totalStudents}</span>
-            <span className="tch-stat-label">Students</span>
-            <span className="tch-stat-sub">In {scopeText(sel)}</span>
-          </div>
-
-          <div className="card tinted a-sand has-doodle tch-stat">
-            <CardDoodle name="bulb" />
-            <span className="tch-stat-ico">
-              <Icon name="flame" size={20} />
-            </span>
-            <span className="tch-stat-num">{totalActive}</span>
-            <span className="tch-stat-label">Active This Week</span>
-            <span className="tch-stat-sub">Practising regularly</span>
-          </div>
-
-          <div className="card tinted a-blue has-doodle tch-stat">
-            <CardDoodle name="chart" />
-            <span className="tch-stat-ico">
-              <Icon name="results" size={20} />
-            </span>
-            <span className="tch-stat-num">{avgScore}%</span>
-            <span className="tch-stat-label">Class Average</span>
-            <span className="tch-stat-sub">Across recent mocks</span>
-          </div>
-
-          <div className="card tinted a-copper has-doodle tch-stat">
-            <CardDoodle name="pencil" />
-            <span className="tch-stat-ico">
-              <Icon name="doubt" size={20} />
-            </span>
-            <span className="tch-stat-num">{openDoubts.length}</span>
-            <span className="tch-stat-label">Open Doubts</span>
-            <span className="tch-stat-sub">Need teacher review</span>
-          </div>
-        </div>
+        <ul className="tw-strip">
+          {[
+            { icon: "users", n: totalStudents, label: "Students" },
+            { icon: "flame", n: totalActive, label: "Active this week" },
+            { icon: "results", n: `${avgScore}%`, label: "Class average" },
+            { icon: "doubt", n: openDoubts.length, label: "Open doubts", href: `${basePrefix}/doubts` },
+          ].map((x) => {
+            const body = (
+              <>
+                <span className="tw-strip-ico"><Icon name={x.icon as IconName} size={18} /></span>
+                <strong>{x.n}</strong>
+                <span>{x.label}</span>
+              </>
+            );
+            return (
+              <li key={x.label}>
+                {x.href ? <Link href={x.href}>{body}</Link> : <div>{body}</div>}
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
-      {/* Teacher Tools Grid: 4 cols on PC, 2 cols on Tablet, 1 col adaptive on Mobile */}
-      <section className="tch-sec" aria-labelledby="tch-tools-heading">
-        <div className="tch-sec-head">
-          <h2 id="tch-tools-heading">Classroom Tools</h2>
-          <p>
-            Upload revision sheet PDFs, publish mock tests, and guide{" "}
-            {scopeText(sel)}.
-          </p>
-        </div>
+      {error && (
+        <p className="notice" role="alert">
+          {error} <button type="button" className="tch-mini-link" onClick={reload}>Try again</button>
+        </p>
+      )}
+      {!error && !loading && CLASSES.length === 0 && (
+        <p className="notice">No students are registered yet, so there are no numbers to show. They appear as soon as students sign up and practise.</p>
+      )}
 
-        <div className="tch-offers">
+      {live && (needStudents.length > 0 || weakTopics.length > 0) && (
+        <section className="tch-sec tw-attn" aria-label="Needs attention">
+          <div className="tw-attn-col">
+            <h3>Not active in 7 days <small>{inactiveList.length}</small></h3>
+            <ul>
+              {inactiveList.slice(0, 5).map((x) => (
+                <li key={x.id}>
+                  <span>{x.name} <em>{className(x.classId)}</em></span>
+                  <small>{x.daysSince === null ? "never" : `${x.daysSince}d ago`}</small>
+                </li>
+              ))}
+              {inactiveList.length === 0 && <li className="tw-none">Everyone practised this week.</li>}
+            </ul>
+            <Link href={`${basePrefix}/announcements`} className="tch-mini-link">Send a reminder →</Link>
+          </div>
+          <div className="tw-attn-col">
+            <h3>Scoring under 40% <small>{strugglingList.length}</small></h3>
+            <ul>
+              {strugglingList.slice(0, 5).map((x) => (
+                <li key={x.id}>
+                  <span>{x.name} <em>{className(x.classId)}</em></span>
+                  <small>{x.avg}% avg</small>
+                </li>
+              ))}
+              {strugglingList.length === 0 && <li className="tw-none">No one is below 40%.</li>}
+            </ul>
+            <Link href={`${basePrefix}/revision`} className="tch-mini-link">Upload revision sheet →</Link>
+          </div>
+        </section>
+      )}
+
+      {/* Tools: icon tiles, one line each */}
+      <section className="tch-sec" aria-label="Classroom tools">
+        <div className="tw-grid">
           {tools.map((t) => (
-            <OfferFrame key={t.href}>
-              <GlareHover
-                className="rb-box"
-                width="100%"
-                height="100%"
-                background="transparent"
-                borderColor="transparent"
-                borderRadius="14px"
-                glareColor="#f6e7d6"
-                glareOpacity={0.2}
-              >
-                <Link
-                  href={t.href}
-                  className={`offer tinted a-${t.tone} has-doodle tch-offer`}
-                  style={{ width: "100%", height: "100%" }}
-                >
-                  <CardDoodle name={t.doodle} />
-                  <span className="tch-offer-ico">
-                    <Icon name={t.icon} size={22} />
-                  </span>
-                  <div className="tch-offer-body">
-                    <div className="tch-offer-title">
-                      {t.badge && (
-                        <span className="tch-new">
-                          <span className="tch-new-dot" />
-                          {t.badge}
-                        </span>
-                      )}
-                      <span className="tch-offer-title-text">{t.title}</span>
-                    </div>
-                    <small>{t.note}</small>
-                  </div>
-                  <span className="tch-card-go">
-                    Open <Icon name="chevron" size={14} />
-                  </span>
-                </Link>
-              </GlareHover>
-            </OfferFrame>
+            <Link key={t.href} href={t.href} className="tw-tile" title={t.note}>
+              <span className="tw-ico"><Icon name={t.icon} size={24} /></span>
+              <span className="tw-name">{t.title}</span>
+              {t.badge && <span className="tw-badge">{t.badge}</span>}
+              {t.href.endsWith("/doubts") && openDoubts.length > 0 && (
+                <span className="tw-count">{openDoubts.length}</span>
+              )}
+            </Link>
           ))}
         </div>
       </section>
