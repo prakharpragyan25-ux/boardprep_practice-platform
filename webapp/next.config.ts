@@ -85,6 +85,7 @@ const connectSources = [
   "'self'",
   "https://*.supabase.co",
   "wss://*.supabase.co",
+  ...(process.env.NEXT_PUBLIC_SUPABASE_URL?.startsWith("/") ? ["wss:"] : []),
   ...(supabaseOrigin ? [supabaseOrigin, supabaseOrigin.replace(/^https:/, "wss:")] : []),
   ...(isDev ? ["ws:", "http://localhost:*"] : []),
 ];

@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { resolveSupabaseUrl } from "./supabaseUrl";
 
 declare global {
   interface Window {
@@ -37,8 +38,13 @@ function readPublicEnv(key: string, fallbackKey?: string): string {
 }
 
 export function getPublicSupabaseConfig(): { url: string; anonKey: string } {
+  const configuredUrl = readPublicEnv("NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_URL");
   return {
-    url: readPublicEnv("NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_URL"),
+    url: resolveSupabaseUrl(
+      configuredUrl,
+      typeof window !== "undefined" ? window.location.origin : undefined,
+      typeof window === "undefined" ? process.env.SUPABASE_URL : undefined
+    ),
     anonKey: readPublicEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"),
   };
 }

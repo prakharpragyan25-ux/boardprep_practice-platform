@@ -45,7 +45,15 @@ if exist "%ROOT%.env" (
     echo [setup] Warning: Neither root .env nor in-memory environment variables were found.
 )
 
-rem ---- 3. Download node_modules for webapp and database
+rem ---- 3. Download node_modules for the root, webapp, and database
+echo [setup] Downloading root packages...
+call npm install --no-audit --no-fund
+if errorlevel 1 (
+    echo [setup] Error: Could not install root packages.
+    pause
+    exit /b 1
+)
+
 echo [setup] Downloading node_modules for webapp\...
 pushd "%ROOT%webapp"
 call npm install
