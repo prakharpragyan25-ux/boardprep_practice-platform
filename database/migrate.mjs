@@ -24,5 +24,6 @@ await runSqlFiles({
     'harden_remaining_security.sql',
     'harden_rpc_and_rls_v2.sql',
     'teacher_classes.sql',
+    'test_sessions.sql',
   ],
 });

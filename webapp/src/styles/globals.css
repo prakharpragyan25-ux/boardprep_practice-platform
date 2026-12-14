@@ -1250,3 +1250,27 @@ html {
 :root:not([data-theme="light"]),
 :root:not([data-theme="light"]) * { scrollbar-color: var(--orange) color-mix(in srgb, var(--ink) 7%, transparent); }
 :root:not([data-theme="light"]) *::-webkit-scrollbar-thumb { background: var(--orange); background-clip: padding-box; }
+
+/* ---------- mock test: rules screen, fullscreen warning, danger badge ---------- */
+.tr-rules { margin: 1rem 0; padding: 0.9rem 1rem; border-radius: 14px; border: 1.5px solid var(--copper); background: color-mix(in srgb, var(--copper) 9%, transparent); }
+.tr-rules h2 { margin: 0 0 0.5rem; font-size: 1.05rem; display: flex; align-items: center; gap: 0.45rem; color: var(--copper); }
+.tr-rules ul { margin: 0 0 0.7rem; padding-left: 1.2rem; display: grid; gap: 0.3rem; font-size: 0.92rem; }
+.tr-agree { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+.tr-agree input { margin-top: 0.2rem; }
+.tr-danger {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-weight: 800; font-size: 0.85rem;
+  background: var(--copper); color: var(--on-copper); animation: tr-pulse 1.4s ease-in-out infinite;
+}
+@keyframes tr-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--copper) 30%, transparent); } }
+.tr-fs-wrap { z-index: 2000; }
+.tr-fs-card { max-width: 440px; text-align: center; display: grid; justify-items: center; gap: 0.6rem; border-color: var(--copper); }
+.tr-fs-card h2, .tr-fs-card p { margin: 0; }
+.tr-fs-ico { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--copper); color: var(--on-copper); }
+@media (prefers-reduced-motion: reduce) { .tr-danger { animation: none; } }
+
+/* Question numbers: the numbers stay put; after a reshuffle a different question sits behind each one */
+.tr-pal { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.tr-pal-n { min-width: 2.25rem; height: 2.25rem; padding: 0 0.5rem; border-radius: 10px; border: 1.5px solid var(--border, rgba(128,128,128,.4)); background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.tr-pal-n.is-answered { background: color-mix(in srgb, var(--copper) 16%, transparent); border-color: var(--copper); }
+.tr-pal-n.is-current { background: var(--copper); border-color: var(--copper); color: var(--on-copper); }
+.tr-pal-n:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }

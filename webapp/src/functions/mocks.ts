@@ -1,4 +1,5 @@
 import { hasAdminSession } from "../config/adminKey";
+import { closeSession } from "./mockSession";
 import {
   bearerToken,
   HttpError,
@@ -172,6 +173,7 @@ export async function handleMockSubmit(
         : undefined;
 
     const attempt = await submitMockAttempt(userId, parsed.testId, parsed.answers, customTest);
+    await closeSession(userId, parsed.testId);
     return ok({ attempt }, 201);
   } catch (err) {
     return toResponse(err);

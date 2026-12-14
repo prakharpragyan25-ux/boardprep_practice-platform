@@ -1,27 +1,60 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/session";
+import Icon from "@/components/Icon";
 import { questionById, subjectById, testMarks } from "@/data/content";
 import { scoreAttempt } from "@/lib/scoring";
 import { saveAttempt } from "@/lib/store";
 import { clearProgress, loadProgress, saveProgress } from "@/lib/progress";
 import { getLocalCustomMockById, submitMockTest } from "@/lib/mocks";
+import { deadlineOnThisClock, sessionCall, type SessionState } from "@/lib/mockSession";
 import type { Question, Test } from "@/lib/types";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const clock = (s: number) => `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
 
+/* Shuffle that moves every question to a different number than it had (used only when the server is unreachable) */
+function reshuffled(current: string[]): string[] {
+  if (current.length < 2) return [...current];
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const a = [...current];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    if (a.every((id, i) => id !== current[i])) return a;
+  }
+  const step = 1 + Math.floor(Math.random() * (current.length - 1));
+  return current.map((_, i) => current[(i + step) % current.length]);
+}
+
+const canFullscreen = () => typeof document !== "undefined" && Boolean(document.documentElement.requestFullscreen);
+const inFullscreen = () => typeof document !== "undefined" && Boolean(document.fullscreenElement);
+
 export default function TestRunner({ test }: { test: Test }) {
   const router = useRouter();
   const session = useSession();
   const localCustom = getLocalCustomMockById(test.id);
-  const qs =
+  const baseQs =
     test.questions && test.questions.length > 0
       ? test.questions
       : localCustom?.fullQuestions ??
         test.questionIds.map(questionById).filter((q): q is Question => Boolean(q));
+
+  // The order questions are shown in. It starts as the teacher's order and is reshuffled when fullscreen is left.
+  const [order, setOrder] = useState<string[] | null>(null);
+  const qs = useMemo(() => {
+    if (!order) return baseQs;
+    const byId = new Map(baseQs.map((q) => [q.id, q]));
+    const seen = order.map((id) => byId.get(id)).filter((q): q is Question => Boolean(q));
+    return seen.length === baseQs.length ? seen : baseQs;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order, baseQs.length, test.id]);
+
+  const shownIds = useRef<string[]>([]);
+  shownIds.current = qs.map((x) => x.id);
 
   const [phase, setPhase] = useState<"intro" | "running">("intro");
   const [index, setIndex] = useState(0);
@@ -34,6 +67,20 @@ export default function TestRunner({ test }: { test: Test }) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const done = useRef(false);
 
+  // Fullscreen rules
+  const [agreed, setAgreed] = useState(false);
+  const [violations, setViolations] = useState(0);
+  const [outOfFullscreen, setOutOfFullscreen] = useState(false);
+  const [noFullscreenNote, setNoFullscreenNote] = useState(false);
+  const enforce = useRef(false); // true once the test is running in fullscreen
+  const finishing = useRef(false); // true while submitting, so leaving fullscreen is not a violation
+  const serverSide = useRef(false); // true when the server owns the order, warnings and deadline
+
+  const leaveFullscreen = useCallback(() => {
+    finishing.current = true;
+    if (inFullscreen()) void document.exitFullscreen().catch(() => undefined);
+  }, []);
+
   const answersRef = useRef(answers);
   answersRef.current = answers;
 
@@ -42,14 +89,30 @@ export default function TestRunner({ test }: { test: Test }) {
     if (saved && saved.testId === test.id && saved.endsAt > Date.now()) {
       setAnswers(saved.answers);
       setReview(new Set(saved.review));
+      if (saved.order) setOrder(saved.order);
+      setViolations(saved.violations ?? 0);
+      // A refresh leaves fullscreen: ask them to come back before they can see the questions.
+      if (canFullscreen()) {
+        enforce.current = true;
+        setOutOfFullscreen(true);
+      }
       setIndex(Math.max(0, Math.min(saved.index, Math.max(0, qs.length - 1))));
       setEndsAt(saved.endsAt);
       setNow(Date.now());
       setPhase("running");
+      // The server's copy of the order, warnings and deadline replaces anything kept in this browser.
+      void sessionCall(test.id, "start").then((s) => s && applyServer(s));
     } else {
       setPhase("intro");
     }
   }, [session.userId, test.id, qs.length]);
+
+  function applyServer(s: SessionState) {
+    serverSide.current = true;
+    setOrder(s.order);
+    setViolations(s.violations);
+    setEndsAt(deadlineOnThisClock(s));
+  }
 
   const submit = useCallback(async () => {
     if (done.current || submitting) return;
@@ -65,13 +128,14 @@ export default function TestRunner({ test }: { test: Test }) {
         classLevel: attempt.classLevel ?? test.classLevel,
       });
       clearProgress(session.userId);
+      leaveFullscreen();
       router.replace(`/student/results/${attempt.id}`);
     } catch (err: any) {
       console.error("Submission failed:", err);
       setSubmitting(false);
       setSubmitError(err.message || "Failed to submit test to the server.");
     }
-  }, [router, session.userId, test.id, test.title, test.classLevel, submitting]);
+  }, [router, session.userId, test.id, test.title, test.classLevel, submitting, leaveFullscreen]);
 
   useEffect(() => {
     if (phase !== "running") return;
@@ -85,11 +149,74 @@ export default function TestRunner({ test }: { test: Test }) {
 
   useEffect(() => {
     if (phase !== "running" || done.current || endsAt === 0) return;
-    saveProgress(session.userId, { testId: test.id, answers, review: [...review], index, endsAt });
-  }, [phase, answers, review, index, endsAt, session.userId, test.id]);
+    saveProgress(session.userId, {
+      testId: test.id,
+      answers,
+      review: [...review],
+      index,
+      endsAt,
+      order: order ?? undefined,
+      violations,
+    });
+  }, [phase, answers, review, index, endsAt, session.userId, test.id, order, violations]);
 
-  function start() {
-    setEndsAt(Date.now() + test.durationMinutes * 60_000);
+  // Leaving fullscreen during the test: reshuffle the questions, count a warning, and block the page until they return.
+  useEffect(() => {
+    if (phase !== "running") return;
+    const onChange = () => {
+      if (inFullscreen()) {
+        setOutOfFullscreen(false);
+        return;
+      }
+      if (!enforce.current || finishing.current || done.current) return;
+      setOutOfFullscreen(true); // hide the questions at once; the server decides the new order
+      const localShuffle = () => {
+        setOrder(reshuffled(shownIds.current));
+        setViolations((v) => v + 1);
+      };
+      if (!serverSide.current) {
+        localShuffle();
+        return;
+      }
+      void sessionCall(test.id, "violation").then((s) => (s ? applyServer(s) : localShuffle()));
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, baseQs.length]);
+
+  // Leaving the page for any reason closes fullscreen too.
+  useEffect(() => {
+    finishing.current = false; // a remount (React dev double-mount) must not leave the check switched off
+    return () => leaveFullscreen();
+  }, [leaveFullscreen]);
+
+  function returnToFullscreen() {
+    void document.documentElement.requestFullscreen().catch(() => undefined);
+  }
+
+  async function start() {
+    if (canFullscreen()) {
+      try {
+        // Some browsers never answer the request: do not leave the student stuck on the rules screen.
+        await Promise.race([
+          document.documentElement.requestFullscreen(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("fullscreen timed out")), 2000)),
+        ]);
+        if (inFullscreen()) enforce.current = true;
+        else setNoFullscreenNote(true);
+      } catch {
+        setNoFullscreenNote(true);
+      }
+    } else {
+      setNoFullscreenNote(true);
+    }
+    const server = await sessionCall(test.id, "start");
+    if (server) {
+      applyServer(server);
+    } else {
+      setEndsAt(Date.now() + test.durationMinutes * 60_000);
+    }
     setNow(Date.now());
     setPhase("running");
   }
@@ -120,8 +247,26 @@ export default function TestRunner({ test }: { test: Test }) {
             <li>Subjective answers are analyzed by AI and awarded marks based on accuracy</li>
           )}
         </ul>
-        <button className="btn btn-primary" onClick={start}>
-          Start test
+        <div className="tr-rules" role="note">
+          <h2>
+            <Icon name="danger" size={20} /> Rules for this test
+          </h2>
+          <ul>
+            <li>The test opens in <b>full screen</b>. Stay in full screen until you submit.</li>
+            <li>
+              If you leave full screen (Esc, a keyboard shortcut or switching windows), the <b>questions are
+              reshuffled</b> and a <b>danger warning</b> is added to your test.
+            </li>
+            <li>The timer does <b>not</b> pause while you are out of full screen.</li>
+            <li>Your answers are saved as you go. The test submits by itself when the time is up.</li>
+          </ul>
+          <label className="tr-agree">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <span>I have read the rules and I am ready to start.</span>
+          </label>
+        </div>
+        <button className="btn btn-primary" onClick={() => void start()} disabled={!agreed}>
+          Start test in full screen
         </button>
       </div>
     );
@@ -156,6 +301,7 @@ export default function TestRunner({ test }: { test: Test }) {
                   submittedAt: new Date().toISOString(),
                 });
                 clearProgress(session.userId);
+                leaveFullscreen();
                 router.replace(`/student/results/${id}`);
               }}
             >
@@ -169,10 +315,50 @@ export default function TestRunner({ test }: { test: Test }) {
         <span>
           Question {index + 1} of {qs.length}
         </span>
-        <strong>{clock(remaining)}</strong>
+        <span className="row" style={{ gap: "0.75rem" }}>
+          {violations > 0 && (
+            <span
+              className="tr-danger"
+              role="status"
+              title={`You left full screen ${violations} ${violations === 1 ? "time" : "times"}`}
+              aria-label={`${violations} full screen warnings`}
+            >
+              <Icon name="danger" size={16} />
+              {violations}
+            </span>
+          )}
+          <strong>{clock(remaining)}</strong>
+        </span>
       </div>
 
-      {q && (
+      {noFullscreenNote && (
+        <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+          Full screen could not be started on this browser, so the full-screen rule is not enforced here.
+        </p>
+      )}
+
+      {!outOfFullscreen && (
+        <nav className="tr-pal" aria-label="Question numbers">
+          {qs.map((item, i) => {
+            const a = answers[item.id];
+            const answered = Boolean(a && a.trim() !== "");
+            return (
+              <button
+                key={i}
+                type="button"
+                className={`tr-pal-n${i === index ? " is-current" : ""}${answered ? " is-answered" : ""}`}
+                aria-current={i === index ? "true" : undefined}
+                aria-label={`Question ${i + 1}${answered ? ", answered" : ""}`}
+                onClick={() => setIndex(i)}
+              >
+                {i + 1}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {q && !outOfFullscreen && (
         <div className="card">
           <div className="row-between" style={{ marginBottom: "0.5rem", fontSize: "0.85rem" }}>
             <span className="muted">
@@ -241,6 +427,28 @@ export default function TestRunner({ test }: { test: Test }) {
           </button>
         )}
       </div>
+
+      {outOfFullscreen && (
+        <div className="modal-wrap tr-fs-wrap" role="alertdialog" aria-modal="true" aria-labelledby="tr-fs-title">
+          <div className="card tr-fs-card">
+            <span className="tr-fs-ico" aria-hidden="true">
+              <Icon name="danger" size={34} />
+            </span>
+            <h2 id="tr-fs-title">{violations > 0 ? "You left full screen" : "Return to full screen"}</h2>
+            {violations > 0 ? (
+              <p>
+                Your questions were <b>reshuffled</b> and a danger warning was added. This is warning{" "}
+                <b>{violations}</b>. The timer is still running.
+              </p>
+            ) : (
+              <p>This test runs in full screen. Go back to full screen to continue. The timer is still running.</p>
+            )}
+            <button className="btn btn-primary" onClick={returnToFullscreen}>
+              Return to full screen
+            </button>
+          </div>
+        </div>
+      )}
 
       {confirming && (
         <div className="modal-wrap" role="dialog" aria-modal="true">
