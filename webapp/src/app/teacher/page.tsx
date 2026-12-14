@@ -1,9 +1,11 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/Icon";
+import OfferFrame from "@/components/OfferFrame";
+import AnimatedContent from "@/components/reactbits/AnimatedContent/AnimatedContent";
+import CountUp from "@/components/reactbits/CountUp/CountUp";
 import { inSel, useClassChoice, useOverview } from "@/components/teacher/teacher";
 import { loadAllAnnouncements } from "@/lib/announcements";
 import { loadAllDoubts, loadCachedAllDoubts, type Doubt } from "@/lib/doubts";
@@ -11,7 +13,6 @@ import { fetchMocks } from "@/lib/mocks";
 import { loadTeacherQotd } from "@/lib/qotd";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
-const CardDoodle = dynamic(() => import("@/components/CardDoodle"), { ssr: false });
 
 
 export default function TeacherHomePage() {
@@ -172,33 +173,15 @@ export default function TeacherHomePage() {
     },
   ];
 
-  return (
-    <div className="tch-content">
-      {/* One slim strip of numbers */}
-      <section className="tch-sec" aria-label="Class summary">
-        <ul className="tw-strip">
-          {[
-            { icon: "users", n: totalStudents, label: "Students" },
-            { icon: "flame", n: totalActive, label: "Active this week" },
-            { icon: "results", n: `${avgScore}%`, label: "Class average" },
-            { icon: "doubt", n: openDoubts.length, label: "Open doubts", href: `${basePrefix}/doubts` },
-          ].map((x) => {
-            const body = (
-              <>
-                <span className="tw-strip-ico"><Icon name={x.icon as IconName} size={18} /></span>
-                <strong>{x.n}</strong>
-                <span>{x.label}</span>
-              </>
-            );
-            return (
-              <li key={x.label}>
-                {x.href ? <Link href={x.href}>{body}</Link> : <div>{body}</div>}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+  const stats: { icon: IconName; n: number; suffix?: string; label: string; sub: string; href?: string }[] = [
+    { icon: "users", n: totalStudents, label: "Students", sub: `in ${scopeText(sel)}` },
+    { icon: "flame", n: totalActive, label: "Active this week", sub: `${totalStudents ? Math.round((totalActive / totalStudents) * 100) : 0}% of students` },
+    { icon: "results", n: avgScore, suffix: "%", label: "Class average", sub: "mock test scores" },
+    { icon: "doubt", n: openDoubts.length, label: "Open doubts", sub: "waiting for you", href: `${basePrefix}/doubts` },
+  ];
 
+  return (
+    <div className="tch-content cc">
       {error && (
         <p className="notice" role="alert">
           {error} <button type="button" className="tch-mini-link" onClick={reload}>Try again</button>
@@ -208,10 +191,56 @@ export default function TeacherHomePage() {
         <p className="notice">No students are registered yet, so there are no numbers to show. They appear as soon as students sign up and practise.</p>
       )}
 
-      {live && (needStudents.length > 0 || weakTopics.length > 0) && (
-        <section className="tch-sec tw-attn" aria-label="Needs attention">
-          <div className="tw-attn-col">
-            <h3>Not active in 7 days <small>{inactiveList.length}</small></h3>
+      {/* 1. The four numbers that matter */}
+      <AnimatedContent className="cc-stats" distance={24} duration={0.7} stagger={0.08} trigger="mount">
+        {stats.map((x) => {
+          const body = (
+            <>
+              <span className="cc-stat-ico"><Icon name={x.icon} size={20} /></span>
+              <span className="cc-stat-num">
+                <CountUp to={x.n} duration={1.1} trigger="load" />
+                {x.suffix ?? ""}
+              </span>
+              <span className="cc-stat-label">{x.label}</span>
+              <span className="cc-stat-sub">{x.sub}</span>
+            </>
+          );
+          return x.href ? (
+            <Link key={x.label} href={x.href} className="cc-stat">{body}</Link>
+          ) : (
+            <div key={x.label} className="cc-stat">{body}</div>
+          );
+        })}
+      </AnimatedContent>
+
+      {/* 2. Workbench: tools on the left, who needs help on the right */}
+      <div className="cc-bench">
+        <section aria-label="Classroom tools">
+          <div className="cc-head"><h2>Classroom tools</h2><p>Everything you do in class, one click away.</p></div>
+          <div className="cc-tools">
+            {tools.map((t, i) => (
+              <OfferFrame key={t.href}>
+                <Link href={t.href} className={`cc-tool${i === 0 ? " primary" : ""}`}>
+                  <span className="cc-tool-ico"><Icon name={t.icon} size={i === 0 ? 28 : 22} /></span>
+                  <span className="cc-tool-text">
+                    <b>{t.title}</b>
+                    <small>{t.note}</small>
+                  </span>
+                  {t.badge && <span className="cc-tag">{t.badge}</span>}
+                  {t.href.endsWith("/doubts") && openDoubts.length > 0 && (
+                    <span className="cc-count">{openDoubts.length}</span>
+                  )}
+                  <span className="cc-go" aria-hidden="true"><Icon name="chevron" size={16} /></span>
+                </Link>
+              </OfferFrame>
+            ))}
+          </div>
+        </section>
+
+        <aside className="cc-side" aria-label="Needs attention">
+          <div className="cc-head"><h2>Needs attention</h2><p>Students to check in on.</p></div>
+          <div className="cc-card">
+            <h3>Not active in 7 days <span className="cc-pill">{inactiveList.length}</span></h3>
             <ul>
               {inactiveList.slice(0, 5).map((x) => (
                 <li key={x.id}>
@@ -219,12 +248,12 @@ export default function TeacherHomePage() {
                   <small>{x.daysSince === null ? "never" : `${x.daysSince}d ago`}</small>
                 </li>
               ))}
-              {inactiveList.length === 0 && <li className="tw-none">Everyone practised this week.</li>}
+              {inactiveList.length === 0 && <li className="cc-none">Everyone practised this week.</li>}
             </ul>
-            <Link href={`${basePrefix}/announcements`} className="tch-mini-link">Send a reminder →</Link>
+            <Link href={`${basePrefix}/announcements`} className="cc-link">Send a reminder</Link>
           </div>
-          <div className="tw-attn-col">
-            <h3>Scoring under 40% <small>{strugglingList.length}</small></h3>
+          <div className="cc-card">
+            <h3>Scoring under 40% <span className="cc-pill">{strugglingList.length}</span></h3>
             <ul>
               {strugglingList.slice(0, 5).map((x) => (
                 <li key={x.id}>
@@ -232,42 +261,21 @@ export default function TeacherHomePage() {
                   <small>{x.avg}% avg</small>
                 </li>
               ))}
-              {strugglingList.length === 0 && <li className="tw-none">No one is below 40%.</li>}
+              {strugglingList.length === 0 && <li className="cc-none">No one is below 40%.</li>}
             </ul>
-            <Link href={`${basePrefix}/revision`} className="tch-mini-link">Upload revision sheet →</Link>
+            <Link href={`${basePrefix}/revision`} className="cc-link">Upload a revision sheet</Link>
           </div>
-        </section>
-      )}
+        </aside>
+      </div>
 
-      {/* Tools: icon tiles, one line each */}
-      <section className="tch-sec" aria-label="Classroom tools">
-        <div className="tw-grid">
-          {tools.map((t) => (
-            <Link key={t.href} href={t.href} className="tw-tile" title={t.note}>
-              <span className="tw-ico"><Icon name={t.icon} size={24} /></span>
-              <span className="tw-name">{t.title}</span>
-              {t.badge && <span className="tw-badge">{t.badge}</span>}
-              {t.href.endsWith("/doubts") && openDoubts.length > 0 && (
-                <span className="tw-count">{openDoubts.length}</span>
-              )}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Bottom Insights Grid: 2 columns on PC, stacks gracefully on Tablet & Mobile */}
-      <div className="grid2 tch-grid">
-        <section className="card tinted a-blue has-doodle tch-panel">
-          <CardDoodle name="atom" />
-          <div className="tch-card-head">
-            <p className="label" style={{ margin: 0 }}>
-              Recent Activity Completion
-            </p>
-            <Link href={`${basePrefix}/reports`} className="tch-mini-link">
-              Full Report →
-            </Link>
+      {/* 3. How the class is doing */}
+      <div className="cc-two">
+        <section className="cc-card cc-panel">
+          <div className="cc-panel-head">
+            <h3>Activity this week</h3>
+            <Link href={`${basePrefix}/reports`} className="cc-link">Full report</Link>
           </div>
-          <ul className="sd-topics">
+          <ul className="cc-bars">
             {ACTIVITIES.map((a) => {
               const pct = Math.round(
                 chosen.reduce((acc, c) => acc + (a.did[c.id] ?? 0) * c.students, 0) /
@@ -275,41 +283,28 @@ export default function TeacherHomePage() {
               );
               return (
                 <li key={a.name}>
-                  <div className="sd-topic-head">
-                    <span className="sd-topic-name">{a.name}</span>
-                    <strong className="sd-topic-val">{pct}%</strong>
-                  </div>
-                  <div className="bar">
-                    <div style={{ width: `${pct}%` }} />
-                  </div>
+                  <div><span>{a.name}</span><strong>{pct}%</strong></div>
+                  <div className="cc-bar"><i style={{ width: `${pct}%` }} /></div>
                 </li>
               );
             })}
+            {ACTIVITIES.length === 0 && <li className="cc-none">Activity appears once students start practising.</li>}
           </ul>
         </section>
 
-        <section className="card tinted a-copper has-doodle tch-panel">
-          <CardDoodle name="target" />
-          <div className="tch-card-head">
-            <p className="label" style={{ margin: 0 }}>
-              Chapters Needing Revision
-            </p>
-            <Link href={`${basePrefix}/revision`} className="tch-mini-link">
-              Upload Revision PDF →
-            </Link>
+        <section className="cc-card cc-panel">
+          <div className="cc-panel-head">
+            <h3>Chapters to revisit</h3>
+            <Link href={`${basePrefix}/revision`} className="cc-link">Add a sheet</Link>
           </div>
-          <ul className="sd-list">
+          <ul className="cc-chapters">
             {weakTopics.map((w) => (
               <li key={`${w.classId}-${w.chapter}`}>
-                <span style={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: "0.3rem" }}>
-                  <strong>{w.chapter}</strong>
-                  <span className="tch-class" style={{ margin: 0 }}>Class {className(w.classId)}</span>
-                </span>
-                <span className="sd-score" style={{ color: "var(--copper)" }}>
-                  {w.students} students
-                </span>
+                <span><b>{w.chapter}</b> <em>{className(w.classId)}</em></span>
+                <small>{w.students} {w.students === 1 ? "student" : "students"} under 60%</small>
               </li>
             ))}
+            {weakTopics.length === 0 && <li className="cc-none">No chapter is below 60% yet.</li>}
           </ul>
         </section>
       </div>
