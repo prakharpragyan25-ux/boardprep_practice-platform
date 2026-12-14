@@ -14,14 +14,11 @@
     "typecheck": "npm --prefix webapp run typecheck",
     "test": "npm --prefix webapp run test",
     "migrate": "npm --prefix database run migrate",
-<<<<<<< Updated upstream
-    "migrate:local": "npm --prefix database run migrate:local --"
+    "migrate:local": "npm --prefix database run migrate:local --",
+    "seed": "npm --prefix database run seed:all"
   },
   "dependencies": {
     "nextjs": "^0.0.3"
-=======
-    "seed": "npm --prefix database run seed:all"
->>>>>>> Stashed changes
   },
   "devDependencies": {
     "supabase": "^3.5.0"
