@@ -1,11 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/Icon";
+import type { DoodleName } from "@/components/CardDoodle";
 import OfferFrame from "@/components/OfferFrame";
-import AnimatedContent from "@/components/reactbits/AnimatedContent/AnimatedContent";
-import CountUp from "@/components/reactbits/CountUp/CountUp";
+import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
 import { inSel, useClassChoice, useOverview } from "@/components/teacher/teacher";
 import { loadAllAnnouncements } from "@/lib/announcements";
 import { loadAllDoubts, loadCachedAllDoubts, type Doubt } from "@/lib/doubts";
@@ -13,11 +14,14 @@ import { fetchMocks } from "@/lib/mocks";
 import { loadTeacherQotd } from "@/lib/qotd";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
+const CardDoodle = dynamic(() => import("@/components/CardDoodle"), { ssr: false });
 
+type Tone = "emerald" | "blue" | "sand" | "copper" | "highlight";
 
 export default function TeacherHomePage() {
   const { sel } = useClassChoice();
-  const { data: live, loading, error, reload } = useOverview();
+  const { data: live, error, reload } = useOverview();
+  // Real numbers from the database (see /api/teacher/overview)
   const CLASSES = live?.classes ?? [];
   const ACTIVITIES = live?.activities ?? [];
   const WEAK = live?.weak ?? [];
@@ -108,9 +112,6 @@ export default function TeacherHomePage() {
     return true;
   });
 
-  const inactiveList = (live?.inactive ?? []).filter((x) => inSel(sel, x.classId));
-  const strugglingList = (live?.struggling ?? []).filter((x) => inSel(sel, x.classId));
-  const needStudents = [...inactiveList, ...strugglingList];
   const weakTopics = WEAK.filter((w) => inSel(sel, w.classId));
 
   const tools: {
@@ -118,13 +119,17 @@ export default function TeacherHomePage() {
     title: string;
     note: string;
     icon: IconName;
-      badge?: string;
+    tone: Tone;
+    doodle: DoodleName;
+    badge?: string;
   }[] = [
     {
       href: `${basePrefix}/mock`,
       title: "Upload Mock Tests",
       note: "Publish timed MCQ and AI-evaluated mock papers for Class 10 or 12",
       icon: "upload",
+      tone: "highlight",
+      doodle: "clip",
       badge: "Mocks",
     },
     {
@@ -132,6 +137,8 @@ export default function TeacherHomePage() {
       title: "Upload Revision Sheets",
       note: "Add chapter revision PDFs & attach videos",
       icon: "revision",
+      tone: "sand",
+      doodle: "book",
       badge: "PDFs",
     },
     {
@@ -139,143 +146,171 @@ export default function TeacherHomePage() {
       title: "Student Doubts",
       note: `${openDoubts.length} open ${openDoubts.length === 1 ? "doubt" : "doubts"} waiting for your answer`,
       icon: "doubt",
+      tone: "highlight",
+      doodle: "pencil",
     },
     {
       href: `${basePrefix}/announcements`,
       title: "Announcements",
       note: "Post exam reminders and study tips for your classes",
       icon: "megaphone",
+      tone: "emerald",
+      doodle: "wave",
     },
     {
       href: `${basePrefix}/reports`,
       title: "Class Reports",
       note: "See activity completion and chapters needing revision",
       icon: "results",
+      tone: "copper",
+      doodle: "chart",
     },
     {
       href: `${basePrefix}/qotd`,
       title: "Question of the Day",
       note: "Schedule daily practice questions 5 days ahead",
       icon: "questions",
+      tone: "emerald",
+      doodle: "bulb",
     },
     {
       href: `${basePrefix}/requests`,
       title: "Content Requests",
       note: "Request books or board papers from the admin",
       icon: "book",
+      tone: "copper",
+      doodle: "clip",
     },
     {
       href: `${basePrefix}/ai-chat`,
       title: "Ask AI Assistant",
       note: "Ask anything — subject questions, test ideas, or website help",
       icon: "ai",
+      tone: "blue",
+      doodle: "bulb",
       badge: "AI",
     },
   ];
 
-  const stats: { icon: IconName; n: number; suffix?: string; label: string; sub: string; href?: string }[] = [
-    { icon: "users", n: totalStudents, label: "Students", sub: `in ${scopeText(sel)}` },
-    { icon: "flame", n: totalActive, label: "Active this week", sub: `${totalStudents ? Math.round((totalActive / totalStudents) * 100) : 0}% of students` },
-    { icon: "results", n: avgScore, suffix: "%", label: "Class average", sub: "mock test scores" },
-    { icon: "doubt", n: openDoubts.length, label: "Open doubts", sub: "waiting for you", href: `${basePrefix}/doubts` },
-  ];
-
   return (
-    <div className="tch-content cc">
+    <div className="tch-content">
       {error && (
         <p className="notice" role="alert">
           {error} <button type="button" className="tch-mini-link" onClick={reload}>Try again</button>
         </p>
       )}
-      {!error && !loading && CLASSES.length === 0 && (
-        <p className="notice">No students are registered yet, so there are no numbers to show. They appear as soon as students sign up and practise.</p>
-      )}
+      {/* Quick Stats: 4 across on desktop, 2x2 grid on tablet & mobile */}
+      <section className="tch-sec" aria-label="Class summary">
+        <div className="tch-stats">
+          <div className="card tinted a-emerald has-doodle tch-stat">
+            <CardDoodle name="atom" />
+            <span className="tch-stat-ico">
+              <Icon name="users" size={20} />
+            </span>
+            <span className="tch-stat-num">{totalStudents}</span>
+            <span className="tch-stat-label">Students</span>
+            <span className="tch-stat-sub">In {scopeText(sel)}</span>
+          </div>
 
-      {/* 1. The four numbers that matter */}
-      <AnimatedContent className="cc-stats" distance={24} duration={0.7} stagger={0.08} trigger="mount">
-        {stats.map((x) => {
-          const body = (
-            <>
-              <span className="cc-stat-ico"><Icon name={x.icon} size={20} /></span>
-              <span className="cc-stat-num">
-                <CountUp to={x.n} duration={1.1} trigger="load" />
-                {x.suffix ?? ""}
-              </span>
-              <span className="cc-stat-label">{x.label}</span>
-              <span className="cc-stat-sub">{x.sub}</span>
-            </>
-          );
-          return x.href ? (
-            <Link key={x.label} href={x.href} className="cc-stat">{body}</Link>
-          ) : (
-            <div key={x.label} className="cc-stat">{body}</div>
-          );
-        })}
-      </AnimatedContent>
+          <div className="card tinted a-sand has-doodle tch-stat">
+            <CardDoodle name="bulb" />
+            <span className="tch-stat-ico">
+              <Icon name="flame" size={20} />
+            </span>
+            <span className="tch-stat-num">{totalActive}</span>
+            <span className="tch-stat-label">Active This Week</span>
+            <span className="tch-stat-sub">Practising regularly</span>
+          </div>
 
-      {/* 2. Workbench: tools on the left, who needs help on the right */}
-      <div className="cc-bench">
-        <section aria-label="Classroom tools">
-          <div className="cc-head"><h2>Classroom tools</h2><p>Everything you do in class, one click away.</p></div>
-          <div className="cc-tools">
-            {tools.map((t, i) => (
-              <OfferFrame key={t.href}>
-                <Link href={t.href} className={`cc-tool${i === 0 ? " primary" : ""}`}>
-                  <span className="cc-tool-ico"><Icon name={t.icon} size={i === 0 ? 28 : 22} /></span>
-                  <span className="cc-tool-text">
-                    <b>{t.title}</b>
-                    <small>{t.note}</small>
+          <div className="card tinted a-blue has-doodle tch-stat">
+            <CardDoodle name="chart" />
+            <span className="tch-stat-ico">
+              <Icon name="results" size={20} />
+            </span>
+            <span className="tch-stat-num">{avgScore}%</span>
+            <span className="tch-stat-label">Class Average</span>
+            <span className="tch-stat-sub">Across recent mocks</span>
+          </div>
+
+          <div className="card tinted a-copper has-doodle tch-stat">
+            <CardDoodle name="pencil" />
+            <span className="tch-stat-ico">
+              <Icon name="doubt" size={20} />
+            </span>
+            <span className="tch-stat-num">{openDoubts.length}</span>
+            <span className="tch-stat-label">Open Doubts</span>
+            <span className="tch-stat-sub">Need teacher review</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Teacher Tools Grid: 4 cols on PC, 2 cols on Tablet, 1 col adaptive on Mobile */}
+      <section className="tch-sec" aria-labelledby="tch-tools-heading">
+        <div className="tch-sec-head">
+          <h2 id="tch-tools-heading">Classroom Tools</h2>
+          <p>
+            Upload revision sheet PDFs, publish mock tests, and guide{" "}
+            {scopeText(sel)}.
+          </p>
+        </div>
+
+        <div className="tch-offers">
+          {tools.map((t) => (
+            <OfferFrame key={t.href}>
+              <GlareHover
+                className="rb-box"
+                width="100%"
+                height="100%"
+                background="transparent"
+                borderColor="transparent"
+                borderRadius="14px"
+                glareColor="#f6e7d6"
+                glareOpacity={0.2}
+              >
+                <Link
+                  href={t.href}
+                  className={`offer tinted a-${t.tone} has-doodle tch-offer`}
+                  style={{ width: "100%", height: "100%" }}
+                >
+                  <CardDoodle name={t.doodle} />
+                  <span className="tch-offer-ico">
+                    <Icon name={t.icon} size={22} />
                   </span>
-                  {t.badge && <span className="cc-tag">{t.badge}</span>}
-                  {t.href.endsWith("/doubts") && openDoubts.length > 0 && (
-                    <span className="cc-count">{openDoubts.length}</span>
-                  )}
-                  <span className="cc-go" aria-hidden="true"><Icon name="chevron" size={16} /></span>
+                  <div className="tch-offer-body">
+                    <div className="tch-offer-title">
+                      {t.badge && (
+                        <span className="tch-new">
+                          <span className="tch-new-dot" />
+                          {t.badge}
+                        </span>
+                      )}
+                      <span className="tch-offer-title-text">{t.title}</span>
+                    </div>
+                    <small>{t.note}</small>
+                  </div>
+                  <span className="tch-card-go">
+                    Open <Icon name="chevron" size={14} />
+                  </span>
                 </Link>
-              </OfferFrame>
-            ))}
-          </div>
-        </section>
+              </GlareHover>
+            </OfferFrame>
+          ))}
+        </div>
+      </section>
 
-        <aside className="cc-side" aria-label="Needs attention">
-          <div className="cc-head"><h2>Needs attention</h2><p>Students to check in on.</p></div>
-          <div className="cc-card">
-            <h3>Not active in 7 days <span className="cc-pill">{inactiveList.length}</span></h3>
-            <ul>
-              {inactiveList.slice(0, 5).map((x) => (
-                <li key={x.id}>
-                  <span>{x.name} <em>{className(x.classId)}</em></span>
-                  <small>{x.daysSince === null ? "never" : `${x.daysSince}d ago`}</small>
-                </li>
-              ))}
-              {inactiveList.length === 0 && <li className="cc-none">Everyone practised this week.</li>}
-            </ul>
-            <Link href={`${basePrefix}/announcements`} className="cc-link">Send a reminder</Link>
+      {/* Bottom Insights Grid: 2 columns on PC, stacks gracefully on Tablet & Mobile */}
+      <div className="grid2 tch-grid">
+        <section className="card tinted a-blue has-doodle tch-panel">
+          <CardDoodle name="atom" />
+          <div className="tch-card-head">
+            <p className="label" style={{ margin: 0 }}>
+              Recent Activity Completion
+            </p>
+            <Link href={`${basePrefix}/reports`} className="tch-mini-link">
+              Full Report →
+            </Link>
           </div>
-          <div className="cc-card">
-            <h3>Scoring under 40% <span className="cc-pill">{strugglingList.length}</span></h3>
-            <ul>
-              {strugglingList.slice(0, 5).map((x) => (
-                <li key={x.id}>
-                  <span>{x.name} <em>{className(x.classId)}</em></span>
-                  <small>{x.avg}% avg</small>
-                </li>
-              ))}
-              {strugglingList.length === 0 && <li className="cc-none">No one is below 40%.</li>}
-            </ul>
-            <Link href={`${basePrefix}/revision`} className="cc-link">Upload a revision sheet</Link>
-          </div>
-        </aside>
-      </div>
-
-      {/* 3. How the class is doing */}
-      <div className="cc-two">
-        <section className="cc-card cc-panel">
-          <div className="cc-panel-head">
-            <h3>Activity this week</h3>
-            <Link href={`${basePrefix}/reports`} className="cc-link">Full report</Link>
-          </div>
-          <ul className="cc-bars">
+          <ul className="sd-topics">
             {ACTIVITIES.map((a) => {
               const pct = Math.round(
                 chosen.reduce((acc, c) => acc + (a.did[c.id] ?? 0) * c.students, 0) /
@@ -283,28 +318,41 @@ export default function TeacherHomePage() {
               );
               return (
                 <li key={a.name}>
-                  <div><span>{a.name}</span><strong>{pct}%</strong></div>
-                  <div className="cc-bar"><i style={{ width: `${pct}%` }} /></div>
+                  <div className="sd-topic-head">
+                    <span className="sd-topic-name">{a.name}</span>
+                    <strong className="sd-topic-val">{pct}%</strong>
+                  </div>
+                  <div className="bar">
+                    <div style={{ width: `${pct}%` }} />
+                  </div>
                 </li>
               );
             })}
-            {ACTIVITIES.length === 0 && <li className="cc-none">Activity appears once students start practising.</li>}
           </ul>
         </section>
 
-        <section className="cc-card cc-panel">
-          <div className="cc-panel-head">
-            <h3>Chapters to revisit</h3>
-            <Link href={`${basePrefix}/revision`} className="cc-link">Add a sheet</Link>
+        <section className="card tinted a-copper has-doodle tch-panel">
+          <CardDoodle name="target" />
+          <div className="tch-card-head">
+            <p className="label" style={{ margin: 0 }}>
+              Chapters Needing Revision
+            </p>
+            <Link href={`${basePrefix}/revision`} className="tch-mini-link">
+              Upload Revision PDF →
+            </Link>
           </div>
-          <ul className="cc-chapters">
+          <ul className="sd-list">
             {weakTopics.map((w) => (
               <li key={`${w.classId}-${w.chapter}`}>
-                <span><b>{w.chapter}</b> <em>{className(w.classId)}</em></span>
-                <small>{w.students} {w.students === 1 ? "student" : "students"} under 60%</small>
+                <span style={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", gap: "0.3rem" }}>
+                  <strong>{w.chapter}</strong>
+                  <span className="tch-class" style={{ margin: 0 }}>Class {className(w.classId)}</span>
+                </span>
+                <span className="sd-score" style={{ color: "var(--copper)" }}>
+                  {w.students} students
+                </span>
               </li>
             ))}
-            {weakTopics.length === 0 && <li className="cc-none">No chapter is below 60% yet.</li>}
           </ul>
         </section>
       </div>

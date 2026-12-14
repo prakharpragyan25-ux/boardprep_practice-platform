@@ -22,6 +22,8 @@ const paths = {
   users: (<><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="16.5" cy="9.5" r="2.3" /><path d="M15 19a4.5 4.5 0 0 1 5.5-4.3" /></>),
   check: (<path d="M5 12.5l4.5 4.5L19 7.5" />),
   plus: (<path d="M12 5v14M5 12h14" />),
+  trophy: (<><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5a1 1 0 0 0-1 1c0 2.200 1.500 3.700 4 4M16 6h3a1 1 0 0 1 1 1c0 2.200-1.500 3.700-4 4" /><path d="M12 13v4M8.500 20h7M10 17h4" /></>),
+  bolt: (<path d="M13 3L5 13.500h6L10 21l8-10.500h-6z" />),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;
