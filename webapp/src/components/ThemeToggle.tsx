@@ -5,7 +5,7 @@ import SquishSwitch from "@/components/reactbits/SquishSwitch/SquishSwitch";
 
 const KEY = "boardprep.theme";
 
-/* Dark is the default. The choice is remembered in this browser. ReactBits Squish Switch. */
+/* Light is the default on a first visit. The choice is remembered in this browser. ReactBits Squish Switch. */
 export default function ThemeToggle() {
   const [light, setLight] = useState(false);
 

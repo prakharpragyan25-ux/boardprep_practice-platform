@@ -589,28 +589,6 @@ export default function UploadPage() {
               <strong>{revSuccess}</strong>
               {lastUploadedSheet && (
                 <div className="row" style={{ marginTop: "0.5rem", gap: "0.5rem", flexWrap: "wrap" }}>
-                  <Link
-                    href={`/student/revision?chapter=${encodeURIComponent(
-                      lastUploadedSheet.chapterSlug
-                    )}`}
-                    className="btn btn-ghost"
-                    style={{ minHeight: "36px", padding: "0.25rem 0.85rem" }}
-                  >
-                    Preview in Student Revision →
-                  </Link>
-                  <Link
-                    href={`/student/revision/view?chapter=${encodeURIComponent(
-                      lastUploadedSheet.chapterSlug
-                    )}&class=${lastUploadedSheet.classLevel}&subject=${encodeURIComponent(
-                      lastUploadedSheet.subjectSlug
-                    )}&id=${encodeURIComponent(lastUploadedSheet.id)}&path=${encodeURIComponent(
-                      lastUploadedSheet.storagePath
-                    )}`}
-                    className="btn btn-ghost"
-                    style={{ minHeight: "36px", padding: "0.25rem 0.85rem" }}
-                  >
-                    Open Full-Screen PDF →
-                  </Link>
                 </div>
               )}
             </div>
@@ -652,16 +630,6 @@ export default function UploadPage() {
                     </small>
                   </div>
                   <div className="tch-actions">
-                    <Link
-                      href={`/student/revision/view?chapter=${encodeURIComponent(
-                        s.chapterSlug
-                      )}&class=${s.classLevel}&subject=${encodeURIComponent(
-                        s.subjectSlug
-                      )}&id=${encodeURIComponent(s.id)}&path=${encodeURIComponent(s.storagePath)}`}
-                      className="btn btn-ghost"
-                    >
-                      View PDF
-                    </Link>
                     <button
                       type="button"
                       className="btn btn-ghost"
@@ -1181,18 +1149,7 @@ export default function UploadPage() {
 
           {successMsg && (
             <div className="tch-answer" role="status">
-              <strong>{successMsg}</strong>
-              {lastCreatedTest && (
-                <div style={{ marginTop: "0.5rem" }}>
-                  <Link
-                    href={`/student/tests/${lastCreatedTest.id}`}
-                    className="btn btn-ghost"
-                    style={{ minHeight: "36px", padding: "0.25rem 0.85rem" }}
-                  >
-                    Preview Mock Test as Student →
-                  </Link>
-                </div>
-              )}
+              <strong>{successMsg}</strong>
             </div>
           )}
 
@@ -1250,9 +1207,6 @@ export default function UploadPage() {
                     </small>
                   </div>
                   <div className="tch-actions">
-                    <Link href={`/student/tests/${t.id}`} className="btn btn-ghost">
-                      Open test
-                    </Link>
                     {t.isCustom && (
                       <button
                         type="button"

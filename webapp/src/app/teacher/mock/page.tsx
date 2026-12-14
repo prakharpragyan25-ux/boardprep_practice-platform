@@ -856,18 +856,7 @@ export default function MockUploadPage() {
 
           {successMsg && (
             <div className="tch-answer" role="status">
-              <strong>{successMsg}</strong>
-              {lastCreatedTest && (
-                <div style={{ marginTop: "0.5rem" }}>
-                  <Link
-                    href={`/student/tests/${lastCreatedTest.id}`}
-                    className="btn btn-ghost"
-                    style={{ minHeight: "36px", padding: "0.25rem 0.85rem" }}
-                  >
-                    Preview Mock Test as Student →
-                  </Link>
-                </div>
-              )}
+              <strong>{successMsg}</strong>
             </div>
           )}
 
@@ -925,9 +914,6 @@ export default function MockUploadPage() {
                     </small>
                   </div>
                   <div className="tch-actions">
-                    <Link href={`/student/tests/${t.id}`} className="btn btn-ghost">
-                      Open test
-                    </Link>
                     <button
                       type="button"
                       className="btn btn-ghost"

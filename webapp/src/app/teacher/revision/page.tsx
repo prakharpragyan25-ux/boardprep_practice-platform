@@ -356,16 +356,6 @@ export default function RevisionUploadPage() {
                     </small>
                   </div>
                   <div className="tch-actions">
-                    <Link
-                      href={`/student/revision/view?chapter=${encodeURIComponent(
-                        s.chapterSlug
-                      )}&class=${s.classLevel}&subject=${encodeURIComponent(
-                        s.subjectSlug
-                      )}&id=${encodeURIComponent(s.id)}&path=${encodeURIComponent(s.storagePath)}`}
-                      className="btn btn-ghost"
-                    >
-                      View PDF
-                    </Link>
                     <button
                       type="button"
                       className="btn btn-ghost"

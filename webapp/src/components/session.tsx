@@ -34,13 +34,17 @@ function canAccessRoute(
   layoutRole: AppRole,
   pathname: string
 ): boolean {
-  // Admins can access all admin, teacher, and student routes
+  // Admins can open every area (they preview teacher and student screens)
   if (user.role === "admin" || user.admin) return true;
-  // Teachers can access teacher and student views
+  // Teachers: teacher screens only
   if (user.role === "teacher") {
-    return layoutRole !== "admin" && !pathname.startsWith("/admin");
+    return (
+      layoutRole === "teacher" &&
+      !pathname.startsWith("/admin") &&
+      !pathname.startsWith("/student")
+    );
   }
-  // Students cannot access teacher-only or admin screens
+  // Students: student screens only
   if (
     layoutRole === "teacher" ||
     layoutRole === "admin" ||
@@ -192,7 +196,7 @@ export default function AppShell({
             <Logo />
           </Link>
           <div className="top-right">
-            {(isTeacherUser || isAdminUser) && (
+            {isAdminUser && (
               <nav
                 className="tch-nav-switcher"
                 aria-label="Dashboard Switcher"
