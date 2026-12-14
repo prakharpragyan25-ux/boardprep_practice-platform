@@ -35,6 +35,7 @@ const offerings: { href: string; label: string; note: string; icon: IconName; to
   { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", tone: "highlight", doodle: "clip" },
   { href: "/student/revision", label: "Revision", note: "Cheat sheets and short videos", icon: "revision", tone: "sand", doodle: "bulb" },
   { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", tone: "copper", doodle: "chart" },
+  { href: "/student/leaderboard", label: "Leaderboard", note: "Your rank in section and class", icon: "trophy", tone: "highlight", doodle: "chart" },
   { href: "/student/announcements", label: "Announcements", note: "School updates and notices", icon: "megaphone", tone: "blue", doodle: "wave" },
 ];
 

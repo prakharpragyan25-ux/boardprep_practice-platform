@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Icon from "@/components/Icon";
 import CardDoodle from "@/components/CardDoodle";
+import Leaderboard from "@/components/Leaderboard";
 import { inSel, useClassChoice, useOverview } from "@/components/teacher/teacher";
 
 /* Who did and who did not do each activity, and the weak chapters with a suggested action. */
@@ -110,6 +111,18 @@ export default function ReportsPage() {
             );
           })}
         </ul>
+      </section>
+      <section className="card tinted a-sand has-doodle tch-block">
+        <div className="tch-block-head">
+          <span className="offer-ico">
+            <Icon name="trophy" size={22} />
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2>Rankings</h2>
+            <p className="muted tch-lead">Section and whole-class ranking. Points are the average score plus a bonus for daily streaks.</p>
+          </div>
+        </div>
+        <Leaderboard staff />
       </section>
     </div>
   );
